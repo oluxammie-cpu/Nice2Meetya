@@ -161,7 +161,7 @@ function Kitchen({ data }) {
     `Nice2Meetya! ${data.edition.title} — ${data.edition.date_label}`,
     `${paid.length} guests\n`,
     'TOTALS', ...dishes.map(([n, q]) => `${q} × ${n}`),
-    '\nBY GUEST', ...paid.map(r => `${r.name}: ${r.items.map(i => `${i.qty}× ${i.name}`).join(', ')}`),
+    '\nBY GUEST', ...paid.map(r => `${r.name}: ${r.items.length ? r.items.map(i => `${i.qty}× ${i.name}`).join(', ') : 'sharing their host’s platter'}`),
   ].join('\n')
 
   return <>

@@ -41,7 +41,7 @@ let registrations = [
 export async function reg(action, body) {
   if (action === 'lookup') {
     const live = menu.filter(m => m.active)
-    if (body.kind === 'guest') return wait({ kind: 'guest', edition: pub(), menu: live, hostFirstName: 'Tolu', seatsLeft: 1 })
+    if (body.kind === 'guest') return wait({ kind: 'guest', edition: pub(), menu: live, hostFirstName: 'Tolu', seatsLeft: 1, tableCovered: body.token === 'covered' })
     if (body.token === 'done') return wait({ kind: 'alumni', edition: pub(), menu: live, firstName: 'Tolu', confirmed: true, guestToken: 'demo', guestSeatsTaken: 1, venue_label: edition.venue_label })
     return wait({ kind: 'alumni', edition: pub(), menu: live, firstName: 'Tolu', confirmed: false })
   }

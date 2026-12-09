@@ -141,7 +141,8 @@ function Invite({ kind, token }) {
   const entry = isGuest ? edition.guest_fee_kobo : 0
   const plates = d => (cart[d.id] || []).length
   const food = menu.reduce((t, d) => t + plates(d) * d.price_kobo, 0)
-  const hasMeal = menu.some(d => d.is_meal !== false && plates(d) > 0)
+  const covered = isGuest && !!data.tableCovered
+  const hasMeal = covered || menu.some(d => d.is_meal !== false && plates(d) > 0)
   const picksDone = Object.values(cart).every(ps => ps.every(p => p.every(Boolean)))
   const up = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
   const ready = hasMeal && picksDone && form.phone.trim() && form.email.trim() && (!isGuest || form.name.trim())
@@ -200,13 +201,15 @@ function Invite({ kind, token }) {
 
       <section className={s.section}>
         <p className={s.sectionTitle}>Your plate</p>
-        <p className={s.sectionNote}>Ordered ahead, so everyone is served together.</p>
+        <p className={s.sectionNote}>{covered
+          ? `${data.hostFirstName} has a platter coming for your table. Add anything else you’d like.`
+          : 'Ordered ahead, so everyone is served together.'}</p>
         <Menu menu={menu} cart={cart} setCart={setCart} />
       </section>
 
       <section className={s.bill}>
         <div className={s.billRow}><span>Entry</span>{isGuest ? <span>{naira(entry)}</span> : <span className={s.free}>On the house</span>}</div>
-        <div className={s.billRow}><span>Food & drinks</span><span>{naira(food)}</span></div>
+        {(food > 0 || !covered) && <div className={s.billRow}><span>Food & drinks</span><span>{naira(food)}</span></div>}
         <div className={s.billTotal}><span>Total</span><span>{naira(entry + food)}</span></div>
         <button className={`btn btn-gold ${s.pay}`} disabled={!ready || busy} onClick={pay}>
           {payLabel}
