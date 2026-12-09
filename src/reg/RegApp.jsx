@@ -21,33 +21,59 @@ function Shell({ edition, children }) {
   return <main className={s.page}><div className={s.col}><Masthead edition={edition} />{children}</div></main>
 }
 
-function Menu({ menu, qty, setQty }) {
+// cart: { [dishId]: [ picks[], picks[], … ] } — one entry per plate, picks follow the dish's options
+const optsOf = d => Array.isArray(d.options) ? d.options : []
+
+function Menu({ menu, cart, setCart }) {
   const cats = useMemo(() => {
     const m = new Map()
     menu.forEach(d => { if (!m.has(d.category)) m.set(d.category, []); m.get(d.category).push(d) })
     return [...m]
   }, [menu])
-  const set = (id, n) => setQty(q => ({ ...q, [id]: Math.max(0, Math.min(5, n)) }))
+  const add = d => setCart(c => {
+    const plates = c[d.id] || []
+    return plates.length >= 5 ? c : { ...c, [d.id]: [...plates, optsOf(d).map(() => '')] }
+  })
+  const drop = d => setCart(c => ({ ...c, [d.id]: (c[d.id] || []).slice(0, -1) }))
+  const pick = (d, plate, k, v) => setCart(c => ({
+    ...c, [d.id]: c[d.id].map((p, i) => i === plate ? p.map((x, j) => j === k ? v : x) : p),
+  }))
 
   return cats.map(([cat, dishes]) => (
     <div key={cat}>
       <p className={s.cat}>{cat}</p>
       {dishes.map(d => {
-        const n = qty[d.id] || 0
+        const plates = cart[d.id] || []
+        const n = plates.length
+        const opts = optsOf(d)
         return (
-          <div key={d.id} className={`${s.dish} ${n ? s.dishOn : ''}`}>
-            <div className={s.dishText}>
-              <div className={s.dishName}>{d.name}</div>
-              {d.description && <div className={s.dishDesc}>{d.description}</div>}
-              <div className={s.dishPrice}>{naira(d.price_kobo)}</div>
+          <div key={d.id} className={`${s.dishWrap} ${n ? s.dishOn : ''}`}>
+            <div className={s.dish}>
+              <div className={s.dishText}>
+                <div className={s.dishName}>{d.name}</div>
+                {d.description && <div className={s.dishDesc}>{d.description}</div>}
+                <div className={s.dishPrice}>{naira(d.price_kobo)}</div>
+              </div>
+              <div className={s.stepper}>
+                {n > 0 && <>
+                  <button className={s.stepBtn} onClick={() => drop(d)} aria-label={`Remove ${d.name}`}>−</button>
+                  <span className={s.qty}>{n}</span>
+                </>}
+                <button className={`${s.stepBtn} ${n ? '' : s.stepAdd}`} onClick={() => add(d)} aria-label={`Add ${d.name}`}>+</button>
+              </div>
             </div>
-            <div className={s.stepper}>
-              {n > 0 && <>
-                <button className={s.stepBtn} onClick={() => set(d.id, n - 1)} aria-label={`Remove ${d.name}`}>−</button>
-                <span className={s.qty}>{n}</span>
-              </>}
-              <button className={`${s.stepBtn} ${n ? '' : s.stepAdd}`} onClick={() => set(d.id, n + 1)} aria-label={`Add ${d.name}`}>+</button>
-            </div>
+            {opts.length > 0 && plates.map((p, i) => (
+              <div key={i} className={s.picks}>
+                {n > 1 && <span className={s.plate}>{i + 1}</span>}
+                {opts.map((o, k) => (
+                  <select key={k} className={`${s.select} ${p[k] ? '' : s.selectEmpty}`}
+                    value={p[k]} onChange={e => pick(d, i, k, e.target.value)} aria-label={`${o.label} for ${d.name}`}>
+                    <option value="" disabled>{o.label}</option>
+                    {o.choices.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                ))}
+              </div>
+            ))}
           </div>
         )
       })}
@@ -98,7 +124,7 @@ function GiveSeats({ token, taken, total, edition }) {
 function Invite({ kind, token }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
-  const [qty, setQty] = useState({})
+  const [cart, setCart] = useState({})
   const [form, setForm] = useState({ name: '', phone: '', email: '', about: '' })
   const [busy, setBusy] = useState(false)
   const [payErr, setPayErr] = useState('')
@@ -113,10 +139,16 @@ function Invite({ kind, token }) {
   const { edition, menu } = data
   const isGuest = kind === 'guest'
   const entry = isGuest ? edition.guest_fee_kobo : 0
-  const food = menu.reduce((t, d) => t + (qty[d.id] || 0) * d.price_kobo, 0)
-  const itemCount = Object.values(qty).reduce((a, b) => a + b, 0)
+  const plates = d => (cart[d.id] || []).length
+  const food = menu.reduce((t, d) => t + plates(d) * d.price_kobo, 0)
+  const hasMeal = menu.some(d => d.is_meal !== false && plates(d) > 0)
+  const picksDone = Object.values(cart).every(ps => ps.every(p => p.every(Boolean)))
   const up = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
-  const ready = itemCount > 0 && form.phone.trim() && form.email.trim() && (!isGuest || form.name.trim())
+  const ready = hasMeal && picksDone && form.phone.trim() && form.email.trim() && (!isGuest || form.name.trim())
+  const payLabel = busy ? 'Opening payment…'
+    : !hasMeal ? 'Choose a dish'
+    : !picksDone ? 'Choose your sides'
+    : `Confirm & pay ${naira(entry + food)}`
 
   // Already confirmed alumnus coming back to their link
   if (data.confirmed) {
@@ -140,7 +172,7 @@ function Invite({ kind, token }) {
   async function pay() {
     setBusy(true); setPayErr('')
     try {
-      const items = Object.entries(qty).filter(([, n]) => n > 0).map(([id, n]) => ({ id, qty: n }))
+      const items = Object.entries(cart).flatMap(([id, ps]) => ps.map(picks => ({ id, qty: 1, picks })))
       const res = await reg('start', { kind, token, ...form, items })
       window.location.assign(res.authorization_url)
     } catch (e) { setPayErr(e.message); setBusy(false) }
@@ -169,7 +201,7 @@ function Invite({ kind, token }) {
       <section className={s.section}>
         <p className={s.sectionTitle}>Your plate</p>
         <p className={s.sectionNote}>Ordered ahead, so everyone is served together.</p>
-        <Menu menu={menu} qty={qty} setQty={setQty} />
+        <Menu menu={menu} cart={cart} setCart={setCart} />
       </section>
 
       <section className={s.bill}>
@@ -177,7 +209,7 @@ function Invite({ kind, token }) {
         <div className={s.billRow}><span>Food & drinks</span><span>{naira(food)}</span></div>
         <div className={s.billTotal}><span>Total</span><span>{naira(entry + food)}</span></div>
         <button className={`btn btn-gold ${s.pay}`} disabled={!ready || busy} onClick={pay}>
-          {busy ? 'Opening payment…' : itemCount ? `Confirm & pay ${naira(entry + food)}` : 'Choose from the menu'}
+          {payLabel}
         </button>
         {payErr && <p className={s.error}>{payErr}</p>}
         <p className={s.fine}>Secure payment by Paystack. Food is prepared ahead, so orders are final.</p>

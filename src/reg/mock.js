@@ -7,12 +7,12 @@ const edition = {
 }
 let menu = [
   { id: 'm1', category: 'Mains',  name: 'Grilled chicken & smoky jollof', description: 'Quarter chicken, plantain',    price_kobo: 1200000, active: true, sort: 1 },
-  { id: 'm2', category: 'Mains',  name: 'Seafood pasta',                  description: 'Prawns, calamari, light cream', price_kobo: 1500000, active: true, sort: 2 },
+  { id: 'm2', category: 'Mains',  name: 'Fish stew',                      description: 'Croaker in spicy tomato',       price_kobo: 1700000, active: true, sort: 2, options: [{ label: 'Side', choices: ['White rice', 'Jollof rice', 'Fried plantain'] }] },
   { id: 'm3', category: 'Mains',  name: 'Beef suya platter',              description: 'Yaji, onions, fries',           price_kobo: 1100000, active: true, sort: 3 },
   { id: 'm4', category: 'Mains',  name: 'Vegetable stir-fry rice',        description: 'Seasonal greens, sesame',       price_kobo:  900000, active: true, sort: 4 },
-  { id: 'm5', category: 'Drinks', name: 'Mocktail',                       description: 'House blend',                   price_kobo:  450000, active: true, sort: 10 },
-  { id: 'm6', category: 'Drinks', name: 'Chapman',                        description: '',                              price_kobo:  400000, active: true, sort: 11 },
-  { id: 'm7', category: 'Drinks', name: 'Bottled water',                  description: '',                              price_kobo:  150000, active: true, sort: 12 },
+  { id: 'm5', category: 'Drinks', name: 'Mocktail',                       description: 'House blend',                   price_kobo:  450000, active: true, sort: 10, is_meal: false },
+  { id: 'm6', category: 'Drinks', name: 'Chapman',                        description: '',                              price_kobo:  400000, active: true, sort: 11, is_meal: false },
+  { id: 'm7', category: 'Drinks', name: 'Bottled water',                  description: '',                              price_kobo:  150000, active: true, sort: 12, is_meal: false },
 ]
 const pub = () => ({ title: edition.title, theme: edition.theme, line: edition.line, date_label: edition.date_label, guest_fee_kobo: edition.guest_fee_kobo, guests_per_alumnus: edition.guests_per_alumnus, open: edition.is_open })
 const wait = (v, ms = 350) => new Promise(r => setTimeout(() => r(structuredClone(v)), ms))
