@@ -39,8 +39,18 @@ function Menu({ menu, cart, setCart }) {
     ...c, [d.id]: c[d.id].map((p, i) => i === plate ? p.map((x, j) => j === k ? v : x) : p),
   }))
 
-  return cats.map(([cat, dishes]) => (
-    <div key={cat}>
+  const anchor = cat => 'menu-' + cat.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  const jump = cat => document.getElementById(anchor(cat))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  return <>
+    {cats.length > 1 && (
+      <nav className={s.jump}>
+        {cats.map(([cat]) => <button key={cat} onClick={() => jump(cat)}>{cat}</button>)}
+      </nav>
+    )}
+    <div className={s.menuGrid}>
+  {cats.map(([cat, dishes]) => (
+    <div key={cat} id={anchor(cat)} className={s.catBlock}>
       <p className={s.cat}>{cat}</p>
       {dishes.map(d => {
         const plates = cart[d.id] || []
@@ -78,7 +88,9 @@ function Menu({ menu, cart, setCart }) {
         )
       })}
     </div>
-  ))
+  ))}
+    </div>
+  </>
 }
 
 function Field({ label, ...props }) {
@@ -143,11 +155,13 @@ function Invite({ kind, token }) {
   const food = menu.reduce((t, d) => t + plates(d) * d.price_kobo, 0)
   const covered = isGuest && !!data.tableCovered
   const hasMeal = covered || menu.some(d => d.is_meal !== false && plates(d) > 0)
+  const hasDrink = !menu.some(d => d.is_drink) || menu.some(d => d.is_drink && plates(d) > 0)
   const picksDone = Object.values(cart).every(ps => ps.every(p => p.every(Boolean)))
   const up = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
-  const ready = hasMeal && picksDone && form.phone.trim() && form.email.trim() && (!isGuest || form.name.trim())
+  const ready = hasMeal && hasDrink && picksDone && form.phone.trim() && form.email.trim() && (!isGuest || form.name.trim())
   const payLabel = busy ? 'Opening payment…'
     : !hasMeal ? 'Choose a dish'
+    : !hasDrink ? 'Choose a drink'
     : !picksDone ? 'Choose your sides'
     : `Confirm & pay ${naira(entry + food)}`
 

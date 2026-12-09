@@ -89,6 +89,7 @@ Deno.serve(async req => {
           active: it.active !== false, sort: Number(it.sort) || 0,
           // drinks and desserts don't count as the dish every guest must order
           is_meal: !/drink|dessert/i.test(String(it.category || '')),
+          is_drink: /drink/i.test(String(it.category || '')),
         }
         if (!row.name) return fail('Name the dish.')
         if (it.id) await db.from('reg_menu_items').update(row).eq('id', it.id).eq('edition_id', ed.id)

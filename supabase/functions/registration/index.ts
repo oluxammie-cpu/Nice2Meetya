@@ -14,7 +14,7 @@ async function findInvite(tok: string, kind: string) {
 
 async function menuFor(editionId: string) {
   const { data } = await db.from('reg_menu_items')
-    .select('id, category, name, description, price_kobo, options, is_meal')
+    .select('id, category, name, description, price_kobo, options, is_meal, is_drink')
     .eq('edition_id', editionId).eq('active', true).order('sort').order('name')
   return data || []
 }
@@ -140,13 +140,14 @@ async function start(body: any) {
     }
     const name = opts.length ? `${m.name} (${w.picks.join(', ')})` : m.name
     const key = `${m.id}|${name}`
-    const line = merged.get(key) || { menu_item_id: m.id, name, qty: 0, unit_kobo: m.price_kobo, is_meal: m.is_meal !== false }
+    const line = merged.get(key) || { menu_item_id: m.id, name, qty: 0, unit_kobo: m.price_kobo, is_meal: m.is_meal !== false, is_drink: !!m.is_drink }
     line.qty += w.qty
     merged.set(key, line)
   }
   const all = [...merged.values()]
   if (!covered && !all.some(l => l.is_meal)) return fail('Everyone eats together, so add a dish to your order.')
-  const lines = all.map(({ is_meal, ...l }) => l)
+  if (menu.some((m: any) => m.is_drink) && !all.some(l => l.is_drink)) return fail('Add a drink to your order.')
+  const lines = all.map(({ is_meal, is_drink, ...l }) => l)
   const food = lines.reduce((s: number, l: any) => s + l.qty * l.unit_kobo, 0)
   const total = entry + food
 
