@@ -14,7 +14,7 @@ async function findInvite(tok: string, kind: string) {
 
 async function menuFor(editionId: string) {
   const { data } = await db.from('reg_menu_items')
-    .select('id, category, name, description, price_kobo')
+    .select('id, category, name, description, price_kobo, options, is_meal')
     .eq('edition_id', editionId).eq('active', true).order('sort').order('name')
   return data || []
 }
@@ -96,17 +96,36 @@ async function start(body: any) {
   if (already) return fail('This number is already confirmed for this edition.')
 
   // Food: priced server-side, never trust the browser's totals
-  const wanted = (Array.isArray(body.items) ? body.items : [])
-    .map((i: any) => ({ id: String(i.id), qty: Math.floor(Number(i.qty)) }))
+  const wanted = (Array.isArray(body.items) ? body.items : []).slice(0, 80)
+    .map((i: any) => ({
+      id: String(i.id), qty: Math.floor(Number(i.qty)),
+      picks: Array.isArray(i.picks) ? i.picks.map((p: any) => String(p)) : [],
+    }))
     .filter((i: any) => i.qty > 0)
-  if (!wanted.length) return fail('Choose at least one item from the menu.')
-  if (wanted.some((i: any) => i.qty > 5)) return fail('Maximum of 5 of any item.')
+  if (!wanted.length) return fail('Choose a dish to go with your seat.')
+  const perDish: Record<string, number> = {}
+  wanted.forEach((w: any) => { perDish[w.id] = (perDish[w.id] || 0) + w.qty })
+  if (Object.values(perDish).some(n => n > 5)) return fail('Maximum of 5 of any item.')
+
   const menu = await menuFor(ed.id)
-  const lines = wanted.map((w: any) => {
-    const m = menu.find(x => x.id === w.id)
-    return m && { menu_item_id: m.id, name: m.name, qty: w.qty, unit_kobo: m.price_kobo }
-  })
-  if (lines.some((l: any) => !l)) return fail('Part of your order is no longer on the menu. Refresh and try again.')
+  const merged = new Map<string, any>()
+  for (const w of wanted) {
+    const m: any = menu.find(x => x.id === w.id)
+    if (!m) return fail('Part of your order is no longer on the menu. Refresh and try again.')
+    const opts = Array.isArray(m.options) ? m.options : []
+    if (opts.length) {
+      const ok = w.picks.length === opts.length && opts.every((o: any, k: number) => (o.choices || []).includes(w.picks[k]))
+      if (!ok) return fail(`Choose your ${opts.map((o: any) => o.label.toLowerCase()).join(' and ')} for ${m.name}.`)
+    }
+    const name = opts.length ? `${m.name} (${w.picks.join(', ')})` : m.name
+    const key = `${m.id}|${name}`
+    const line = merged.get(key) || { menu_item_id: m.id, name, qty: 0, unit_kobo: m.price_kobo, is_meal: m.is_meal !== false }
+    line.qty += w.qty
+    merged.set(key, line)
+  }
+  const all = [...merged.values()]
+  if (!all.some(l => l.is_meal)) return fail('Everyone eats together, so add a dish to your order.')
+  const lines = all.map(({ is_meal, ...l }) => l)
   const food = lines.reduce((s: number, l: any) => s + l.qty * l.unit_kobo, 0)
   const total = entry + food
 
