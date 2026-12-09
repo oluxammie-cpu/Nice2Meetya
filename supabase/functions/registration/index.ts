@@ -27,6 +27,25 @@ async function guestSeatsTaken(inviteId: string) {
   return (data || []).filter(r => r.status === 'paid' || r.created_at > since).length
 }
 
+// Each platter the alumnus paid for covers this many of their guests' food
+const SEATS_PER_PLATTER = 2
+
+async function platterSeats(inviteId: string) {
+  const { data } = await db.from('reg_registrations')
+    .select('items:reg_order_items(qty, item:menu_item_id(covers_guests))')
+    .eq('invite_id', inviteId).eq('kind', 'alumni').eq('status', 'paid').maybeSingle()
+  const items = ((data as any)?.items || []) as any[]
+  return items.filter(i => i.item?.covers_guests).reduce((t, i) => t + i.qty, 0) * SEATS_PER_PLATTER
+}
+
+async function paidGuests(inviteId: string) {
+  const { count } = await db.from('reg_registrations').select('id', { count: 'exact', head: true })
+    .eq('invite_id', inviteId).eq('kind', 'guest').eq('status', 'paid')
+  return count || 0
+}
+
+const tableCovered = async (inviteId: string) => await platterSeats(inviteId) > await paidGuests(inviteId)
+
 async function alumnusPaid(inviteId: string) {
   const { data } = await db.from('reg_registrations')
     .select('id').eq('invite_id', inviteId).eq('kind', 'alumni').eq('status', 'paid').maybeSingle()
@@ -61,6 +80,7 @@ async function lookup(body: any) {
   } else {
     out.hostFirstName = firstName(inv.alumni.name)
     out.seatsLeft = Math.max(0, ed.guests_per_alumnus - await guestSeatsTaken(inv.id))
+    out.tableCovered = await tableCovered(inv.id)
   }
   return json(out)
 }
@@ -102,7 +122,8 @@ async function start(body: any) {
       picks: Array.isArray(i.picks) ? i.picks.map((p: any) => String(p)) : [],
     }))
     .filter((i: any) => i.qty > 0)
-  if (!wanted.length) return fail('Choose a dish to go with your seat.')
+  const covered = kind === 'guest' && await tableCovered(inv.id)
+  if (!wanted.length && !covered) return fail('Choose a dish to go with your seat.')
   const perDish: Record<string, number> = {}
   wanted.forEach((w: any) => { perDish[w.id] = (perDish[w.id] || 0) + w.qty })
   if (Object.values(perDish).some(n => n > 5)) return fail('Maximum of 5 of any item.')
@@ -124,7 +145,7 @@ async function start(body: any) {
     merged.set(key, line)
   }
   const all = [...merged.values()]
-  if (!all.some(l => l.is_meal)) return fail('Everyone eats together, so add a dish to your order.')
+  if (!covered && !all.some(l => l.is_meal)) return fail('Everyone eats together, so add a dish to your order.')
   const lines = all.map(({ is_meal, ...l }) => l)
   const food = lines.reduce((s: number, l: any) => s + l.qty * l.unit_kobo, 0)
   const total = entry + food
@@ -136,7 +157,7 @@ async function start(body: any) {
     entry_kobo: entry, food_kobo: food, total_kobo: total, reference,
   }).select('id').single()
   if (error) return fail('Could not start registration. Try again.', 500)
-  await db.from('reg_order_items').insert(lines.map((l: any) => ({ ...l, registration_id: reg.id })))
+  if (lines.length) await db.from('reg_order_items').insert(lines.map((l: any) => ({ ...l, registration_id: reg.id })))
 
   const site = Deno.env.get('SITE_URL') || 'https://maisondeslesnobles.com'
   try {
