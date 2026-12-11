@@ -102,25 +102,37 @@ function Field({ label, ...props }) {
   )
 }
 
-function GiveSeats({ token, taken, total, edition }) {
+function GiveSeats({ token, guests = [], total, edition }) {
   const [copied, setCopied] = useState(false)
   const link = guestLink(token)
-  const text = `I'm saving you a seat at the Nice2Meetya! Reunion, ${edition.date_label}. It's by invitation only, for people who've been in the room before and the people they vouch for. Entry is \u20a6${(edition.guest_fee_kobo / 100).toLocaleString('en-NG')}, plus your food and drink. Your seat: ${link}`
+  const fee = `\u20a6${(edition.guest_fee_kobo / 100).toLocaleString('en-NG')}`
+  const text = `I'm saving you a seat at the Nice2Meetya! Reunion, ${edition.date_label}. It's by invitation only, for people who've been in the room before and the people they vouch for. Entry is ${fee}, plus your food and drink. Your seat: ${link}`
   async function copy() {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
   }
-  const left = Math.max(0, total - taken)
+  const left = Math.max(0, total - guests.length)
+  const allIn = left === 0 && guests.every(g => g.status === 'confirmed')
   return (
     <section className={s.give}>
-      <p className={s.giveTitle}>{left === 0 ? 'Both seats are taken' : `${left === total ? 'Two seats' : 'One seat'} to give`}</p>
+      <p className={s.giveTitle}>{allIn ? 'Your guests are in' : 'Your guests'}</p>
       <p className={s.body}>
-        {left === 0
-          ? 'Your guests are confirmed. Thank you for bringing good people.'
-          : 'Bring someone worth knowing. They pay a ₦10,000 entry and order their own food.'}
+        {allIn
+          ? 'Both are confirmed. Thank you for bringing good people.'
+          : `Bring someone worth knowing. They pay ${fee} entry and order their own food and drink.`}
       </p>
-      <div className={s.seats}>
-        {Array.from({ length: total }, (_, i) => <div key={i} className={`${s.seat} ${i < taken ? s.seatTaken : ''}`} />)}
-      </div>
+      <ul className={s.guestList}>
+        {Array.from({ length: total }, (_, i) => {
+          const g = guests[i]
+          return (
+            <li key={i} className={s.guestRow}>
+              <span className={g ? s.guestName : s.guestOpen}>{g ? g.name : 'Open seat'}</span>
+              {g && <span className={g.status === 'confirmed' ? s.guestOk : s.guestWait}>
+                {g.status === 'confirmed' ? 'Confirmed' : 'Paying now'}
+              </span>}
+            </li>
+          )
+        })}
+      </ul>
       {left > 0 && (
         <div className={s.actions}>
           <a className="btn btn-gold" href={waLink(text)} target="_blank" rel="noreferrer">Send on WhatsApp</a>
@@ -176,7 +188,7 @@ function Invite({ kind, token }) {
           <p className={s.body}>{edition.date_label}</p>
           <p className={s.body}>{data.venue_label}</p>
         </div>
-        <GiveSeats token={data.guestToken} taken={data.guestSeatsTaken} total={edition.guests_per_alumnus} edition={edition} />
+        <GiveSeats token={data.guestToken} guests={data.guests || []} total={edition.guests_per_alumnus} edition={edition} />
       </Shell>
     )
   }
@@ -290,7 +302,7 @@ function Done() {
       </section>
 
       {data.kind === 'alumni' && data.guestToken &&
-        <GiveSeats token={data.guestToken} taken={0} total={edition.guests_per_alumnus} edition={edition} />}
+        <GiveSeats token={data.guestToken} guests={[]} total={edition.guests_per_alumnus} edition={edition} />}
     </Shell>
   )
 }

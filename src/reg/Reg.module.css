@@ -174,3 +174,10 @@
 
 .muted { color: var(--white-35); font-size: 12px; text-align: center; margin-top: 60px; }
 .loading { text-align: center; color: var(--white-35); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; margin-top: 30vh; }
+
+.guestList { list-style: none; margin: 18px 0 22px; padding: 0; border-top: 0.5px solid var(--border); }
+.guestRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 0; border-bottom: 0.5px solid var(--border); }
+.guestName { font-size: 15px; color: var(--white, #fff); }
+.guestOpen { font-size: 14px; color: var(--white-35); }
+.guestOk { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.guestWait { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--white-60); }
