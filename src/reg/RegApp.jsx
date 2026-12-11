@@ -105,7 +105,7 @@ function Field({ label, ...props }) {
 function GiveSeats({ token, taken, total, edition }) {
   const [copied, setCopied] = useState(false)
   const link = guestLink(token)
-  const text = `I'm saving you a seat at Nice2Meetya! — ${edition.title}: ${edition.theme}. ${edition.date_label}. It's by invitation only, and this is yours: ${link}`
+  const text = `I'm saving you a seat at the Nice2Meetya! Reunion, ${edition.date_label}. It's by invitation only, and this one is yours: ${link}`
   async function copy() {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
   }
