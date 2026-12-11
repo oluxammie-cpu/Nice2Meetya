@@ -27,6 +27,17 @@ async function guestSeatsTaken(inviteId: string) {
   return (data || []).filter(r => r.status === 'paid' || r.created_at > since).length
 }
 
+// Who has taken a seat on this alumnus's guest link: confirmed, or mid-payment within the hold window
+async function guestList(inviteId: string) {
+  const since = new Date(Date.now() - HOLD_MINUTES * 60_000).toISOString()
+  const { data } = await db.from('reg_registrations')
+    .select('name, status, created_at').eq('invite_id', inviteId).eq('kind', 'guest')
+    .in('status', ['paid', 'pending']).order('created_at')
+  return (data || [])
+    .filter(r => r.status === 'paid' || r.created_at > since)
+    .map(r => ({ name: r.name, status: r.status === 'paid' ? 'confirmed' : 'paying' }))
+}
+
 // Each platter the alumnus paid for covers this many of their guests' food
 const SEATS_PER_PLATTER = 2
 
@@ -74,7 +85,8 @@ async function lookup(body: any) {
     out.confirmed = await alumnusPaid(inv.id)
     if (out.confirmed) {
       out.guestToken = inv.guest_token
-      out.guestSeatsTaken = await guestSeatsTaken(inv.id)
+      out.guests = await guestList(inv.id)
+      out.guestSeatsTaken = out.guests.length
       out.venue_label = ed.venue_label
     }
   } else {
