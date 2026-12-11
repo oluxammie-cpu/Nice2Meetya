@@ -106,10 +106,10 @@ export default function PublicView({ goGate }) {
       {/* COMMUNITY */}
       <div className={styles.communityBand}>
         <h2 className={styles.communityHeadline}>
-          EDITION IX<br />
-          <span>MOMENTUM</span>
+          THE REUNION<br />
+          <span>2026</span>
         </h2>
-        <p className={styles.communitySub}>Moving is not the same as going somewhere.</p>
+        <p className={styles.communitySub}>An evening of good company as the year turns.</p>
         <div className={styles.badgeRow}>
           {['Lagos', 'December', 'By invitation'].map(b => (
             <span key={b} className={styles.badge}>{b}</span>
