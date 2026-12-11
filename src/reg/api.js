@@ -30,3 +30,13 @@ export const guestLink  = t => `${siteUrl()}/ix/g/${t}`
 export function waLink(text, phone) {
   return `https://wa.me/${phone || ''}?text=${encodeURIComponent(text)}`
 }
+
+// Paystack's local fee (1.5% + ₦100, ₦100 waived under ₦2,500, capped at ₦2,000), passed to the payer.
+// Grossed up so that after Paystack's cut the host still receives the full price. Rounded up to the naira.
+export function cardFee(kobo) {
+  if (!kobo || kobo <= 0) return 0
+  let gross = Math.ceil((kobo + 10000) / 0.985)
+  if (gross < 250000) gross = Math.ceil(kobo / 0.985)
+  const fee = Math.min(gross - kobo, 200000)
+  return Math.ceil(fee / 100) * 100
+}

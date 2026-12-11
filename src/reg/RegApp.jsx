@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { reg, naira, guestLink, waLink } from './api.js'
+import { reg, naira, cardFee, guestLink, waLink } from './api.js'
 import s from './Reg.module.css'
 
 /* ─────────── Shared pieces ─────────── */
@@ -105,7 +105,7 @@ function Field({ label, ...props }) {
 function GiveSeats({ token, taken, total, edition }) {
   const [copied, setCopied] = useState(false)
   const link = guestLink(token)
-  const text = `I'm saving you a seat at the Nice2Meetya! Reunion, ${edition.date_label}. It's by invitation only, and this one is yours: ${link}`
+  const text = `I'm saving you a seat at the Nice2Meetya! Reunion, ${edition.date_label}. It's by invitation only, for people who've been in the room before and the people they vouch for. Entry is \u20a6${(edition.guest_fee_kobo / 100).toLocaleString('en-NG')}, plus your food and drink. Your seat: ${link}`
   async function copy() {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
   }
@@ -153,6 +153,7 @@ function Invite({ kind, token }) {
   const entry = isGuest ? edition.guest_fee_kobo : 0
   const plates = d => (cart[d.id] || []).length
   const food = menu.reduce((t, d) => t + plates(d) * d.price_kobo, 0)
+  const fee = cardFee(entry + food)
   const covered = isGuest && !!data.tableCovered
   const hasMeal = covered || menu.some(d => d.is_meal !== false && plates(d) > 0)
   const hasDrink = !menu.some(d => d.is_drink) || menu.some(d => d.is_drink && plates(d) > 0)
@@ -163,7 +164,7 @@ function Invite({ kind, token }) {
     : !hasMeal ? 'Choose a dish'
     : !hasDrink ? 'Choose a drink'
     : !picksDone ? 'Choose your sides'
-    : `Confirm & pay ${naira(entry + food)}`
+    : `Confirm & pay ${naira(entry + food + fee)}`
 
   // Already confirmed alumnus coming back to their link
   if (data.confirmed) {
@@ -224,7 +225,8 @@ function Invite({ kind, token }) {
       <section className={s.bill}>
         <div className={s.billRow}><span>Entry</span>{isGuest ? <span>{naira(entry)}</span> : <span className={s.free}>On the house</span>}</div>
         {(food > 0 || !covered) && <div className={s.billRow}><span>Food & drinks</span><span>{naira(food)}</span></div>}
-        <div className={s.billTotal}><span>Total</span><span>{naira(entry + food)}</span></div>
+        {fee > 0 && <div className={s.billRow}><span>Card fee</span><span>{naira(fee)}</span></div>}
+        <div className={s.billTotal}><span>Total</span><span>{naira(entry + food + fee)}</span></div>
         <button className={`btn btn-gold ${s.pay}`} disabled={!ready || busy} onClick={pay}>
           {payLabel}
         </button>
@@ -283,6 +285,7 @@ function Done() {
           <div key={k} className={s.billRow}><span>{i.qty} × {i.name}</span><span>{naira(i.qty * i.unit_kobo)}</span></div>
         ))}
         {data.entry_kobo > 0 && <div className={s.billRow}><span>Entry</span><span>{naira(data.entry_kobo)}</span></div>}
+        {data.fee_kobo > 0 && <div className={s.billRow}><span>Card fee</span><span>{naira(data.fee_kobo)}</span></div>}
         <div className={s.billTotal}><span>Paid</span><span>{naira(data.total_kobo)}</span></div>
       </section>
 
