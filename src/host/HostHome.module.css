@@ -1,0 +1,22 @@
+.lead { font-family: 'Cormorant Garamond', serif; font-size: 24px; color: var(--white, #fff); margin: 0 0 22px; }
+
+.events { list-style: none; margin: 0 0 30px; padding: 0; border-top: 0.5px solid var(--border); }
+
+.event {
+  display: flex; flex-direction: column; gap: 6px; width: 100%;
+  padding: 20px 0; border: none; border-bottom: 0.5px solid var(--border);
+  background: none; text-align: left; cursor: pointer; text-decoration: none; color: inherit;
+  transition: padding-left .15s;
+}
+.event:hover { padding-left: 6px; }
+.event:hover .title { color: var(--gold); }
+
+.title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: .05em; color: var(--white, #fff); transition: color .15s; }
+.what { font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--white-60); }
+
+.link {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--white-35);
+}
+.link:hover { color: var(--gold); }

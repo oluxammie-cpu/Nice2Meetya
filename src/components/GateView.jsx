@@ -7,7 +7,7 @@ export default function GateView({ mode, setMode, onSuccess }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const isGuest = mode === 'guest'
+  const isGuest = true // hosts sign in at /host
 
   async function submit() {
     if (!code.trim()) return
@@ -18,7 +18,7 @@ export default function GateView({ mode, setMode, onSuccess }) {
       // Fetch the active event's codes from Supabase
       const { data, error: dbErr } = await supabase
         .from('events')
-        .select('guest_code, host_code')
+        .select('guest_code')
         .eq('active', true)
         .single()
 
@@ -30,10 +30,8 @@ export default function GateView({ mode, setMode, onSuccess }) {
 
       const input = code.trim().toUpperCase()
 
-      if (isGuest && input === data.guest_code.toUpperCase()) {
+      if (input === data.guest_code.toUpperCase()) {
         onSuccess('guest')
-      } else if (!isGuest && input === data.host_code.toUpperCase()) {
-        onSuccess('host')
       } else {
         setError(isGuest ? 'Wrong code. Try again or ask your host.' : 'Incorrect host password.')
         setCode('')
@@ -79,12 +77,6 @@ export default function GateView({ mode, setMode, onSuccess }) {
 
         {error && <p className={styles.error}>{error}</p>}
 
-        <button
-          className={styles.switchLink}
-          onClick={() => { setMode(isGuest ? 'host' : 'guest'); setCode(''); setError('') }}
-        >
-          {isGuest ? 'Host? Switch to host login' : '← Switch to guest access'}
-        </button>
       </div>
     </div>
   )

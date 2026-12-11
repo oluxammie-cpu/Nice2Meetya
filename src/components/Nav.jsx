@@ -57,9 +57,9 @@ export default function Nav({ view, goGate, goPublic }) {
             Back
           </button>
         ) : (
-          <button className="btn btn-gold" style={{padding:'8px 16px'}} onClick={() => goGate('host')}>
+          <a className="btn btn-gold" style={{padding:'8px 16px', textDecoration:'none'}} href="/host">
             Host Panel
-          </button>
+          </a>
         )}
       </div>
     </nav>

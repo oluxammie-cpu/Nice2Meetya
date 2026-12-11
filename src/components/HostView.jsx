@@ -110,7 +110,6 @@ export default function HostView() {
   ])
 
   const [guestCode, setGuestCode]         = useState('')
-  const [hostCode, setHostCode]           = useState('')
   const [edition, setEdition]             = useState('')
   const [groupNamesRaw, setGroupNamesRaw] = useState('')
   const [mentiLink, setMentiLink]                 = useState('')
@@ -129,7 +128,6 @@ export default function HostView() {
     setEvent(ev)
     setPrompt(ev.current_prompt || '')
     setGuestCode(ev.guest_code || '')
-    setHostCode(ev.host_code || '')
     setEdition(ev.edition || '')
     setGroupNamesRaw(ev.group_names || 'Onyx,Amber,Ivory,Pearl')
     setMentiLink(ev.menti_link || '')
@@ -362,7 +360,6 @@ export default function HostView() {
   async function saveSettings() {
     const { error } = await supabase.from('events').update({
       guest_code: guestCode.toUpperCase().trim(),
-      host_code: hostCode.toUpperCase().trim(),
       edition: edition.trim(),
       group_names: groupNamesRaw.trim(),
       menti_link: mentiLink.trim(),
@@ -525,6 +522,9 @@ export default function HostView() {
         <div className={styles.navItem} onClick={() => setScreenMode(true)}>
           <span className={styles.navIcon}>⊡</span> Screen Mode
         </div>
+        <a className={styles.navItem} href="/host" style={{ textDecoration: 'none' }}>
+          <span className={styles.navIcon}>←</span> All events
+        </a>
 
         <div className={styles.sidebarStatus}>
           <div className={styles.liveDot} />
@@ -812,11 +812,6 @@ export default function HostView() {
                   <div className={styles.settingsLabel}>Guest Code <span className={styles.settingsSub}>Share on arrival</span></div>
                   <input className="input" style={{ width: 120, textAlign: 'center', fontFamily: "'Bebas Neue'", fontSize: 22, letterSpacing: '0.15em' }}
                     value={guestCode} maxLength={8} onChange={e => setGuestCode(e.target.value.toUpperCase())} />
-                </div>
-                <div className={styles.settingsRow}>
-                  <div className={styles.settingsLabel}>Host Password <span className={styles.settingsSub}>Keep private</span></div>
-                  <input className="input" style={{ width: 120, textAlign: 'center' }}
-                    value={hostCode} maxLength={8} type="password" onChange={e => setHostCode(e.target.value)} />
                 </div>
               </div>
 
