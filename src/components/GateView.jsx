@@ -15,25 +15,21 @@ export default function GateView({ mode, setMode, onSuccess }) {
     setError('')
 
     try {
-      // Fetch the active event's codes from Supabase
-      const { data, error: dbErr } = await supabase
-        .from('events')
-        .select('guest_code')
-        .eq('active', true)
-        .single()
+      // The code is checked on the server; the browser never sees it
+      const input = code.trim().toUpperCase()
+      const { data: ok, error: dbErr } = await supabase.rpc('check_guest_code', { code: input })
 
-      if (dbErr || !data) {
+      if (dbErr) {
         setError('No active event found. Ask your host.')
         setLoading(false)
         return
       }
 
-      const input = code.trim().toUpperCase()
-
-      if (input === data.guest_code.toUpperCase()) {
+      if (ok) {
+        sessionStorage.setItem('n2my_guest_code', input)
         onSuccess('guest')
       } else {
-        setError(isGuest ? 'Wrong code. Try again or ask your host.' : 'Incorrect host password.')
+        setError('Wrong code. Try again or ask your host.')
         setCode('')
       }
     } catch {

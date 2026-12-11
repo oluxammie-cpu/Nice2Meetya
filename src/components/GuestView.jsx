@@ -71,7 +71,7 @@ export default function GuestView() {
   const loadEvent = useCallback(async () => {
     const { data } = await supabase
       .from('events')
-      .select('*')
+      .select('id, edition, active, current_phase, current_round, current_prompt, table_count, created_at, timer_end, group_names, timer_ends_at, menti_active, menti_link, whatsapp_link, menti_presenter_link, spy_missions')
       .eq('active', true)
       .single()
     if (data) setEvent(data)
@@ -93,13 +93,12 @@ export default function GuestView() {
     if (!name || !event) return
     setLookupErr('')
 
-    const { data, error } = await supabase
-      .from('guests')
-      .select('id, name, round1_table, round2_table, round3_table, round4_table, round5_table, round6_table, is_spy, spy_mission_index')
-      .eq('event_id', event.id)
-      .ilike('name', `%${name}%`)
-      .limit(1)
-      .single()
+    // Only a guest who entered tonight's code can look up a name, and only their own row comes back
+    const { data: rows, error } = await supabase.rpc('find_guest', {
+      code: sessionStorage.getItem('n2my_guest_code') || '',
+      q: name,
+    })
+    const data = rows && rows[0]
 
     if (error || !data) {
       setLookupErr("We don't have that name on the list. Try a shorter version, or ask your host.")
