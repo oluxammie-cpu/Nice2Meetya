@@ -1,5 +1,5 @@
 // Public registration API. Actions: lookup · start · status
-import { cors, json, fail, db, normPhone, token, firstName, validEmail, paystack, settle } from '../_shared/common.ts'
+import { cors, json, fail, db, normPhone, token, firstName, validEmail, paystack, settle, cardFee } from '../_shared/common.ts'
 
 const HOLD_MINUTES = 30 // an unpaid guest checkout holds a seat this long
 
@@ -149,13 +149,14 @@ async function start(body: any) {
   if (menu.some((m: any) => m.is_drink) && !all.some(l => l.is_drink)) return fail('Add a drink to your order.')
   const lines = all.map(({ is_meal, is_drink, ...l }) => l)
   const food = lines.reduce((s: number, l: any) => s + l.qty * l.unit_kobo, 0)
-  const total = entry + food
+  const fee = cardFee(entry + food)
+  const total = entry + food + fee
 
   const reference = `N2MY-${ed.slug.toUpperCase()}-${token(10).toUpperCase()}`
   const { data: reg, error } = await db.from('reg_registrations').insert({
     edition_id: ed.id, invite_id: inv.id, kind, name, phone, email,
     about: String(body.about || '').slice(0, 280),
-    entry_kobo: entry, food_kobo: food, total_kobo: total, reference,
+    entry_kobo: entry, food_kobo: food, fee_kobo: fee, total_kobo: total, reference,
   }).select('id').single()
   if (error) return fail('Could not start registration. Try again.', 500)
   if (lines.length) await db.from('reg_order_items').insert(lines.map((l: any) => ({ ...l, registration_id: reg.id })))
@@ -184,13 +185,13 @@ async function status(body: any) {
   if (result.status === 'unknown') return fail('Registration not found.', 404)
 
   const { data: reg } = await db.from('reg_registrations')
-    .select('kind, name, total_kobo, entry_kobo, food_kobo, invite:invite_id(token, guest_token), edition:edition_id(*), items:reg_order_items(name, qty, unit_kobo)')
+    .select('kind, name, total_kobo, entry_kobo, food_kobo, fee_kobo, invite:invite_id(token, guest_token), edition:edition_id(*), items:reg_order_items(name, qty, unit_kobo)')
     .eq('reference', reference).single()
   const r = reg as any
   const out: any = {
     status: result.status, kind: r.kind, firstName: firstName(r.name),
     edition: publicEdition(r.edition), items: r.items,
-    entry_kobo: r.entry_kobo, food_kobo: r.food_kobo, total_kobo: r.total_kobo,
+    entry_kobo: r.entry_kobo, food_kobo: r.food_kobo, fee_kobo: r.fee_kobo, total_kobo: r.total_kobo,
   }
   if (result.status === 'paid') {
     out.venue_label = r.edition.venue_label
