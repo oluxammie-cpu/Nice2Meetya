@@ -8,8 +8,12 @@ async function hostFrom(req: Request) {
   const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!)
   const { data } = await client.auth.getUser(jwt)
   const email = data.user?.email?.toLowerCase()
+  if (!email) return null
+  // Hosts live in the locked `hosts` table; HOST_EMAILS stays as a fallback
+  const { data: row } = await db.from('hosts').select('name').eq('email', email).maybeSingle()
+  if (row) return { email, name: row.name }
   const allowed = (Deno.env.get('HOST_EMAILS') || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean)
-  return email && allowed.includes(email) ? email : null
+  return allowed.includes(email) ? { email, name: 'Sam' } : null
 }
 
 async function edition(slug = 'ix') {
@@ -17,7 +21,7 @@ async function edition(slug = 'ix') {
   return data
 }
 
-async function overview(ed: any) {
+async function overview(ed: any, me: any = null) {
   const [alumni, invites, regs, menu] = await Promise.all([
     db.from('alumni').select('id, name, phone, note').order('name'),
     db.from('reg_invites').select('id, alumni_id, token, guest_token, revoked').eq('edition_id', ed.id),
@@ -27,6 +31,7 @@ async function overview(ed: any) {
     db.from('reg_menu_items').select('*').eq('edition_id', ed.id).order('sort').order('name'),
   ])
   return json({
+    me,
     edition: ed,
     alumni: alumni.data || [],
     invites: invites.data || [],
@@ -38,14 +43,15 @@ async function overview(ed: any) {
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
-    if (!await hostFrom(req)) return fail('Not authorised.', 401)
+    const me = await hostFrom(req)
+    if (!me) return fail('Not authorised.', 401)
     const body = await req.json()
     const ed = await edition(body.slug)
     if (!ed) return fail('Edition not found.', 404)
 
     switch (body.action) {
       case 'overview':
-        return await overview(ed)
+        return await overview(ed, me)
 
       case 'import_alumni': {
         const rows = (body.rows || []).map((r: any) => ({ name: String(r.name || '').trim(), phone: normPhone(r.phone) }))
@@ -67,18 +73,18 @@ Deno.serve(async req => {
           if (existing) await db.from('reg_invites').update({ revoked: false }).eq('id', existing.id)
           else await db.from('reg_invites').insert({ edition_id: ed.id, alumni_id, token: token(10), guest_token: token(10) })
         }
-        return await overview(ed)
+        return await overview(ed, me)
       }
 
       case 'revoke':
         await db.from('reg_invites').update({ revoked: true }).eq('id', body.invite_id).eq('edition_id', ed.id)
-        return await overview(ed)
+        return await overview(ed, me)
 
       case 'save_edition': {
         const allowed = ['title', 'theme', 'line', 'date_label', 'venue_label', 'guest_fee_kobo', 'guests_per_alumnus', 'is_open', 'orders_close_at']
         const patch = Object.fromEntries(Object.entries(body.patch || {}).filter(([k]) => allowed.includes(k)))
         await db.from('reg_editions').update(patch).eq('id', ed.id)
-        return await overview(await edition(ed.slug))
+        return await overview(await edition(ed.slug), me)
       }
 
       case 'save_menu_item': {
@@ -94,7 +100,7 @@ Deno.serve(async req => {
         if (!row.name) return fail('Name the dish.')
         if (it.id) await db.from('reg_menu_items').update(row).eq('id', it.id).eq('edition_id', ed.id)
         else await db.from('reg_menu_items').insert(row)
-        return await overview(ed)
+        return await overview(ed, me)
       }
 
       case 'remove_menu_item': {
@@ -102,7 +108,7 @@ Deno.serve(async req => {
         const { count } = await db.from('reg_order_items').select('id', { count: 'exact', head: true }).eq('menu_item_id', body.id)
         if (count) await db.from('reg_menu_items').update({ active: false }).eq('id', body.id)
         else await db.from('reg_menu_items').delete().eq('id', body.id)
-        return await overview(ed)
+        return await overview(ed, me)
       }
 
       default:
