@@ -19,7 +19,7 @@ const prettyPhone = p => p?.startsWith('234') ? '0' + p.slice(3) : p
 /* ─────────── Login ─────────── */
 // Passwordless: Supabase emails a one-time sign-in link back to this page.
 // Only addresses listed in HOST_EMAILS can see any data once signed in.
-function Login() {
+export function Login({ redirect = '/host/ix' }) {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [err, setErr] = useState('')
@@ -27,7 +27,7 @@ function Login() {
     e.preventDefault(); setErr('')
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/host/ix` },
+      options: { emailRedirectTo: `${window.location.origin}${redirect}` },
     })
     error ? setErr('Could not send the link. Try again shortly.') : setSent(true)
   }
@@ -284,6 +284,7 @@ export default function HostReg() {
         <header className={s.head}>
           <p className={s.brand}>NICE2<span>MEETYA!</span></p>
           <p className={s.sub}>{data ? `${data.edition.title} · ${data.edition.theme}` : ''}</p>
+          <a className={s.back} href="/host">All events</a>
         </header>
         <nav className={s.tabs}>
           {TABS.map(t => <button key={t} className={t === tab ? s.on : ''} onClick={() => setTab(t)}>{t}</button>)}
