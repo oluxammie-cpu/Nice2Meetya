@@ -1,6 +1,6 @@
 // Host-only API. Requires a signed-in Supabase user whose email is in HOST_EMAILS.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { cors, json, fail, db, normPhone, token } from '../_shared/common.ts'
+import { cors, json, fail, db, normPhone, token, firstName, sendEmail, emailLayout } from '../_shared/common.ts'
 
 async function hostFrom(req: Request) {
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
@@ -38,6 +38,75 @@ async function overview(ed: any, me: any = null) {
     registrations: regs.data || [],
     menu: menu.data || [],
   })
+}
+
+
+const site = () => Deno.env.get('SITE_URL') || 'https://maisondeslesnobles.com'
+
+// Make sure every paid seat of this edition has a commitment row (a private link, nothing written yet)
+async function prepareCommitments(ed: any) {
+  const { data: regs } = await db.from('reg_registrations')
+    .select('id, name, email').eq('edition_id', ed.id).eq('status', 'paid')
+  const { data: have } = await db.from('commitments').select('registration_id').eq('edition_id', ed.id)
+  const got = new Set((have || []).map((h: any) => h.registration_id))
+  const fresh = (regs || []).filter((r: any) => !got.has(r.id)).map((r: any) => ({
+    registration_id: r.id, edition_id: ed.id, token: token(24), email: r.email, first_name: firstName(r.name),
+  }))
+  if (fresh.length) await db.from('commitments').insert(fresh)
+}
+
+async function commitmentStats(ed: any) {
+  const { count: seats } = await db.from('reg_registrations').select('id', { count: 'exact', head: true }).eq('edition_id', ed.id).eq('status', 'paid')
+  const { data: rows } = await db.from('commitments')
+    .select('id, token, first_name, written_at, invited_at, reg:registration_id(name, phone)').eq('edition_id', ed.id)
+  const all = rows || []
+  // Names only, never words: who has not written yet, for a WhatsApp nudge
+  const pending = all.filter((r: any) => !r.written_at && r.invited_at)
+    .map((r: any) => ({ name: r.reg?.name || r.first_name, phone: r.reg?.phone || '', token: r.token }))
+  const { data: round } = await db.from('checkin_rounds').select('id, label, sent_at').order('sent_at', { ascending: false }).limit(1).maybeSingle()
+  let latest = null
+  if (round) {
+    const { data: ks } = await db.from('commitment_checkins').select('score').eq('round_id', round.id)
+    const scores = (ks || []).map((k: any) => k.score)
+    latest = { label: round.label, sent_at: round.sent_at, checked: scores.length,
+               average: scores.length ? Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length * 10) / 10 : null }
+  }
+  return { seats: seats || 0, invited: all.filter((r: any) => r.invited_at).length, written: all.filter((r: any) => r.written_at).length, pending, latest }
+}
+
+async function sendInvites(ed: any) {
+  await prepareCommitments(ed)
+  const { data: rows } = await db.from('commitments').select('id, token, email, first_name')
+    .eq('edition_id', ed.id).is('written_at', null).is('invited_at', null)
+  let sent = 0, failed = 0
+  for (const c of rows || []) {
+    const { html, text } = emailLayout([
+      `Hi ${c.first_name},`,
+      'Thank you for last night.',
+      "Before the year runs off with it, write down the commitment you made for 2027. It takes two minutes. It's locked on your phone before it's saved, so only you can read it. Not me, not anyone.",
+    ], { label: 'Write it down', url: `${site()}/c/${c.token}` })
+    try { await sendEmail(c.email, 'What you committed to last night', html, text); sent++
+          await db.from('commitments').update({ invited_at: new Date().toISOString() }).eq('id', c.id) }
+    catch (e) { console.error('invite email', c.email, (e as Error).message); failed++ }
+  }
+  return { sent, failed }
+}
+
+async function sendCheckins(label: string) {
+  const name = String(label || '').trim().slice(0, 60) || 'This quarter'
+  const { data: round } = await db.from('checkin_rounds').insert({ label: name }).select('id').single()
+  const { data: rows } = await db.from('commitments').select('token, email, first_name').not('written_at', 'is', null)
+  let sent = 0, failed = 0
+  for (const c of rows || []) {
+    const { html, text } = emailLayout([
+      `Hi ${c.first_name},`,
+      `${name} is here, which means another quarter of 2027 has gone.`,
+      "Open your commitment and tell us how it's going. One tap is enough. If this phone doesn't open it, use the private link you sent yourself on WhatsApp.",
+    ], { label: 'Open my commitment', url: `${site()}/c/${c.token}` })
+    try { await sendEmail(c.email, `${name}: how's your 2027 commitment going?`, html, text); sent++ }
+    catch (e) { console.error('checkin email', c.email, (e as Error).message); failed++ }
+  }
+  return { round: round?.id, sent, failed }
 }
 
 Deno.serve(async req => {
@@ -109,6 +178,19 @@ Deno.serve(async req => {
         if (count) await db.from('reg_menu_items').update({ active: false }).eq('id', body.id)
         else await db.from('reg_menu_items').delete().eq('id', body.id)
         return await overview(ed, me)
+      }
+
+      case 'commitment_stats':
+        return json(await commitmentStats(ed))
+
+      case 'commitments_invite': {
+        const r = await sendInvites(ed)
+        return json({ ...r, stats: await commitmentStats(ed) })
+      }
+
+      case 'checkin_send': {
+        const r = await sendCheckins(body.label)
+        return json({ ...r, stats: await commitmentStats(ed) })
       }
 
       default:

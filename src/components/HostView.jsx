@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase.js'
+import { host } from '../reg/api.js'
 import { PHASES } from '../lib/phases.js'
 import { optimiseRotations, roundsToAssignments, calculateCoverage } from '../lib/rotation.js'
 import styles from './HostView.module.css'
@@ -19,6 +20,50 @@ const PROMPT_PRESETS = [
 
 
 // Completely isolated spy mission editor — manages own state, never affected by parent re-renders
+/* Quarterly check-in on the 2027 commitments people wrote after the Reunion. Counts only. */
+function CommitTab({ defaultLabel }) {
+  const [st, setSt] = useState(null)
+  const [label, setLabel] = useState(defaultLabel || '')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  useEffect(() => { host('commitment_stats').then(setSt).catch(e => setNote(e.message)) }, [])
+  async function send() {
+    if (!window.confirm(`Email everyone who wrote a 2027 commitment, asking how it's going (${label || 'this quarter'})?`)) return
+    setBusy(true); setNote('')
+    try { const r = await host('checkin_send', { label }); setSt(r.stats); setNote(`${r.sent} emailed${r.failed ? ` · ${r.failed} failed` : ''}`) }
+    catch (e) { setNote(e.message) }
+    setBusy(false)
+  }
+  return (
+    <div>
+      <div className={styles.pageHeader}>
+        <h2 className={styles.tabTitle}>Commitments</h2>
+        <p className={styles.tabSub}>Ask everyone who wrote a 2027 commitment at the Reunion how it's going. You see counts only; the words are locked to each person.</p>
+      </div>
+      <div className={styles.settingsCard}>
+        <div className={styles.settingsGroup}>
+          <div className={styles.settingsRow}>
+            <div className={styles.settingsLabel}>Written <span className={styles.settingsSub}>out of everyone emailed</span></div>
+            <div>{st ? `${st.written} of ${st.invited}` : '…'}</div>
+          </div>
+          <div className={styles.settingsRow}>
+            <div className={styles.settingsLabel}>Last check-in <span className={styles.settingsSub}>{st?.latest ? st.latest.label : 'None sent yet'}</span></div>
+            <div>{st?.latest ? `${st.latest.checked} answered${st.latest.average ? ` · average ${st.latest.average} of 5` : ''}` : '–'}</div>
+          </div>
+          <div className={styles.settingsRow}>
+            <div className={styles.settingsLabel}>This check-in <span className={styles.settingsSub}>Shown in the email</span></div>
+            <input className="input" style={{ width: 180 }} value={label} onChange={e => setLabel(e.target.value)} />
+          </div>
+        </div>
+        <button className="btn btn-gold" disabled={busy || !st || !st.written} onClick={send}>
+          {busy ? 'Sending…' : 'Send check-in'}
+        </button>
+        {note && <p className={styles.tabSub} style={{ marginTop: 12 }}>{note}</p>}
+      </div>
+    </div>
+  )
+}
+
 function SpyMissionEditor({ initialMissions, onSave }) {
   const [missions, setMissions] = useState(initialMissions || [])
   const loaded = useState(false)
@@ -510,6 +555,7 @@ export default function HostView() {
           { key: 'guests',   icon: '◇', label: 'Guest List' },
           { key: 'settings', icon: '◆', label: 'Settings' },
           { key: 'archives', icon: '◫', label: 'Archives' },
+          { key: 'commit',   icon: '◌', label: 'Commitments' },
         ].map(item => (
           <div key={item.key}
             className={`${styles.navItem} ${tab === item.key ? styles.navActive : ''}`}
@@ -885,6 +931,8 @@ export default function HostView() {
             </div>
           </div>
         )}
+
+        {tab === 'commit' && <CommitTab defaultLabel={event.edition} />}
 
         {tab === 'archives' && (
           <div>
