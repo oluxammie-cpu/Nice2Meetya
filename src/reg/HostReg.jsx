@@ -5,8 +5,8 @@ import s from './Host.module.css'
 
 // DRAFT copy — edit freely
 const inviteText = (first, ed, link) =>
-  `Hi ${first}, it's Olarinde. We're winding 2026 up with a Nice2Meetya! reunion — ${ed.title}: ${ed.theme}. ${ed.date_label}.\n\n` +
-  `It's by invitation, and you're on the list. Your seat is on the house; you only pre-order your food. ` +
+  `Hi ${first}, it's Olarinde. We're closing the year with the Nice2Meetya! Reunion, ${ed.date_label}. ${ed.line || ''}\n\n` +
+  `It's by invitation, and you're on the list. Your seat is on the house; you only pre-order your food and drink. ` +
   `You can also bring two people worth knowing.\n\nYour seat: ${link}`
 
 const first = n => String(n || '').trim().split(/\s+/)[0]

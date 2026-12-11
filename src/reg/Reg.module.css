@@ -73,6 +73,33 @@
   margin: 26px 0 6px;
 }
 .cat:first-child { margin-top: 0; }
+.catBlock:first-child .cat { margin-top: 0; }
+.catBlock { scroll-margin-top: 56px; }
+
+/* Category jump bar — pinned while the menu scrolls */
+.jump {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 -24px 18px; padding: 14px 24px 12px;
+  background: rgba(8,8,8,0.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-bottom: 0.5px solid var(--border);
+}
+.jump::-webkit-scrollbar { display: none; }
+.jump button {
+  flex: none; background: none; border: none; padding: 0; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--white-60); transition: color .15s;
+}
+.jump button:hover { color: var(--gold); }
+
+/* Two columns where there is room — flows like a newspaper so short categories don't leave gaps */
+@media (min-width: 820px) {
+  .menuGrid { column-count: 2; column-gap: 44px; margin: 0 -180px; }
+  .catBlock { break-inside: auto; }
+  .cat { break-after: avoid; }
+  .dishWrap { break-inside: avoid; }
+  .jump { display: none; }
+}
 .dishWrap { border-bottom: 0.5px solid var(--border); padding-bottom: 4px; }
 .dish {
   display: flex; align-items: center; gap: 14px; padding: 14px 0 10px;
