@@ -92,3 +92,31 @@ export function cardFee(kobo: number) {
   const fee = Math.min(gross - kobo, 200000)
   return Math.ceil(fee / 100) * 100
 }
+
+// Email through Resend. FROM defaults to Sam's address; replies go to his inbox.
+export async function sendEmail(to: string, subject: string, html: string, text: string) {
+  const key = Deno.env.get('RESEND_API_KEY')
+  if (!key) throw new Error('Email is not set up yet')
+  const from = Deno.env.get('EMAIL_FROM') || 'Sam at Nice2Meetya! <sam@maisondeslesnobles.com>'
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: 'sam@maisondeslesnobles.com' }),
+  })
+  if (!res.ok) throw new Error(`Email failed (${res.status}): ${(await res.text()).slice(0, 200)}`)
+}
+
+// One simple, on-brand email layout: dark band, gold wordmark, plain paragraphs, one button
+export function emailLayout(paragraphs: string[], button: { label: string; url: string }, signoff = 'Sam') {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const ps = paragraphs.map(p => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#e8e4dc">${esc(p)}</p>`).join('')
+  const html = `<div style="background:#0a0a0a;padding:32px 20px;font-family:Helvetica,Arial,sans-serif">
+  <div style="max-width:480px;margin:0 auto">
+    <p style="margin:0 0 28px;font-size:22px;letter-spacing:2px;font-weight:bold;color:#ffffff">NICE2<span style="color:#c9a84c">MEETYA!</span></p>
+    ${ps}
+    <p style="margin:26px 0 30px"><a href="${button.url}" style="background:#c9a84c;color:#0a0a0a;text-decoration:none;padding:13px 22px;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:bold">${esc(button.label)}</a></p>
+    <p style="margin:0;font-size:15px;color:#e8e4dc">${esc(signoff)}</p>
+  </div></div>`
+  const text = `${paragraphs.join('\n\n')}\n\n${button.label}: ${button.url}\n\n${signoff}`
+  return { html, text }
+}
