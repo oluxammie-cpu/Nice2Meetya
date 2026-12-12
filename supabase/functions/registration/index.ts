@@ -87,6 +87,7 @@ async function lookup(body: any) {
       out.guestToken = inv.guest_token
       out.guests = await guestList(inv.id)
       out.guestSeatsTaken = out.guests.length
+      out.tableCovered = await tableCovered(inv.id)
       out.venue_label = ed.venue_label
     }
   } else {
