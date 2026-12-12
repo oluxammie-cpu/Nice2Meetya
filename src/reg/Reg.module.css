@@ -162,10 +162,20 @@
 }
 .center { text-align: center; }
 .give {
-  margin-top: 40px; padding: 26px 22px; border: 0.5px solid var(--border-gold);
-  border-radius: 10px; background: linear-gradient(180deg, rgba(201,168,76,0.06), transparent);
+  margin-top: 40px; padding: 30px 22px 24px; border: 1px solid var(--gold); border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(201,168,76,0.16), rgba(201,168,76,0.03) 70%);
+  box-shadow: 0 0 0 4px rgba(201,168,76,0.06), 0 18px 50px rgba(0,0,0,0.45);
 }
-.giveTitle { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 0.05em; }
+.giveKick { font-size: 11px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--gold); }
+.giveTitle { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 30px; line-height: 1.15; margin: 10px 0 8px; }
+.giveTitle em { color: var(--gold); font-style: italic; }
+.tickets { list-style: none; padding: 0; margin: 20px 0 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ticket, .ticketOpen { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 8px; min-height: 84px; }
+.ticket { border: 1px solid var(--border-gold); background: rgba(201,168,76,0.07); }
+.ticketOpen { border: 1px dashed rgba(201,168,76,0.55); }
+.ticketNo { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--white-35, rgba(255,255,255,.35)); }
+.ticketName { font-family: 'Cormorant Garamond', serif; font-size: 21px; }
+.ticketOpen .ticketName { color: var(--gold); font-style: italic; }
 .seats { display: flex; gap: 8px; margin: 14px 0 18px; }
 .seat { flex: 1; height: 3px; border-radius: 2px; background: var(--white-12); }
 .seatTaken { background: var(--gold); }

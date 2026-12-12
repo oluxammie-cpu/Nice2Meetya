@@ -102,30 +102,35 @@ function Field({ label, ...props }) {
   )
 }
 
-function GiveSeats({ token, guests = [], total, edition }) {
+function GiveSeats({ token, guests = [], total, edition, covered = false }) {
   const [copied, setCopied] = useState(false)
   const link = guestLink(token)
   const fee = `\u20a6${(edition.guest_fee_kobo / 100).toLocaleString('en-NG')}`
-  const text = `I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours. Entry is ${fee}, plus your food and drink.\n\nYour seat: ${link}`
+  const pays = covered ? `Entry is ${fee} and a drink. Dinner is on me.` : `Entry is ${fee}, plus your food and drink.`
+  const text = `I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours. ${pays}\n\nYour seat: ${link}`
   async function copy() {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
   }
   const left = Math.max(0, total - guests.length)
   const allIn = left === 0 && guests.every(g => g.status === 'confirmed')
   return (
     <section className={s.give}>
-      <p className={s.giveTitle}>{allIn ? 'Your guests are in' : 'Your guests'}</p>
+      <p className={s.giveKick}>{allIn ? 'Your guests' : 'Yours to give'}</p>
+      <h3 className={s.giveTitle}>
+        {allIn ? 'Both seats are filled.' : <><em>{left}</em> {left === 1 ? 'seat' : 'seats'} for people worth knowing.</>}
+      </h3>
       <p className={s.body}>
-        {allIn
-          ? 'Both are confirmed. Thank you for bringing good people.'
-          : `Bring someone worth knowing. They pay ${fee} entry and order their own food and drink.`}
+        {allIn ? 'Thank you for bringing good people.'
+          : covered ? `Your platter covers their food. They pay ${fee} entry and a drink.`
+          : `They pay ${fee} entry and order their own food and drink.`}
       </p>
-      <ul className={s.guestList}>
+      <ul className={s.tickets}>
         {Array.from({ length: total }, (_, i) => {
           const g = guests[i]
           return (
-            <li key={i} className={s.guestRow}>
-              <span className={g ? s.guestName : s.guestOpen}>{g ? g.name : 'Open seat'}</span>
+            <li key={i} className={g ? s.ticket : s.ticketOpen}>
+              <span className={s.ticketNo}>Seat {i + 1}</span>
+              <span className={s.ticketName}>{g ? g.name : 'Open'}</span>
               {g && <span className={g.status === 'confirmed' ? s.guestOk : s.guestWait}>
                 {g.status === 'confirmed' ? 'Confirmed' : 'Paying now'}
               </span>}
@@ -136,7 +141,7 @@ function GiveSeats({ token, guests = [], total, edition }) {
       {left > 0 && (
         <div className={s.actions}>
           <a className="btn btn-gold" href={waLink(text)} target="_blank" rel="noreferrer">Send on WhatsApp</a>
-          <button className="btn btn-ghost" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+          <button className="btn btn-ghost" onClick={copy}>{copied ? 'Copied' : 'Copy message'}</button>
         </div>
       )}
     </section>
@@ -188,7 +193,7 @@ function Invite({ kind, token }) {
           <p className={s.body}>{edition.date_label}</p>
           <p className={s.body}>{data.venue_label}</p>
         </div>
-        <GiveSeats token={data.guestToken} guests={data.guests || []} total={edition.guests_per_alumnus} edition={edition} />
+        <GiveSeats token={data.guestToken} guests={data.guests || []} total={edition.guests_per_alumnus} edition={edition} covered={!!data.tableCovered} />
       </Shell>
     )
   }
@@ -302,7 +307,7 @@ function Done() {
       </section>
 
       {data.kind === 'alumni' && data.guestToken &&
-        <GiveSeats token={data.guestToken} guests={[]} total={edition.guests_per_alumnus} edition={edition} />}
+        <GiveSeats token={data.guestToken} guests={[]} total={edition.guests_per_alumnus} edition={edition} covered={data.items.some(i => /platter/i.test(i.name))} />}
     </Shell>
   )
 }
