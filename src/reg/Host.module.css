@@ -68,3 +68,8 @@
 
 .back { display: inline-block; margin-top: 10px; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--white-35); text-decoration: none; }
 .back:hover { color: var(--gold); }
+
+.pasteActions { display: flex; gap: 10px; flex-wrap: wrap; }
+.pasteActions label { cursor: pointer; }
+.fileLine { font-size: 14px; color: var(--white-60); margin: 4px 0 14px; }
+.fileLine b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 22px; color: var(--gold); margin-right: 4px; }
