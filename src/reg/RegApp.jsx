@@ -106,7 +106,7 @@ function GiveSeats({ token, guests = [], total, edition }) {
   const [copied, setCopied] = useState(false)
   const link = guestLink(token)
   const fee = `\u20a6${(edition.guest_fee_kobo / 100).toLocaleString('en-NG')}`
-  const text = `I'm saving you a seat at the Nice2Meetya! Reunion, ${edition.date_label}. It's by invitation only, for people who've been in the room before and the people they vouch for. Entry is ${fee}, plus your food and drink. Your seat: ${link}`
+  const text = `I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours. Entry is ${fee}, plus your food and drink.\n\nYour seat: ${link}`
   async function copy() {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
   }
@@ -210,10 +210,10 @@ function Invite({ kind, token }) {
     <Shell edition={edition}>
       {isGuest ? <>
         <h2 className={s.hello}><em>{data.hostFirstName}</em> saved you a seat.</h2>
-        <p className={s.body}>We're winding the year up with the people who've been in the room, and the people they'd vouch for. You come recommended.</p>
+        <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions, and the people they vouch for. You come recommended.</p>
       </> : <>
         <h2 className={s.hello}>Welcome back, <em>{data.firstName}</em>.</h2>
-        <p className={s.body}>We're winding the year up with the people who've been in the room. This one is by invitation, and your seat is on the house.</p>
+        <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions. This one is by invitation, and your seat is on us.</p>
       </>}
       <div className={s.date}><span>{edition.date_label}</span><span>Lagos</span></div>
 

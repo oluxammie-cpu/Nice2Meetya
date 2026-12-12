@@ -3,15 +3,14 @@ import { supabase } from '../lib/supabase.js'
 import { host, MOCK, naira, alumniLink, waLink } from './api.js'
 import s from './Host.module.css'
 
-// DRAFT copy — edit freely
 const inviteText = (first, ed, link, from = 'Sam') =>
-  `Hi ${first},\n\n` +
-  `We're closing the year with an evening for people who've been in the room with us before. The list is short on purpose, and you're on it.\n\n` +
-  `${ed.date_label}. Your seat is on the house; you only pre-order your food and drink.\n\n` +
+  `Hi ${first}, it's ${from} from Nice2Meetya!\n\n` +
+  `We're ending the year with the people we've met at Nice2Meetya! over the editions. The list is short, and you're on it.\n\n` +
+  `*${ed.date_label}.* Your seat is on us; you only pre-order your food and drink.\n\n` +
   `You can bring two people worth knowing. Their entry is ${'\u20a6'}${(ed.guest_fee_kobo / 100).toLocaleString('en-NG')} each, plus their food and drink. ` +
   `If you'd rather cover their food, order the sharing platter when you register. It feeds three, so they only pay entry and a drink.\n\n` +
   `A small card fee is added at checkout.\n\n` +
-  `Your seat: ${link}\n\n${from}`
+  `Your seat: ${link}`
 
 const first = n => String(n || '').trim().split(/\s+/)[0]
 const prettyPhone = p => p?.startsWith('234') ? '0' + p.slice(3) : p
@@ -217,7 +216,7 @@ function Invites({ data, act }) {
             ? <button className="btn btn-ghost btn-sm" onClick={() => act('invite', { alumni_ids: [a.id] })}>Invite</button>
             : <div className={s.rowActions}>
                 <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer"
-                   href={waLink(inviteText(first(a.name), data.edition, alumniLink(inv.token), data.me?.name || 'Sam'), a.phone)}>WhatsApp</a>
+                   href={waLink(inviteText(first(a.name), data.edition, alumniLink(inv.token), first(data.me?.name) || 'Sam'), a.phone)}>WhatsApp</a>
                 <button className="btn btn-ghost btn-sm" onClick={() => copy(alumniLink(inv.token), inv.id)}>{copied === inv.id ? 'Copied' : 'Link'}</button>
                 {!paid && <button className={s.x} title="Withdraw invite" onClick={() => act('revoke', { invite_id: inv.id })}>×</button>}
               </div>}
@@ -452,7 +451,7 @@ export default function HostReg() {
           {tab === 'Room' && <Room data={data} />}
           {tab === 'Kitchen' && <Kitchen data={data} />}
           {tab === 'Setup' && <Setup data={data} act={act} />}
-          {tab === 'Commitments' && <Commitments from={data.me?.name || 'Sam'} />}
+          {tab === 'Commitments' && <Commitments from={first(data.me?.name) || 'Sam'} />}
         </>}
       </div>
     </div>
