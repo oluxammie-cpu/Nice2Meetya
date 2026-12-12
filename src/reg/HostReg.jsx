@@ -46,6 +46,53 @@ export function Login({ redirect = '/host/ix' }) {
   )
 }
 
+/* ─────────── Reading a list of people (CSV file, or pasted from Excel/Sheets/WhatsApp) ─────────── */
+function splitRows(text) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n').filter(l => l.trim())
+  return lines.map(line => {
+    // each line picks its own separator, so a hand-typed list can mix commas, semicolons and tabs
+    const delim = ['\t', ';', ','].reduce((a, d) => (line.split(d).length > line.split(a).length ? d : a), ',')
+    const out = []; let cur = ''; let q = false
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i]
+      if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++ } else if (c === '"') q = false; else cur += c }
+      else if (c === '"') q = true
+      else if (c === delim) { out.push(cur.trim()); cur = '' }
+      else cur += c
+    }
+    out.push(cur.trim())
+    return out
+  })
+}
+const looksLikePhone = v => /^[+\d][\d\s().-]{8,}$/.test(String(v || '').trim())
+function readPeople(text) {
+  const rows = splitRows(text)
+  if (!rows.length) return { people: [], scientific: 0 }
+  const head = rows[0].map(h => h.toLowerCase())
+  const hasHeader = head.some(h => /name|phone|number|mobile|whatsapp|tel/.test(h)) && !rows[0].some(looksLikePhone)
+  const find = re => head.findIndex(h => re.test(h))
+  let nameCol = -1, firstCol = -1, lastCol = -1, phoneCol = -1
+  if (hasHeader) {
+    // Several phone-ish columns (Google Contacts has "Phone 1 - Type" and "Phone 1 - Value"): take the one holding numbers
+    const cands = head.map((h, i) => (/phone|mobile|whatsapp|number|tel/.test(h) ? i : -1)).filter(i => i >= 0)
+    phoneCol = cands.find(i => rows.slice(1, 6).some(r => looksLikePhone(r[i]))) ?? cands[0] ?? -1
+    firstCol = find(/^first|given/)
+    lastCol = find(/^last|surname|family/)
+    nameCol = find(/^(full )?name$|^full ?name|^name/)
+  }
+  let scientific = 0
+  const people = (hasHeader ? rows.slice(1) : rows).map(r => {
+    const pc = phoneCol >= 0 ? phoneCol : r.findIndex(looksLikePhone)
+    let phone = pc >= 0 ? r[pc] || '' : ''
+    if (/e\+/i.test(phone)) { scientific++; phone = '' }
+    let name = nameCol >= 0 ? r[nameCol]
+      : firstCol >= 0 ? [r[firstCol], lastCol >= 0 ? r[lastCol] : ''].join(' ')
+      : r.find((v, i) => i !== pc && v && !looksLikePhone(v))
+    return { name: String(name || '').replace(/\s+/g, ' ').trim(), phone }
+  }).filter(p => p.name || p.phone)
+  return { people, scientific }
+}
+
 /* ─────────── Invites ─────────── */
 function Invites({ data, act }) {
   const [q, setQ] = useState('')
@@ -65,14 +112,23 @@ function Invites({ data, act }) {
 
   const invitedCount = data.invites.filter(i => !i.revoked).length
 
-  async function importPaste() {
-    const list = paste.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-      const m = l.match(/^(.*?)[,\t;]\s*([+\d][\d\s-]{8,})$/)
-      return m ? { name: m[1].trim(), phone: m[2] } : { name: l, phone: '' }
-    })
-    const r = await host('import_alumni', { rows: list })
-    setNote(`${r.imported} added${r.skipped ? ` · ${r.skipped} skipped (no valid number)` : ''}`)
-    setPaste(''); setAdding(false); act('overview')
+  const [file, setFile] = useState(null) // { name, people, scientific }
+
+  async function addPeople(people, scientific = 0) {
+    const r = await host('import_alumni', { rows: people })
+    const skipped = r.skipped + scientific
+    setNote(`${r.imported} added${skipped ? ` · ${skipped} skipped (no valid number)` : ''}` +
+      (scientific ? '. Some numbers came through as 2.348E+12: in Excel, set the phone column to Text and save again.' : ''))
+    setPaste(''); setFile(null); setAdding(false); act('overview')
+  }
+  function importPaste() { const { people, scientific } = readPeople(paste); addPeople(people, scientific) }
+  function pickFile(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    const reader = new FileReader()
+    reader.onload = () => setFile({ name: f.name, ...readPeople(String(reader.result || '')) })
+    reader.readAsText(f)
   }
   async function copy(text, id) {
     try { await navigator.clipboard.writeText(text); setCopied(id); setTimeout(() => setCopied(''), 1500) } catch {}
@@ -85,8 +141,26 @@ function Invites({ data, act }) {
     </div>
     {adding && (
       <div className={s.paste}>
-        <textarea className="input" rows={6} placeholder={'One per line:\nTolu Adeyemi, 08012345678'} value={paste} onChange={e => setPaste(e.target.value)} />
-        <button className="btn btn-gold btn-sm" onClick={importPaste} disabled={!paste.trim()}>Add to list</button>
+        {file ? <>
+          <p className={s.fileLine}>
+            <b>{file.people.length}</b> {file.people.length === 1 ? 'person' : 'people'} found in {file.name}
+          </p>
+          <div className={s.pasteActions}>
+            <button className="btn btn-gold btn-sm" onClick={() => addPeople(file.people, file.scientific)} disabled={!file.people.length}>
+              Add {file.people.length} to list
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setFile(null)}>Choose another</button>
+          </div>
+        </> : <>
+          <textarea className="input" rows={6} placeholder={'One per line, or paste from Excel or Google Sheets:\nTolu Adeyemi, 08012345678'} value={paste} onChange={e => setPaste(e.target.value)} />
+          <div className={s.pasteActions}>
+            <button className="btn btn-gold btn-sm" onClick={importPaste} disabled={!paste.trim()}>Add to list</button>
+            <label className="btn btn-ghost btn-sm">
+              Upload CSV
+              <input type="file" accept=".csv,text/csv,.txt" onChange={pickFile} style={{ display: 'none' }} />
+            </label>
+          </div>
+        </>}
       </div>
     )}
     {note && <p className={s.note}>{note}</p>}
