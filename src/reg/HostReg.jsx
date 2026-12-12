@@ -93,6 +93,32 @@ function readPeople(text) {
   return { people, scientific }
 }
 
+// Contact cards (.vcf) exported from an iPhone, Android or Google Contacts
+function readVcf(text) {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n') // unfold wrapped lines
+  const un = v => v.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ').trim()
+  const people = []
+  let cur = null
+  for (const line of lines) {
+    const i = line.indexOf(':'); if (i < 0) continue
+    const key = line.slice(0, i).toUpperCase(), val = line.slice(i + 1)
+    const prop = key.split(';')[0].replace(/^ITEM\d+\./, '')
+    if (prop === 'BEGIN') cur = { fn: '', n: '', tels: [] }
+    else if (!cur) continue
+    else if (prop === 'FN') cur.fn = un(val)
+    else if (prop === 'N') { const [last = '', first = ''] = val.split(';').map(un); cur.n = [first, last].filter(Boolean).join(' ') }
+    else if (prop === 'TEL') cur.tels.push({ v: un(val).replace(/^tel:/i, ''), cell: /CELL|MOBILE|IPHONE|WHATSAPP/.test(key) })
+    else if (prop === 'END') {
+      const tel = (cur.tels.find(t => t.cell) || cur.tels[0])?.v || ''
+      const name = (cur.fn || cur.n).replace(/\s+/g, ' ').trim()
+      if (tel) people.push({ name, phone: tel })
+      cur = null
+    }
+  }
+  return { people, scientific: 0 }
+}
+const canPickContacts = typeof navigator !== 'undefined' && 'contacts' in navigator && typeof window !== 'undefined' && 'ContactsManager' in window
+
 /* ─────────── Invites ─────────── */
 function Invites({ data, act }) {
   const [q, setQ] = useState('')
@@ -122,13 +148,26 @@ function Invites({ data, act }) {
     setPaste(''); setFile(null); setAdding(false); act('overview')
   }
   function importPaste() { const { people, scientific } = readPeople(paste); addPeople(people, scientific) }
-  function pickFile(e) {
-    const f = e.target.files?.[0]
+  async function pickFile(e) {
+    const files = [...(e.target.files || [])]
     e.target.value = ''
-    if (!f) return
-    const reader = new FileReader()
-    reader.onload = () => setFile({ name: f.name, ...readPeople(String(reader.result || '')) })
-    reader.readAsText(f)
+    if (!files.length) return
+    const people = []; let scientific = 0
+    for (const f of files) {
+      const text = await f.text()
+      const r = /BEGIN:VCARD/i.test(text) ? readVcf(text) : readPeople(text)
+      people.push(...r.people); scientific += r.scientific
+    }
+    setFile({ name: files.length === 1 ? files[0].name : `${files.length} files`, people, scientific })
+  }
+  async function pickContacts() {
+    try {
+      const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true })
+      const people = picked
+        .map(c => ({ name: String(c.name?.[0] || '').trim(), phone: String(c.tel?.[0] || '').trim() }))
+        .filter(p => p.phone)
+      if (people.length) setFile({ name: 'your contacts', people, scientific: 0 })
+    } catch { /* closed the picker */ }
   }
   async function copy(text, id) {
     try { await navigator.clipboard.writeText(text); setCopied(id); setTimeout(() => setCopied(''), 1500) } catch {}
@@ -155,9 +194,10 @@ function Invites({ data, act }) {
           <textarea className="input" rows={6} placeholder={'One per line, or paste from Excel or Google Sheets:\nTolu Adeyemi, 08012345678'} value={paste} onChange={e => setPaste(e.target.value)} />
           <div className={s.pasteActions}>
             <button className="btn btn-gold btn-sm" onClick={importPaste} disabled={!paste.trim()}>Add to list</button>
+            {canPickContacts && <button className="btn btn-ghost btn-sm" onClick={pickContacts}>From my contacts</button>}
             <label className="btn btn-ghost btn-sm">
-              Upload CSV
-              <input type="file" accept=".csv,text/csv,.txt" onChange={pickFile} style={{ display: 'none' }} />
+              Upload file
+              <input type="file" multiple accept=".csv,text/csv,.txt,.vcf,text/vcard,text/x-vcard" onChange={pickFile} style={{ display: 'none' }} />
             </label>
           </div>
         </>}
