@@ -238,19 +238,25 @@ function Room({ data }) {
   const pending = data.registrations.filter(r => r.status === 'pending')
   const entry = paid.reduce((t, r) => t + r.entry_kobo, 0)
   const food = paid.reduce((t, r) => t + r.food_kobo, 0)
-  const groups = data.invites.filter(i => !i.revoked).map(inv => ({
-    alumnus: data.alumni.find(a => a.id === inv.alumni_id),
-    regs: data.registrations.filter(r => r.invite_id === inv.id),
-  })).filter(g => g.regs.length)
+  const groups = data.invites.filter(i => !i.revoked).map(inv => {
+    const regs = data.registrations.filter(r => r.invite_id === inv.id)
+    // Guests their alumnus has named who haven't started paying yet
+    const named = (data.passes || []).filter(p => p.invite_id === inv.id && !regs.some(r => r.pass_id === p.id))
+    return { alumnus: data.alumni.find(a => a.id === inv.alumni_id), regs, named }
+  }).filter(g => g.regs.length || g.named.length)
+  const namedCount = groups.reduce((t, g) => t + g.named.length, 0)
+  const cap = data.edition.max_seats
 
   return <>
     <div className={s.stats}>
-      <div><b>{paid.length}</b><span>confirmed</span></div>
+      <div><b>{paid.length}{cap ? <small> / {cap}</small> : ''}</b><span>confirmed</span></div>
       <div><b>{paid.filter(r => r.kind === 'guest').length}</b><span>new faces</span></div>
       <div><b>{naira(entry)}</b><span>entry</span></div>
       <div><b>{naira(food)}</b><span>food</span></div>
     </div>
-    {pending.length > 0 && <p className={s.note}>{pending.length} started but haven't paid</p>}
+    {(pending.length > 0 || namedCount > 0) && <p className={s.note}>
+      {[pending.length && `${pending.length} started but haven't paid`, namedCount && `${namedCount} named but not paid`].filter(Boolean).join(' · ')}
+    </p>}
     <ul className={s.list}>
       {groups.map(g => (
         <li key={g.alumnus?.id} className={s.group}>
@@ -262,6 +268,12 @@ function Room({ data }) {
                 {r.status !== 'paid' && ' · awaiting payment'}
                 {r.about && ` · ${r.about}`}
               </span>
+            </div>
+          ))}
+          {g.named.map(p => (
+            <div key={p.id} className={`${s.person} ${s.guest} ${s.dim}`}>
+              <span className={s.name}>{p.name}</span>
+              <span className={s.meta}>via {first(g.alumnus?.name)} · named, not paid</span>
             </div>
           ))}
         </li>
@@ -351,7 +363,7 @@ function Setup({ data, act }) {
   const ed = data.edition
   const [f, setF] = useState({
     date_label: ed.date_label, venue_label: ed.venue_label,
-    fee: ed.guest_fee_kobo / 100, seats: ed.guests_per_alumnus, is_open: ed.is_open,
+    fee: ed.guest_fee_kobo / 100, seats: ed.guests_per_alumnus, is_open: ed.is_open, max: ed.max_seats || '',
     // datetime-local wants local time; the database holds UTC
     close: ed.orders_close_at ? (d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16))(new Date(ed.orders_close_at)) : '',
   })
@@ -359,7 +371,7 @@ function Setup({ data, act }) {
   const up = k => e => setF(x => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   const save = () => act('save_edition', { patch: {
     date_label: f.date_label, venue_label: f.venue_label,
-    guest_fee_kobo: Math.round(Number(f.fee) * 100), guests_per_alumnus: Number(f.seats),
+    guest_fee_kobo: Math.round(Number(f.fee) * 100), guests_per_alumnus: Number(f.seats), max_seats: Number(f.max) > 0 ? Math.floor(Number(f.max)) : null,
     is_open: f.is_open, orders_close_at: f.close ? new Date(f.close).toISOString() : null,
   } })
 
@@ -370,6 +382,7 @@ function Setup({ data, act }) {
     <div className={s.two}>
       <label className={s.f}><span>Guest entry ₦</span><input className="input" type="number" value={f.fee} onChange={up('fee')} /></label>
       <label className={s.f}><span>Seats per alumnus</span><input className="input" type="number" min="0" max="5" value={f.seats} onChange={up('seats')} /></label>
+      <label className={s.f}><span>Room holds · blank for no limit</span><input className="input" type="number" min="1" value={f.max} onChange={up('max')} /></label>
     </div>
     <label className={s.f}><span>Food orders close</span><input className="input" type="datetime-local" value={f.close} onChange={up('close')} /></label>
     <label className={s.check}><input type="checkbox" checked={f.is_open} onChange={up('is_open')} /> Registration open</label>

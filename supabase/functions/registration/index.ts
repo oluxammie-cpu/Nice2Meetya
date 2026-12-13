@@ -81,6 +81,16 @@ async function alumnusPaid(inviteId: string) {
 
 const ordersOpen = (ed: any) => ed.is_open && (!ed.orders_close_at || new Date(ed.orders_close_at) > new Date())
 
+// Seats taken in the room: paid, plus checkouts still inside the hold window
+// (a person retrying their own checkout doesn't count against themselves)
+async function seatsTaken(editionId: string, exceptPhone = '') {
+  const since = new Date(Date.now() - HOLD_MINUTES * 60_000).toISOString()
+  const { data } = await db.from('reg_registrations').select('status, created_at, phone')
+    .eq('edition_id', editionId).in('status', ['paid', 'pending'])
+  return (data || []).filter(r => r.phone !== exceptPhone && (r.status === 'paid' || r.created_at > since)).length
+}
+const roomFull = async (ed: any, exceptPhone = '') => !!ed.max_seats && await seatsTaken(ed.id, exceptPhone) >= ed.max_seats
+
 function publicEdition(ed: any) {
   return {
     title: ed.title, theme: ed.theme, line: ed.line, date_label: ed.date_label,
@@ -95,7 +105,7 @@ async function lookup(body: any) {
   const inv = await findInvite(body.token, kind)
   if (!inv) return fail('This link is not valid.', 404)
   const ed = inv.edition
-  const out: any = { kind, edition: publicEdition(ed), menu: await menuFor(ed.id) }
+  const out: any = { kind, edition: publicEdition(ed), menu: await menuFor(ed.id), full: await roomFull(ed) }
 
   if (kind === 'alumni') {
     out.firstName = firstName(inv.alumni.name)
@@ -122,7 +132,7 @@ async function guestLookup(body: any) {
   const ed = pass.invite.edition
   const status = await passStatus(pass.id)
   return json({
-    kind: 'guest', edition: publicEdition(ed), menu: await menuFor(ed.id),
+    kind: 'guest', edition: publicEdition(ed), menu: await menuFor(ed.id), full: await roomFull(ed),
     hostFirstName: firstName(pass.invite.alumni.name), guestName: pass.name,
     phoneEnds: String(pass.phone).slice(-4),
     seatsLeft: status === 'confirmed' ? 0 : 1,
@@ -201,6 +211,7 @@ async function start(body: any) {
   const { data: already } = await db.from('reg_registrations')
     .select('id').eq('edition_id', ed.id).eq('phone', phone).eq('status', 'paid').maybeSingle()
   if (already) return fail('This number is already confirmed for this edition.')
+  if (await roomFull(ed, phone)) return fail('The room is full. Every seat has been taken.')
 
   // Food: priced server-side, never trust the browser's totals
   const parse = (arr: any) => (Array.isArray(arr) ? arr : []).slice(0, 80)
