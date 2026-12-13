@@ -49,7 +49,7 @@ export async function paystack(path: string, init: RequestInit = {}) {
   const res = await fetch(PAYSTACK + path, {
     ...init,
     headers: {
-      Authorization: `Bearer ${Deno.env.get('PAYSTACK_SECRET_KEY')}`,
+      Authorization: `Bearer ${(Deno.env.get('PAYSTACK_SECRET_KEY') || '').trim()}`,
       'Content-Type': 'application/json',
       ...(init.headers || {}),
     },
