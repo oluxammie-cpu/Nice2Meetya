@@ -93,7 +93,7 @@ export function cardFee(kobo: number) {
   return Math.ceil(fee / 100) * 100
 }
 
-// Email through Resend. FROM defaults to Sam's address; replies go to his inbox.
+// Email through Resend. Sent from Sam's domain address; replies go to his Gmail.
 export async function sendEmail(to: string, subject: string, html: string, text: string) {
   const key = Deno.env.get('RESEND_API_KEY')
   if (!key) throw new Error('Email is not set up yet')
@@ -101,7 +101,7 @@ export async function sendEmail(to: string, subject: string, html: string, text:
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: 'sam@maisondeslesnobles.com' }),
+    body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: 'oluxammie@gmail.com' }),
   })
   if (!res.ok) throw new Error(`Email failed (${res.status}): ${(await res.text()).slice(0, 200)}`)
 }
