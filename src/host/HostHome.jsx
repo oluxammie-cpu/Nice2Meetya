@@ -20,7 +20,7 @@ export default function HostHome() {
       if (!data.session) return setState('out')
     }
     try {
-      const o = await host('overview')
+      const o = await host('whoami')
       setMe(o.me || null)
       setReunion(o.edition || null)
       if (!MOCK) {
@@ -36,7 +36,8 @@ export default function HostHome() {
   useEffect(() => {
     check()
     if (MOCK) return
-    const { data: sub } = supabase.auth.onAuthStateChange(() => check())
+    // Only re-check on a real sign-in or sign-out; the initial session event would double the first load
+    const { data: sub } = supabase.auth.onAuthStateChange(e => { if (e === 'SIGNED_IN' || e === 'SIGNED_OUT') check() })
     return () => sub.subscription.unsubscribe()
   }, [])
 
@@ -45,7 +46,7 @@ export default function HostHome() {
     setState('out')
   }
 
-  if (state === 'checking') return null
+  if (state === 'checking') return <div className={s.page}><div className={s.col}><p className={s.sub} style={{ textAlign: 'center', marginTop: '30vh' }}>One moment</p></div></div>
   if (state === 'out') return <div className={s.page}><Login redirect="/host" /></div>
   if (open) return <HostView />
 
