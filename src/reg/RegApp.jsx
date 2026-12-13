@@ -261,6 +261,8 @@ function Invite({ kind, token }) {
     return <Shell edition={edition}><p className={s.muted}>You're already confirmed. See you on {edition.date_label.split(' · ')[0]}.</p></Shell>
   }
 
+  if (data.full) return <Shell edition={edition}><p className={s.muted}>The room is full. Every seat has been taken.</p></Shell>
+
   async function pay() {
     setBusy(true); setPayErr('')
     try {

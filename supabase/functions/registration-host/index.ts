@@ -22,13 +22,16 @@ async function edition(slug = 'ix') {
 }
 
 async function overview(ed: any, me: any = null) {
-  const [alumni, invites, regs, menu] = await Promise.all([
+  const { data: edInv } = await db.from('reg_invites').select('id').eq('edition_id', ed.id)
+  const invIds = (edInv || []).map((i: any) => i.id)
+  const [alumni, invites, regs, menu, passes] = await Promise.all([
     db.from('alumni').select('id, name, phone, note').order('name'),
     db.from('reg_invites').select('id, alumni_id, token, guest_token, revoked').eq('edition_id', ed.id),
     db.from('reg_registrations')
-      .select('id, invite_id, kind, name, phone, email, about, entry_kobo, food_kobo, total_kobo, status, reference, paid_at, created_at, items:reg_order_items(name, qty, unit_kobo)')
+      .select('id, invite_id, pass_id, kind, name, phone, email, about, entry_kobo, food_kobo, total_kobo, status, reference, paid_at, created_at, items:reg_order_items(name, qty, unit_kobo)')
       .eq('edition_id', ed.id).neq('status', 'cancelled').order('created_at'),
     db.from('reg_menu_items').select('*').eq('edition_id', ed.id).order('sort').order('name'),
+    invIds.length ? db.from('reg_guest_passes').select('id, invite_id, name').in('invite_id', invIds).order('created_at') : Promise.resolve({ data: [] }),
   ])
   return json({
     me,
@@ -37,6 +40,7 @@ async function overview(ed: any, me: any = null) {
     invites: invites.data || [],
     registrations: regs.data || [],
     menu: menu.data || [],
+    passes: ((passes as any).data || []).map((p: any) => ({ id: p.id, invite_id: p.invite_id, name: p.name })),
   })
 }
 
@@ -164,7 +168,7 @@ Deno.serve(async req => {
         return await overview(ed, me)
 
       case 'save_edition': {
-        const allowed = ['title', 'theme', 'line', 'date_label', 'venue_label', 'guest_fee_kobo', 'guests_per_alumnus', 'is_open', 'orders_close_at']
+        const allowed = ['title', 'theme', 'line', 'date_label', 'venue_label', 'guest_fee_kobo', 'guests_per_alumnus', 'is_open', 'orders_close_at', 'max_seats']
         const patch = Object.fromEntries(Object.entries(body.patch || {}).filter(([k]) => allowed.includes(k)))
         await db.from('reg_editions').update(patch).eq('id', ed.id)
         return await overview(await edition(ed.slug), me)
