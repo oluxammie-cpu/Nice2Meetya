@@ -80,6 +80,7 @@ function publicEdition(ed: any) {
     title: ed.title, theme: ed.theme, line: ed.line, date_label: ed.date_label,
     guest_fee_kobo: ed.guest_fee_kobo, guests_per_alumnus: ed.guests_per_alumnus,
     open: ordersOpen(ed),
+    close_label: ed.orders_close_at ? new Date(ed.orders_close_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' }) : null,
   }
 }
 
@@ -139,6 +140,11 @@ async function addGuest(body: any) {
   const phone = normPhone(body.phone)
   if (!phone) return fail("Enter your guest's phone number.")
   if (phone === inv.alumni.phone) return fail('That is your own number. Enter your guest\'s.')
+  // Guests widen the circle: nobody already on the alumni list, and nobody another alumnus has named
+  const { data: alum } = await db.from('alumni').select('id').eq('phone', phone).maybeSingle()
+  if (alum) return fail("That number belongs to someone already on our list, so they'll get their own invite. Bring someone new.")
+  const { data: taken } = await db.from('reg_guest_passes').select('invite_id').eq('phone', phone)
+  if ((taken || []).some((t: any) => t.invite_id !== inv.id)) return fail('Someone else has already saved a seat for this person. Bring someone new.')
   const { count } = await db.from('reg_guest_passes').select('id', { count: 'exact', head: true }).eq('invite_id', inv.id)
   if ((count || 0) >= ed.guests_per_alumnus) return fail('Both your guest seats are already named.')
   const { error } = await db.from('reg_guest_passes').insert({ invite_id: inv.id, name, phone, token: token(12) })
@@ -178,6 +184,8 @@ async function start(body: any) {
   } else {
     if (phone !== pass.phone) return fail(`This seat was saved for a different number. Use the number ${firstName(inv.alumni.name)} has for you.`)
     if (await passStatus(pass.id) === 'confirmed') return fail("You're already confirmed.")
+    const { data: alum } = await db.from('alumni').select('id').eq('phone', phone).maybeSingle()
+    if (alum) return fail("You're on our alumni list, so you'll get your own invite. This seat is for someone new.")
     name = pass.name
     entry = ed.guest_fee_kobo
   }

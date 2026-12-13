@@ -3,13 +3,14 @@ import { supabase } from '../lib/supabase.js'
 import { host, MOCK, naira, alumniLink, waLink } from './api.js'
 import s from './Host.module.css'
 
+const deadline = ed => ed.orders_close_at
+  ? new Date(ed.orders_close_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' }) : ''
 const inviteText = (first, ed, link, from = 'Sam') =>
   `Hi ${first}, it's ${from} from Nice2Meetya!\n\n` +
   `We're ending the year with the people we've met at Nice2Meetya! over the editions. The list is short, and you're on it.\n\n` +
-  `*${ed.date_label}.* Your seat is on us; you only pre-order your food and drink.\n\n` +
-  `You can bring two people worth knowing. Each pays ${'\u20a6'}${(ed.guest_fee_kobo / 100).toLocaleString('en-NG')} to get in, then pays separately for their own food and drink from the pre-order menu. ` +
-  `If you'd rather cover their food, order the sharing platter when you register. It feeds three, so they only pay entry and a drink.\n\n` +
-  `A small card fee is added at checkout.\n\n` +
+  `*${ed.date_label}.* Your seat is on us; you just pre-order your food and drink.\n\n` +
+  `You can bring two people worth knowing. They pay ${'\u20a6'}${(ed.guest_fee_kobo / 100).toLocaleString('en-NG')} to get in and pay for their own food and drink separately. Order the sharing platter and their food is covered.\n\n` +
+  `Please confirm by ${deadline(ed) === '25 December' ? 'Christmas Day' : deadline(ed) || 'the deadline'}. A small card fee is added at checkout.\n\n` +
   `Your seat: ${link}`
 
 const first = n => String(n || '').trim().split(/\s+/)[0]
@@ -350,7 +351,8 @@ function Setup({ data, act }) {
   const [f, setF] = useState({
     date_label: ed.date_label, venue_label: ed.venue_label,
     fee: ed.guest_fee_kobo / 100, seats: ed.guests_per_alumnus, is_open: ed.is_open,
-    close: ed.orders_close_at ? ed.orders_close_at.slice(0, 16) : '',
+    // datetime-local wants local time; the database holds UTC
+    close: ed.orders_close_at ? (d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16))(new Date(ed.orders_close_at)) : '',
   })
   const [dish, setDish] = useState(null)
   const up = k => e => setF(x => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))

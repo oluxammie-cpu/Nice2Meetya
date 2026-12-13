@@ -115,10 +115,11 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState('')
   const fee = naira(edition.guest_fee_kobo)
+  const by = edition.close_label === '25 December' ? 'Christmas Day' : edition.close_label
   const pays = covered
-    ? `Entry is ${fee}. Dinner is on me, so on top of entry you only pay for a drink.`
-    : `Entry is ${fee}. Food and drinks are not included; you order them from a pre-order menu and pay for them on top when you register.`
-  const message = (x) => `Hi ${x.name.split(' ')[0]}, I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours.\n\n${pays}\n\nThis link is yours alone. It only works with your number.\n\nYour seat: ${guestLink(x.token)}`
+    ? `Entry is ${fee}. Dinner is on me, so you only add a drink.`
+    : `Entry is ${fee}. Food and drinks are ordered and paid for separately when you register.`
+  const message = (x) => `Hi ${x.name.split(' ')[0]}, I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation, and one of my two seats is yours.\n\n${pays}${by ? ` Please confirm by ${by}.` : ''}\n\nThis link only works with your number: ${guestLink(x.token)}`
   const left = Math.max(0, total - guests.length)
   const allIn = guests.length >= total && guests.every(x => x.status === 'confirmed')
 
@@ -148,7 +149,7 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
         {allIn ? 'Thank you for bringing good people.'
           : covered ? `Your platter covers their food. They pay ${fee} entry and a drink.`
           : `They pay ${fee} to get in, then pay separately for their own food and drink.`}
-        {!allIn && ' Name each guest and each gets a personal link that only works with their number.'}
+        {!allIn && ' Bring people new to Nice2Meetya!. Each gets a personal link that only works with their number.'}
       </p>
       <ul className={s.tickets}>
         {Array.from({ length: total }, (_, i) => {
