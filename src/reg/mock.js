@@ -38,11 +38,18 @@ let registrations = [
   { id: 'r4', invite_id: 'i2', kind: 'guest',  name: 'Dami Ojo', phone: '2348020000002', about: 'Product lead, fintech', status: 'pending', entry_kobo: 1000000, food_kobo: 900000, total_kobo: 1900000, items: [it('Vegetable stir-fry rice', 1, 900000)] },
 ]
 
+let mockPasses = []
 export async function reg(action, body) {
+  if (action === 'add_guest') {
+    if (!String(body.me).replace(/\D/g, '').endsWith('0000001')) throw new Error("Enter your own number, the one you registered with, to confirm it's you.")
+    mockPasses = [...mockPasses, { name: body.name, phone: body.phone, token: 'p' + (mockPasses.length + 2), status: 'invited' }]
+    return wait({ guests: mockPasses })
+  }
+  if (action === 'remove_guest') { mockPasses = mockPasses.filter(x => x.token !== body.pass); return wait({ guests: mockPasses }) }
   if (action === 'lookup') {
     const live = menu.filter(m => m.active)
-    if (body.kind === 'guest') return wait({ kind: 'guest', edition: pub(), menu: live, hostFirstName: 'Tolu', seatsLeft: 1, tableCovered: body.token === 'covered' })
-    if (['done', 'confirmed', 'platter', 'empty'].includes(body.token)) return wait({ kind: 'alumni', edition: pub(), menu: live, firstName: 'Tolu', confirmed: true, guestToken: 'demo', guestSeatsTaken: body.token === 'empty' ? 0 : 1, guests: body.token === 'empty' ? [] : [{ name: 'Bayo Martins', status: 'confirmed' }], tableCovered: body.token === 'platter', venue_label: edition.venue_label })
+    if (body.kind === 'guest') return wait({ kind: 'guest', edition: pub(), menu: live, hostFirstName: 'Tolu', guestName: 'Bayo Martins', phoneEnds: '0001', seatsLeft: 1, tableCovered: body.token === 'covered' })
+    if (['done', 'confirmed', 'platter', 'empty'].includes(body.token)) return wait({ kind: 'alumni', edition: pub(), menu: live, firstName: 'Tolu', confirmed: true, alumniToken: body.token, guests: body.token === 'empty' ? mockPasses : [{ name: 'Bayo Martins', phone: '2348020000001', token: 'p1', status: 'confirmed' }], tableCovered: body.token === 'platter', venue_label: edition.venue_label })
     return wait({ kind: 'alumni', edition: pub(), menu: live, firstName: 'Tolu', confirmed: false })
   }
   if (action === 'start') {
@@ -54,7 +61,7 @@ export async function reg(action, body) {
     const kind = String(body.reference).includes('guest') ? 'guest' : 'alumni'
     return wait({
       status: 'paid', kind, firstName: kind === 'guest' ? 'Bayo' : 'Tolu', edition: pub(),
-      venue_label: edition.venue_label, guestToken: kind === 'alumni' ? 'demo' : undefined,
+      venue_label: edition.venue_label, alumniToken: kind === 'alumni' ? 'demo' : undefined,
       items: [it('Grilled chicken & smoky jollof', 1, 1200000), it('Mocktail', 1, 450000)],
       entry_kobo: kind === 'guest' ? 1000000 : 0, food_kobo: 1650000,
       total_kobo: kind === 'guest' ? 2650000 : 1650000,

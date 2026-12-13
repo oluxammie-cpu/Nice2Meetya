@@ -28,7 +28,9 @@ export const alumniLink = t => `${siteUrl()}/ix/${t}`
 export const guestLink  = t => `${siteUrl()}/ix/g/${t}`
 
 export function waLink(text, phone) {
-  return `https://wa.me/${phone || ''}?text=${encodeURIComponent(text)}`
+  let d = String(phone || '').replace(/\D/g, '')
+  if (d.startsWith('0') && d.length === 11) d = '234' + d.slice(1)
+  return `https://wa.me/${d}?text=${encodeURIComponent(text)}`
 }
 
 // Paystack's local fee (1.5% + ₦100, ₦100 waived under ₦2,500, capped at ₦2,000), passed to the payer.

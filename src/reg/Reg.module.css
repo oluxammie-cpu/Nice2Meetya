@@ -191,3 +191,9 @@
 .guestOpen { font-size: 14px; color: var(--white-35); }
 .guestOk { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
 .guestWait { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--white-60); }
+
+.ticketAdd { margin-top: auto; background: none; border: 0; padding: 0; text-align: left; color: var(--gold); font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 21px; cursor: pointer; }
+.ticketActions { display: flex; gap: 14px; margin-top: 8px; }
+.ticketActions a, .ticketActions button { background: none; border: 0; padding: 0; font: inherit; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); text-decoration: none; cursor: pointer; }
+.ticketActions button:last-child { color: var(--white-35, rgba(255,255,255,.35)); }
+.addGuest { margin: 4px 0 6px; }
