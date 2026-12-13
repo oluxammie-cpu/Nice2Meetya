@@ -102,50 +102,93 @@ function Field({ label, ...props }) {
   )
 }
 
-function GiveSeats({ token, guests = [], total, edition, covered = false }) {
-  const [copied, setCopied] = useState(false)
-  const link = guestLink(token)
-  const fee = `\u20a6${(edition.guest_fee_kobo / 100).toLocaleString('en-NG')}`
+const ME_KEY = 'n2my_me'
+const savedMe = () => { try { return localStorage.getItem(ME_KEY) || '' } catch { return '' } }
+const saveMe = v => { try { localStorage.setItem(ME_KEY, v) } catch {} }
+
+function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered = false }) {
+  const [guests, setGuests] = useState(initial)
+  const [adding, setAdding] = useState(false)
+  const [g, setG] = useState({ name: '', phone: '', me: savedMe() })
+  const [askMe, setAskMe] = useState(!savedMe())
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [copied, setCopied] = useState('')
+  const fee = naira(edition.guest_fee_kobo)
   const pays = covered
     ? `Entry is ${fee}. Dinner is on me, so on top of entry you only pay for a drink.`
     : `Entry is ${fee}. Food and drinks are not included; you order them from a pre-order menu and pay for them on top when you register.`
-  const text = `I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours.\n\n${pays}\n\nYour seat: ${link}`
-  async function copy() {
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
-  }
+  const message = (x) => `Hi ${x.name.split(' ')[0]}, I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours.\n\n${pays}\n\nThis link is yours alone. It only works with your number.\n\nYour seat: ${guestLink(x.token)}`
   const left = Math.max(0, total - guests.length)
-  const allIn = left === 0 && guests.every(g => g.status === 'confirmed')
+  const allIn = guests.length >= total && guests.every(x => x.status === 'confirmed')
+
+  async function call(action, extra) {
+    setBusy(true); setErr('')
+    try {
+      const r = await reg(action, { token: alumniToken, me: g.me, ...extra })
+      saveMe(g.me); setAskMe(false); setGuests(r.guests); return true
+    } catch (e) {
+      setErr(e.message); if (/own number/i.test(e.message)) setAskMe(true); return false
+    } finally { setBusy(false) }
+  }
+  async function save() {
+    if (await call('add_guest', { name: g.name, phone: g.phone })) { setG(v => ({ ...v, name: '', phone: '' })); setAdding(false) }
+  }
+  async function copy(x) {
+    try { await navigator.clipboard.writeText(message(x)); setCopied(x.token); setTimeout(() => setCopied(''), 1800) } catch {}
+  }
+
   return (
     <section className={s.give}>
       <p className={s.giveKick}>{allIn ? 'Your guests' : 'Yours to give'}</p>
       <h3 className={s.giveTitle}>
-        {allIn ? 'Both seats are filled.' : <><em>{left}</em> {left === 1 ? 'seat' : 'seats'} for people worth knowing.</>}
+        {allIn ? 'Both seats are filled.' : <><em>{total}</em> seats for people worth knowing.</>}
       </h3>
       <p className={s.body}>
         {allIn ? 'Thank you for bringing good people.'
           : covered ? `Your platter covers their food. They pay ${fee} entry and a drink.`
           : `They pay ${fee} to get in, then pay separately for their own food and drink.`}
+        {!allIn && ' Name each guest and each gets a personal link that only works with their number.'}
       </p>
       <ul className={s.tickets}>
         {Array.from({ length: total }, (_, i) => {
-          const g = guests[i]
-          return (
-            <li key={i} className={g ? s.ticket : s.ticketOpen}>
+          const x = guests[i]
+          if (!x) return (
+            <li key={i} className={s.ticketOpen}>
               <span className={s.ticketNo}>Seat {i + 1}</span>
-              <span className={s.ticketName}>{g ? g.name : 'Open'}</span>
-              {g && <span className={g.status === 'confirmed' ? s.guestOk : s.guestWait}>
-                {g.status === 'confirmed' ? 'Confirmed' : 'Paying now'}
-              </span>}
+              <button className={s.ticketAdd} onClick={() => { setAdding(true); setErr('') }}>Name a guest</button>
+            </li>
+          )
+          return (
+            <li key={i} className={s.ticket}>
+              <span className={s.ticketNo}>Seat {i + 1}</span>
+              <span className={s.ticketName}>{x.name}</span>
+              <span className={x.status === 'confirmed' ? s.guestOk : s.guestWait}>
+                {x.status === 'confirmed' ? 'Confirmed' : x.status === 'paying' ? 'Paying now' : 'Not paid yet'}
+              </span>
+              {x.status !== 'confirmed' && <div className={s.ticketActions}>
+                <a href={waLink(message(x), x.phone)} target="_blank" rel="noreferrer">Send</a>
+                <button onClick={() => copy(x)}>{copied === x.token ? 'Copied' : 'Copy'}</button>
+                <button onClick={() => window.confirm(`Free ${x.name}'s seat? Their link stops working.`) && call('remove_guest', { pass: x.token })}>Remove</button>
+              </div>}
             </li>
           )
         })}
       </ul>
-      {left > 0 && (
-        <div className={s.actions}>
-          <a className="btn btn-gold" href={waLink(text)} target="_blank" rel="noreferrer">Send on WhatsApp</a>
-          <button className="btn btn-ghost" onClick={copy}>{copied ? 'Copied' : 'Copy message'}</button>
+      {adding && left > 0 && (
+        <div className={s.addGuest}>
+          <Field label="Guest's full name" value={g.name} onChange={e => setG({ ...g, name: e.target.value })} autoComplete="off" />
+          <Field label="Guest's phone number" type="tel" inputMode="tel" placeholder="080…" value={g.phone} onChange={e => setG({ ...g, phone: e.target.value })} autoComplete="off" />
+          {askMe && <Field label="Your own number · to confirm it's you" type="tel" inputMode="tel" placeholder="080…" value={g.me} onChange={e => setG({ ...g, me: e.target.value })} autoComplete="tel" />}
+          <div className={s.actions}>
+            <button className="btn btn-gold" disabled={busy || !g.name.trim() || !g.phone.trim() || !g.me.trim()} onClick={save}>{busy ? 'Saving…' : 'Save seat'}</button>
+            <button className="btn btn-ghost" onClick={() => { setAdding(false); setErr('') }}>Cancel</button>
+          </div>
         </div>
       )}
+      {err && <p className={s.error}>{err}</p>}
+      {!adding && guests.some(x => x.status === 'invited') &&
+        <p className={s.sectionNote}>Tap Send to open WhatsApp with their personal link.</p>}
     </section>
   )
 }
@@ -178,7 +221,7 @@ function Invite({ kind, token }) {
   const hasDrink = !menu.some(d => d.is_drink) || menu.some(d => d.is_drink && plates(d) > 0)
   const picksDone = Object.values(cart).every(ps => ps.every(p => p.every(Boolean)))
   const up = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
-  const ready = hasMeal && hasDrink && picksDone && form.phone.trim() && form.email.trim() && (!isGuest || form.name.trim())
+  const ready = hasMeal && hasDrink && picksDone && form.phone.trim() && form.email.trim()
   const payLabel = busy ? 'Opening payment…'
     : !hasMeal ? 'Choose a dish'
     : !hasDrink ? 'Choose a drink'
@@ -195,19 +238,20 @@ function Invite({ kind, token }) {
           <p className={s.body}>{edition.date_label}</p>
           <p className={s.body}>{data.venue_label}</p>
         </div>
-        <GiveSeats token={data.guestToken} guests={data.guests || []} total={edition.guests_per_alumnus} edition={edition} covered={!!data.tableCovered} />
+        <GiveSeats alumniToken={data.alumniToken} guests={data.guests || []} total={edition.guests_per_alumnus} edition={edition} covered={!!data.tableCovered} />
       </Shell>
     )
   }
   if (!edition.open) return <Shell edition={edition}><p className={s.muted}>Registration for this edition has closed.</p></Shell>
   if (isGuest && data.seatsLeft === 0) {
-    return <Shell edition={edition}><p className={s.muted}>Both seats on {data.hostFirstName}'s link have been taken.</p></Shell>
+    return <Shell edition={edition}><p className={s.muted}>You're already confirmed. See you on {edition.date_label.split(' · ')[0]}.</p></Shell>
   }
 
   async function pay() {
     setBusy(true); setPayErr('')
     try {
       const items = Object.entries(cart).flatMap(([id, ps]) => ps.map(picks => ({ id, qty: 1, picks })))
+      if (!isGuest) saveMe(form.phone)
       const res = await reg('start', { kind, token, ...form, items })
       window.location.assign(res.authorization_url)
     } catch (e) { setPayErr(e.message); setBusy(false) }
@@ -216,7 +260,7 @@ function Invite({ kind, token }) {
   return (
     <Shell edition={edition}>
       {isGuest ? <>
-        <h2 className={s.hello}><em>{data.hostFirstName}</em> saved you a seat.</h2>
+        <h2 className={s.hello}><em>{data.hostFirstName}</em> saved you a seat, {data.guestName?.split(' ')[0]}.</h2>
         <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions, and the people they vouch for. You come recommended.</p>
         <p className={s.body}>{covered
           ? <>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. {data.hostFirstName}'s platter covers your food, so you only add a drink below.</>
@@ -229,8 +273,7 @@ function Invite({ kind, token }) {
 
       <section className={s.section}>
         <p className={s.sectionTitle}>{isGuest ? 'About you' : 'Confirm it’s you'}</p>
-        <p className={s.sectionNote}>{isGuest ? 'So we can seat you well.' : 'Use the number you came with before.'}</p>
-        {isGuest && <Field label="Full name" value={form.name} onChange={up('name')} autoComplete="name" />}
+        <p className={s.sectionNote}>{isGuest ? `This seat is saved for ${data.guestName}. Use your number ending ${data.phoneEnds}.` : 'Use the number you came with before.'}</p>
         <Field label="Phone number" type="tel" inputMode="tel" placeholder="080…" value={form.phone} onChange={up('phone')} autoComplete="tel" />
         <Field label="Email · for your receipt" type="email" value={form.email} onChange={up('email')} autoComplete="email" />
         {isGuest && <Field label="What you do, in a line · optional" maxLength={140} value={form.about} onChange={up('about')} />}
@@ -311,8 +354,8 @@ function Done() {
         <div className={s.billTotal}><span>Paid</span><span>{naira(data.total_kobo)}</span></div>
       </section>
 
-      {data.kind === 'alumni' && data.guestToken &&
-        <GiveSeats token={data.guestToken} guests={[]} total={edition.guests_per_alumnus} edition={edition} covered={data.items.some(i => /platter/i.test(i.name))} />}
+      {data.kind === 'alumni' && data.alumniToken &&
+        <GiveSeats alumniToken={data.alumniToken} guests={[]} total={edition.guests_per_alumnus} edition={edition} covered={data.items.some(i => /platter/i.test(i.name))} />}
     </Shell>
   )
 }
