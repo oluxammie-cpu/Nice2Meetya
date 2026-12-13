@@ -145,6 +145,20 @@ Deno.serve(async req => {
         return await overview(ed, me)
       }
 
+      case 'remove_alumni': {
+        // Off the list entirely. Refused once they hold a paid seat: refund in Paystack first.
+        const { data: invs } = await db.from('reg_invites').select('id').eq('alumni_id', body.alumni_id)
+        const ids = (invs || []).map((i: any) => i.id)
+        if (ids.length) {
+          const { count } = await db.from('reg_registrations').select('id', { count: 'exact', head: true })
+            .in('invite_id', ids).eq('status', 'paid')
+          if (count) return fail('They have paid, so they cannot be removed here. Refund them in Paystack, then ask Claude.')
+        }
+        const { error } = await db.from('alumni').delete().eq('id', body.alumni_id)
+        if (error) return fail(error.message, 500)
+        return await overview(ed, me)
+      }
+
       case 'revoke':
         await db.from('reg_invites').update({ revoked: true }).eq('id', body.invite_id).eq('edition_id', ed.id)
         return await overview(ed, me)
