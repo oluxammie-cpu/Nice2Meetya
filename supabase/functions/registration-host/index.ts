@@ -123,6 +123,10 @@ Deno.serve(async req => {
     if (!ed) return fail('Edition not found.', 404)
 
     switch (body.action) {
+      // Light check for the /host front door: who is signed in, and which Reunion is set up
+      case 'whoami':
+        return json({ me, edition: { slug: ed.slug, title: ed.title, theme: ed.theme, date_label: ed.date_label } })
+
       case 'overview':
         return await overview(ed, me)
 
