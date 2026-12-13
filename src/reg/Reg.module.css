@@ -197,3 +197,12 @@
 .ticketActions a, .ticketActions button { background: none; border: 0; padding: 0; font: inherit; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); text-decoration: none; cursor: pointer; }
 .ticketActions button:last-child { color: var(--white-35, rgba(255,255,255,.35)); }
 .addGuest { margin: 4px 0 6px; }
+
+.needs { display: grid; gap: 8px; margin: 0 0 22px; padding: 14px 16px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(201,168,76,0.07); }
+.need, .needDone { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.need b, .needDone b { font-weight: 500; color: var(--white, #fff); }
+.need { color: rgba(255,255,255,.78); }
+.needDone { color: var(--gold); }
+.needDone b { color: var(--gold); }
+.tick { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--gold); color: var(--gold); }
+.needDone .tick { background: var(--gold); color: var(--noir, #0a0a0a); }

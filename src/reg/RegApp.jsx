@@ -267,7 +267,7 @@ function Invite({ kind, token }) {
           : <>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. Your food and drink are not included. Order them below and they're added to your bill.</>}</p>
       </> : <>
         <h2 className={s.hello}>Welcome back, <em>{data.firstName}</em>.</h2>
-        <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions. This one is by invitation, and your seat is on us.</p>
+        <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions. This one is by invitation, and your seat is on us. You pre-order your own food and drink below.</p>
       </>}
       <div className={s.date}><span>{edition.date_label}</span><span>Lagos</span></div>
 
@@ -280,10 +280,18 @@ function Invite({ kind, token }) {
       </section>
 
       <section className={s.section}>
-        <p className={s.sectionTitle}>Your plate</p>
-        <p className={s.sectionNote}>{covered
-          ? `${data.hostFirstName} has a platter coming for your table. Add anything else you’d like.`
-          : 'Ordered ahead, so everyone is served together.'}</p>
+        <p className={s.sectionTitle}>Order your food and drink</p>
+        <p className={s.sectionNote}>Everyone pre-orders, so the whole room is served together. Your seat is only confirmed once this is done.</p>
+        <div className={s.needs}>
+          <div className={hasMeal ? s.needDone : s.need}>
+            <span className={s.tick}>{hasMeal ? '✓' : '1'}</span>
+            <span>{covered ? <>Food is covered by {data.hostFirstName}'s platter</> : <><b>A dish</b> · required</>}</span>
+          </div>
+          {menu.some(d => d.is_drink) && <div className={hasDrink ? s.needDone : s.need}>
+            <span className={s.tick}>{hasDrink ? '✓' : covered ? '1' : '2'}</span>
+            <span><b>A drink</b> · required, water counts</span>
+          </div>}
+        </div>
         <Menu menu={menu} cart={cart} setCart={setCart} />
       </section>
 
