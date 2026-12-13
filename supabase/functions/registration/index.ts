@@ -14,7 +14,7 @@ async function findInvite(tok: string, kind: string) {
 
 async function menuFor(editionId: string) {
   const { data } = await db.from('reg_menu_items')
-    .select('id, category, name, description, price_kobo, options, is_meal, is_drink')
+    .select('id, category, name, description, price_kobo, options, is_meal, is_drink, covers_guests')
     .eq('edition_id', editionId).eq('active', true).order('sort').order('name')
   return data || []
 }
@@ -48,16 +48,9 @@ async function guestList(inviteId: string) {
   return out
 }
 
-// Each platter the alumnus paid for covers this many of their guests' food
+// What the alumnus has paid for on their guests' behalf: each platter feeds 2 guests,
+// and each dish or drink ordered "for your guests" covers one guest's dish or drink
 const SEATS_PER_PLATTER = 2
-
-async function platterSeats(inviteId: string) {
-  const { data } = await db.from('reg_registrations')
-    .select('items:reg_order_items(qty, item:menu_item_id(covers_guests))')
-    .eq('invite_id', inviteId).eq('kind', 'alumni').eq('status', 'paid').maybeSingle()
-  const items = ((data as any)?.items || []) as any[]
-  return items.filter(i => i.item?.covers_guests).reduce((t, i) => t + i.qty, 0) * SEATS_PER_PLATTER
-}
 
 async function paidGuests(inviteId: string) {
   const { count } = await db.from('reg_registrations').select('id', { count: 'exact', head: true })
@@ -65,7 +58,20 @@ async function paidGuests(inviteId: string) {
   return count || 0
 }
 
-const tableCovered = async (inviteId: string) => await platterSeats(inviteId) > await paidGuests(inviteId)
+async function coverage(inviteId: string) {
+  const { data } = await db.from('reg_registrations')
+    .select('items:reg_order_items(qty, for_guests, item:menu_item_id(covers_guests, is_meal, is_drink))')
+    .eq('invite_id', inviteId).eq('kind', 'alumni').eq('status', 'paid').maybeSingle()
+  const items = ((data as any)?.items || []) as any[]
+  let meals = 0, drinks = 0
+  for (const i of items) {
+    if (i.item?.covers_guests) meals += i.qty * SEATS_PER_PLATTER
+    else if (i.for_guests && i.item?.is_drink) drinks += i.qty
+    else if (i.for_guests && i.item?.is_meal !== false) meals += i.qty
+  }
+  const paid = await paidGuests(inviteId)
+  return { meal: meals > paid, drink: drinks > paid }
+}
 
 async function alumnusPaid(inviteId: string) {
   const { data } = await db.from('reg_registrations')
@@ -80,6 +86,7 @@ function publicEdition(ed: any) {
     title: ed.title, theme: ed.theme, line: ed.line, date_label: ed.date_label,
     guest_fee_kobo: ed.guest_fee_kobo, guests_per_alumnus: ed.guests_per_alumnus,
     open: ordersOpen(ed),
+    close_label: ed.orders_close_at ? new Date(ed.orders_close_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' }) : null,
   }
 }
 
@@ -96,7 +103,9 @@ async function lookup(body: any) {
     if (out.confirmed) {
       out.alumniToken = inv.token
       out.guests = await guestList(inv.id)
-      out.tableCovered = await tableCovered(inv.id)
+      const cov = await coverage(inv.id)
+      out.tableCovered = cov.meal
+      out.drinkCovered = cov.drink
       out.venue_label = ed.venue_label
     }
   }
@@ -117,7 +126,7 @@ async function guestLookup(body: any) {
     hostFirstName: firstName(pass.invite.alumni.name), guestName: pass.name,
     phoneEnds: String(pass.phone).slice(-4),
     seatsLeft: status === 'confirmed' ? 0 : 1,
-    tableCovered: await tableCovered(pass.invite.id),
+    ...(c => ({ tableCovered: c.meal, drinkCovered: c.drink }))(await coverage(pass.invite.id)),
   })
 }
 
@@ -139,6 +148,11 @@ async function addGuest(body: any) {
   const phone = normPhone(body.phone)
   if (!phone) return fail("Enter your guest's phone number.")
   if (phone === inv.alumni.phone) return fail('That is your own number. Enter your guest\'s.')
+  // Guests widen the circle: nobody already on the alumni list, and nobody another alumnus has named
+  const { data: alum } = await db.from('alumni').select('id').eq('phone', phone).maybeSingle()
+  if (alum) return fail("That number belongs to someone already on our list, so they'll get their own invite. Bring someone new.")
+  const { data: taken } = await db.from('reg_guest_passes').select('invite_id').eq('phone', phone)
+  if ((taken || []).some((t: any) => t.invite_id !== inv.id)) return fail('Someone else has already saved a seat for this person. Bring someone new.')
   const { count } = await db.from('reg_guest_passes').select('id', { count: 'exact', head: true }).eq('invite_id', inv.id)
   if ((count || 0) >= ed.guests_per_alumnus) return fail('Both your guest seats are already named.')
   const { error } = await db.from('reg_guest_passes').insert({ invite_id: inv.id, name, phone, token: token(12) })
@@ -178,6 +192,8 @@ async function start(body: any) {
   } else {
     if (phone !== pass.phone) return fail(`This seat was saved for a different number. Use the number ${firstName(inv.alumni.name)} has for you.`)
     if (await passStatus(pass.id) === 'confirmed') return fail("You're already confirmed.")
+    const { data: alum } = await db.from('alumni').select('id').eq('phone', phone).maybeSingle()
+    if (alum) return fail("You're on our alumni list, so you'll get your own invite. This seat is for someone new.")
     name = pass.name
     entry = ed.guest_fee_kobo
   }
@@ -187,38 +203,51 @@ async function start(body: any) {
   if (already) return fail('This number is already confirmed for this edition.')
 
   // Food: priced server-side, never trust the browser's totals
-  const wanted = (Array.isArray(body.items) ? body.items : []).slice(0, 80)
+  const parse = (arr: any) => (Array.isArray(arr) ? arr : []).slice(0, 80)
     .map((i: any) => ({
       id: String(i.id), qty: Math.floor(Number(i.qty)),
       picks: Array.isArray(i.picks) ? i.picks.map((p: any) => String(p)) : [],
     }))
     .filter((i: any) => i.qty > 0)
-  const covered = kind === 'guest' && await tableCovered(inv.id)
-  if (!wanted.length && !covered) return fail('Choose a dish to go with your seat.')
+  const wanted = parse(body.items)
+  const forGuests = kind === 'alumni' ? parse(body.guestItems) : []
+  const cov = kind === 'guest' ? await coverage(inv.id) : { meal: false, drink: false }
+  const covered = cov.meal
+  if (!wanted.length && !(cov.meal && cov.drink)) return fail('Choose a dish to go with your seat.')
   const perDish: Record<string, number> = {}
   wanted.forEach((w: any) => { perDish[w.id] = (perDish[w.id] || 0) + w.qty })
   if (Object.values(perDish).some(n => n > 5)) return fail('Maximum of 5 of any item.')
 
   const menu = await menuFor(ed.id)
-  const merged = new Map<string, any>()
-  for (const w of wanted) {
-    const m: any = menu.find(x => x.id === w.id)
-    if (!m) return fail('Part of your order is no longer on the menu. Refresh and try again.')
-    const opts = Array.isArray(m.options) ? m.options : []
-    if (opts.length) {
-      const ok = w.picks.length === opts.length && opts.every((o: any, k: number) => (o.choices || []).includes(w.picks[k]))
-      if (!ok) return fail(`Choose your ${opts.map((o: any) => o.label.toLowerCase()).join(' and ')} for ${m.name}.`)
+  const build = (list: any[], guest: boolean): { err?: string, lines?: any[] } => {
+    const merged = new Map<string, any>()
+    for (const w of list) {
+      const m: any = menu.find(x => x.id === w.id)
+      if (!m) return { err: 'Part of your order is no longer on the menu. Refresh and try again.' }
+      if (guest && (m.covers_guests || (!m.is_drink && m.is_meal === false))) return { err: 'Only dishes and drinks can be ordered for your guests.' }
+      const opts = Array.isArray(m.options) ? m.options : []
+      if (opts.length) {
+        const ok = w.picks.length === opts.length && opts.every((o: any, k: number) => (o.choices || []).includes(w.picks[k]))
+        if (!ok) return { err: `Choose your ${opts.map((o: any) => o.label.toLowerCase()).join(' and ')} for ${m.name}.` }
+      }
+      const name = (opts.length ? `${m.name} (${w.picks.join(', ')})` : m.name) + (guest ? ' · for guest' : '')
+      const key = `${m.id}|${name}`
+      const line = merged.get(key) || { menu_item_id: m.id, name, qty: 0, unit_kobo: m.price_kobo, for_guests: guest, is_meal: m.is_meal !== false, is_drink: !!m.is_drink }
+      line.qty += w.qty
+      merged.set(key, line)
     }
-    const name = opts.length ? `${m.name} (${w.picks.join(', ')})` : m.name
-    const key = `${m.id}|${name}`
-    const line = merged.get(key) || { menu_item_id: m.id, name, qty: 0, unit_kobo: m.price_kobo, is_meal: m.is_meal !== false, is_drink: !!m.is_drink }
-    line.qty += w.qty
-    merged.set(key, line)
+    return { lines: [...merged.values()] }
   }
-  const all = [...merged.values()]
+  const own = build(wanted, false); if (own.err) return fail(own.err)
+  const extra = build(forGuests, true); if (extra.err) return fail(extra.err)
+  const all = own.lines!
   if (!covered && !all.some(l => l.is_meal)) return fail('Everyone eats together, so add a dish to your order.')
-  if (menu.some((m: any) => m.is_drink) && !all.some(l => l.is_drink)) return fail('Add a drink to your order.')
-  const lines = all.map(({ is_meal, is_drink, ...l }) => l)
+  if (!cov.drink && menu.some((m: any) => m.is_drink) && !all.some(l => l.is_drink)) return fail('Add a drink to your order.')
+  const gMeals = extra.lines!.filter(l => l.is_meal && !l.is_drink).reduce((t, l) => t + l.qty, 0)
+  const gDrinks = extra.lines!.filter(l => l.is_drink).reduce((t, l) => t + l.qty, 0)
+  if (gMeals > ed.guests_per_alumnus || gDrinks > ed.guests_per_alumnus)
+    return fail(`For your guests, choose up to ${ed.guests_per_alumnus} dishes and ${ed.guests_per_alumnus} drinks.`)
+  const lines = [...all, ...extra.lines!].map(({ is_meal, is_drink, ...l }) => l)
   const food = lines.reduce((s: number, l: any) => s + l.qty * l.unit_kobo, 0)
   const fee = cardFee(entry + food)
   const total = entry + food + fee
@@ -256,7 +285,7 @@ async function status(body: any) {
   if (result.status === 'unknown') return fail('Registration not found.', 404)
 
   const { data: reg } = await db.from('reg_registrations')
-    .select('kind, name, total_kobo, entry_kobo, food_kobo, fee_kobo, invite:invite_id(token, guest_token), edition:edition_id(*), items:reg_order_items(name, qty, unit_kobo)')
+    .select('kind, name, total_kobo, entry_kobo, food_kobo, fee_kobo, invite:invite_id(id, token, guest_token), edition:edition_id(*), items:reg_order_items(name, qty, unit_kobo)')
     .eq('reference', reference).single()
   const r = reg as any
   const out: any = {
@@ -266,7 +295,11 @@ async function status(body: any) {
   }
   if (result.status === 'paid') {
     out.venue_label = r.edition.venue_label
-    if (r.kind === 'alumni') out.alumniToken = r.invite.token
+    if (r.kind === 'alumni') {
+      out.alumniToken = r.invite.token
+      const cov = await coverage(r.invite.id)
+      out.tableCovered = cov.meal; out.drinkCovered = cov.drink
+    }
     out.backToken = r.kind === 'alumni' ? r.invite.token : null
   }
   return json(out)
