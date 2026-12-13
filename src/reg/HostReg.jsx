@@ -7,7 +7,7 @@ const inviteText = (first, ed, link, from = 'Sam') =>
   `Hi ${first}, it's ${from} from Nice2Meetya!\n\n` +
   `We're ending the year with the people we've met at Nice2Meetya! over the editions. The list is short, and you're on it.\n\n` +
   `*${ed.date_label}.* Your seat is on us; you only pre-order your food and drink.\n\n` +
-  `You can bring two people worth knowing. Their entry is ${'\u20a6'}${(ed.guest_fee_kobo / 100).toLocaleString('en-NG')} each, plus their food and drink. ` +
+  `You can bring two people worth knowing. Each pays ${'\u20a6'}${(ed.guest_fee_kobo / 100).toLocaleString('en-NG')} to get in, then pays separately for their own food and drink from the pre-order menu. ` +
   `If you'd rather cover their food, order the sharing platter when you register. It feeds three, so they only pay entry and a drink.\n\n` +
   `A small card fee is added at checkout.\n\n` +
   `Your seat: ${link}`
@@ -213,7 +213,11 @@ function Invites({ data, act }) {
             <span className={s.meta}>{prettyPhone(a.phone)}{paid && <b className={s.ok}> · confirmed</b>}</span>
           </div>
           {!inv
-            ? <button className="btn btn-ghost btn-sm" onClick={() => act('invite', { alumni_ids: [a.id] })}>Invite</button>
+            ? <div className={s.rowActions}>
+                <button className="btn btn-ghost btn-sm" onClick={() => act('invite', { alumni_ids: [a.id] })}>Invite</button>
+                <button className={s.x} title="Remove from list"
+                  onClick={() => window.confirm(`Remove ${a.name} from the list?`) && act('remove_alumni', { alumni_id: a.id })}>×</button>
+              </div>
             : <div className={s.rowActions}>
                 <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer"
                    href={waLink(inviteText(first(a.name), data.edition, alumniLink(inv.token), first(data.me?.name) || 'Sam'), a.phone)}>WhatsApp</a>

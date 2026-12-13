@@ -106,8 +106,10 @@ function GiveSeats({ token, guests = [], total, edition, covered = false }) {
   const [copied, setCopied] = useState(false)
   const link = guestLink(token)
   const fee = `\u20a6${(edition.guest_fee_kobo / 100).toLocaleString('en-NG')}`
-  const pays = covered ? `Entry is ${fee} and a drink. Dinner is on me.` : `Entry is ${fee}, plus your food and drink.`
-  const text = `I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours. ${pays}\n\nYour seat: ${link}`
+  const pays = covered
+    ? `Entry is ${fee}. Dinner is on me, so on top of entry you only pay for a drink.`
+    : `Entry is ${fee}. Food and drinks are not included; you order them from a pre-order menu and pay for them on top when you register.`
+  const text = `I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation. I get two seats and one is yours.\n\n${pays}\n\nYour seat: ${link}`
   async function copy() {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
   }
@@ -122,7 +124,7 @@ function GiveSeats({ token, guests = [], total, edition, covered = false }) {
       <p className={s.body}>
         {allIn ? 'Thank you for bringing good people.'
           : covered ? `Your platter covers their food. They pay ${fee} entry and a drink.`
-          : `They pay ${fee} entry and order their own food and drink.`}
+          : `They pay ${fee} to get in, then pay separately for their own food and drink.`}
       </p>
       <ul className={s.tickets}>
         {Array.from({ length: total }, (_, i) => {
@@ -216,6 +218,9 @@ function Invite({ kind, token }) {
       {isGuest ? <>
         <h2 className={s.hello}><em>{data.hostFirstName}</em> saved you a seat.</h2>
         <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions, and the people they vouch for. You come recommended.</p>
+        <p className={s.body}>{covered
+          ? <>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. {data.hostFirstName}'s platter covers your food, so you only add a drink below.</>
+          : <>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. Your food and drink are not included. Order them below and they're added to your bill.</>}</p>
       </> : <>
         <h2 className={s.hello}>Welcome back, <em>{data.firstName}</em>.</h2>
         <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions. This one is by invitation, and your seat is on us.</p>
