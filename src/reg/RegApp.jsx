@@ -149,7 +149,7 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
         {allIn ? 'Thank you for bringing good people.'
           : covered ? `Your platter covers their food. They pay ${fee} entry and a drink.`
           : `They pay ${fee} to get in, then pay separately for their own food and drink.`}
-        {!allIn && ' Bring people new to Nice2Meetya!. Each gets a personal link that only works with their number.'}
+        {!allIn && ' Bring people who haven't been to Nice2Meetya! before. Each gets a personal link that only works with their number.'}
       </p>
       <ul className={s.tickets}>
         {Array.from({ length: total }, (_, i) => {
