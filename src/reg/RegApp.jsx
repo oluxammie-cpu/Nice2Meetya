@@ -24,7 +24,7 @@ function Shell({ edition, children }) {
 // cart: { [dishId]: [ picks[], picks[], … ] } — one entry per plate, picks follow the dish's options
 const optsOf = d => Array.isArray(d.options) ? d.options : []
 
-function Menu({ menu, cart, setCart }) {
+function Menu({ menu, cart, setCart, prefix = 'menu-', jumpBar = true }) {
   const cats = useMemo(() => {
     const m = new Map()
     menu.forEach(d => { if (!m.has(d.category)) m.set(d.category, []); m.get(d.category).push(d) })
@@ -39,11 +39,11 @@ function Menu({ menu, cart, setCart }) {
     ...c, [d.id]: c[d.id].map((p, i) => i === plate ? p.map((x, j) => j === k ? v : x) : p),
   }))
 
-  const anchor = cat => 'menu-' + cat.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  const anchor = cat => prefix + cat.toLowerCase().replace(/[^a-z0-9]+/g, '-')
   const jump = cat => document.getElementById(anchor(cat))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return <>
-    {cats.length > 1 && (
+    {jumpBar && cats.length > 1 && (
       <nav className={s.jump}>
         {cats.map(([cat]) => <button key={cat} onClick={() => jump(cat)}>{cat}</button>)}
       </nav>
@@ -106,7 +106,7 @@ const ME_KEY = 'n2my_me'
 const savedMe = () => { try { return localStorage.getItem(ME_KEY) || '' } catch { return '' } }
 const saveMe = v => { try { localStorage.setItem(ME_KEY, v) } catch {} }
 
-function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered = false }) {
+function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered = false, drinkCovered = false }) {
   const [guests, setGuests] = useState(initial)
   const [adding, setAdding] = useState(false)
   const [g, setG] = useState({ name: '', phone: '', me: savedMe() })
@@ -116,8 +116,9 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
   const [copied, setCopied] = useState('')
   const fee = naira(edition.guest_fee_kobo)
   const by = edition.close_label === '25 December' ? 'Christmas Day' : edition.close_label
-  const pays = covered
-    ? `Entry is ${fee}. Dinner is on me, so you only add a drink.`
+  const pays = covered && drinkCovered ? `Entry is ${fee}. Your food and drink are on me.`
+    : covered ? `Entry is ${fee}. Dinner is on me, so you only add a drink.`
+    : drinkCovered ? `Entry is ${fee}. Your drink is on me; food is ordered and paid for separately when you register.`
     : `Entry is ${fee}. Food and drinks are ordered and paid for separately when you register.`
   const message = (x) => `Hi ${x.name.split(' ')[0]}, I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation, and one of my two seats is yours.\n\n${pays}${by ? ` Please confirm by ${by}.` : ''}\n\nThis link only works with your number: ${guestLink(x.token)}`
   const left = Math.max(0, total - guests.length)
@@ -147,9 +148,11 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
       </h3>
       <p className={s.body}>
         {allIn ? 'Thank you for bringing good people.'
-          : covered ? `Your platter covers their food. They pay ${fee} entry and a drink.`
+          : covered && drinkCovered ? `You've covered their food and drink. They pay ${fee} to get in.`
+          : covered ? `You've covered their food. They pay ${fee} entry and a drink.`
+          : drinkCovered ? `You've covered their drinks. They pay ${fee} to get in and pay for their own food.`
           : `They pay ${fee} to get in, then pay separately for their own food and drink.`}
-        {!allIn && ' Bring people who haven't been to Nice2Meetya! before. Each gets a personal link that only works with their number.'}
+        {!allIn && " Bring people who haven't been to Nice2Meetya! before. Each gets a personal link that only works with their number."}
       </p>
       <ul className={s.tickets}>
         {Array.from({ length: total }, (_, i) => {
@@ -200,6 +203,8 @@ function Invite({ kind, token }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [cart, setCart] = useState({})
+  const [guestCart, setGuestCart] = useState({})
+  const [forGuests, setForGuests] = useState(false)
   const [form, setForm] = useState({ name: '', phone: '', email: '', about: '' })
   const [busy, setBusy] = useState(false)
   const [payErr, setPayErr] = useState('')
@@ -215,18 +220,26 @@ function Invite({ kind, token }) {
   const isGuest = kind === 'guest'
   const entry = isGuest ? edition.guest_fee_kobo : 0
   const plates = d => (cart[d.id] || []).length
-  const food = menu.reduce((t, d) => t + plates(d) * d.price_kobo, 0)
+  const gPlates = d => (guestCart[d.id] || []).length
+  const guestMenu = menu.filter(d => !d.covers_guests && (d.is_drink || d.is_meal !== false))
+  const gFood = isGuest ? 0 : guestMenu.reduce((t, d) => t + gPlates(d) * d.price_kobo, 0)
+  const gMeals = guestMenu.filter(d => !d.is_drink).reduce((t, d) => t + gPlates(d), 0)
+  const gDrinks = guestMenu.filter(d => d.is_drink).reduce((t, d) => t + gPlates(d), 0)
+  const overCap = gMeals > edition.guests_per_alumnus || gDrinks > edition.guests_per_alumnus
+  const food = menu.reduce((t, d) => t + plates(d) * d.price_kobo, 0) + gFood
   const fee = cardFee(entry + food)
   const covered = isGuest && !!data.tableCovered
-  const hasMeal = covered || menu.some(d => d.is_meal !== false && plates(d) > 0)
-  const hasDrink = !menu.some(d => d.is_drink) || menu.some(d => d.is_drink && plates(d) > 0)
-  const picksDone = Object.values(cart).every(ps => ps.every(p => p.every(Boolean)))
+  const drinkCovered = isGuest && !!data.drinkCovered
+  const hasMeal = covered || menu.some(d => d.is_meal !== false && !d.is_drink && plates(d) > 0)
+  const hasDrink = drinkCovered || !menu.some(d => d.is_drink) || menu.some(d => d.is_drink && plates(d) > 0)
+  const picksDone = [cart, guestCart].every(c => Object.values(c).every(ps => ps.every(p => p.every(Boolean))))
   const up = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
-  const ready = hasMeal && hasDrink && picksDone && form.phone.trim() && form.email.trim()
+  const ready = hasMeal && hasDrink && picksDone && !overCap && form.phone.trim() && form.email.trim()
   const payLabel = busy ? 'Opening payment…'
     : !hasMeal ? 'Choose a dish'
     : !hasDrink ? 'Choose a drink'
     : !picksDone ? 'Choose your sides'
+    : overCap ? `Up to ${edition.guests_per_alumnus} dishes and drinks for guests`
     : `Confirm & pay ${naira(entry + food + fee)}`
 
   // Already confirmed alumnus coming back to their link
@@ -239,7 +252,7 @@ function Invite({ kind, token }) {
           <p className={s.body}>{edition.date_label}</p>
           <p className={s.body}>{data.venue_label}</p>
         </div>
-        <GiveSeats alumniToken={data.alumniToken} guests={data.guests || []} total={edition.guests_per_alumnus} edition={edition} covered={!!data.tableCovered} />
+        <GiveSeats alumniToken={data.alumniToken} guests={data.guests || []} total={edition.guests_per_alumnus} edition={edition} covered={!!data.tableCovered} drinkCovered={!!data.drinkCovered} />
       </Shell>
     )
   }
@@ -251,9 +264,11 @@ function Invite({ kind, token }) {
   async function pay() {
     setBusy(true); setPayErr('')
     try {
-      const items = Object.entries(cart).flatMap(([id, ps]) => ps.map(picks => ({ id, qty: 1, picks })))
+      const flat = c => Object.entries(c).flatMap(([id, ps]) => ps.map(picks => ({ id, qty: 1, picks })))
+      const items = flat(cart)
+      const guestItems = isGuest ? [] : flat(guestCart)
       if (!isGuest) saveMe(form.phone)
-      const res = await reg('start', { kind, token, ...form, items })
+      const res = await reg('start', { kind, token, ...form, items, guestItems })
       window.location.assign(res.authorization_url)
     } catch (e) { setPayErr(e.message); setBusy(false) }
   }
@@ -263,9 +278,11 @@ function Invite({ kind, token }) {
       {isGuest ? <>
         <h2 className={s.hello}><em>{data.hostFirstName}</em> saved you a seat, {data.guestName?.split(' ')[0]}.</h2>
         <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions, and the people they vouch for. You come recommended.</p>
-        <p className={s.body}>{covered
-          ? <>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. {data.hostFirstName}'s platter covers your food, so you only add a drink below.</>
-          : <>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. Your food and drink are not included. Order them below and they're added to your bill.</>}</p>
+        <p className={s.body}>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. {
+          covered && drinkCovered ? `${data.hostFirstName} has covered your food and drink, so entry is all you pay.`
+          : covered ? `${data.hostFirstName} has covered your food, so you only add a drink below.`
+          : drinkCovered ? `${data.hostFirstName} has covered your drink. Order your food below and it's added to your bill.`
+          : "Your food and drink are not included. Order them below and they're added to your bill."}</p>
       </> : <>
         <h2 className={s.hello}>Welcome back, <em>{data.firstName}</em>.</h2>
         <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions. This one is by invitation, and your seat is on us. You pre-order your own food and drink below.</p>
@@ -286,19 +303,30 @@ function Invite({ kind, token }) {
         <div className={s.needs}>
           <div className={hasMeal ? s.needDone : s.need}>
             <span className={s.tick}>{hasMeal ? '✓' : '1'}</span>
-            <span>{covered ? <>Food is covered by {data.hostFirstName}'s platter</> : <><b>A dish</b> · required</>}</span>
+            <span>{covered ? <>Food is covered by {data.hostFirstName}</> : <><b>A dish</b> · required</>}</span>
           </div>
           {menu.some(d => d.is_drink) && <div className={hasDrink ? s.needDone : s.need}>
             <span className={s.tick}>{hasDrink ? '✓' : covered ? '1' : '2'}</span>
-            <span><b>A drink</b> · required, water counts</span>
+            <span>{drinkCovered ? <>Drink is covered by {data.hostFirstName}</> : <><b>A drink</b> · required, water counts</>}</span>
           </div>}
         </div>
         <Menu menu={menu} cart={cart} setCart={setCart} />
       </section>
 
+      {!isGuest && (
+        <section className={s.section}>
+          <p className={s.sectionTitle}>For your guests</p>
+          <p className={s.sectionNote}>Optional. To cover their meal we recommend the sharing platter above, which feeds three. Or choose a dish and a drink for each of them here, up to {edition.guests_per_alumnus} of each.</p>
+          {!forGuests
+            ? <button className="btn btn-ghost" onClick={() => setForGuests(true)}>Choose for my guests</button>
+            : <Menu menu={guestMenu} cart={guestCart} setCart={setGuestCart} prefix="guests-" jumpBar={false} />}
+        </section>
+      )}
+
       <section className={s.bill}>
         <div className={s.billRow}><span>Entry</span>{isGuest ? <span>{naira(entry)}</span> : <span className={s.free}>On the house</span>}</div>
-        {(food > 0 || !covered) && <div className={s.billRow}><span>Food & drinks</span><span>{naira(food)}</span></div>}
+        {(food - gFood > 0 || !covered) && <div className={s.billRow}><span>Food & drinks</span><span>{naira(food - gFood)}</span></div>}
+        {gFood > 0 && <div className={s.billRow}><span>For your guests</span><span>{naira(gFood)}</span></div>}
         {fee > 0 && <div className={s.billRow}><span>Card fee</span><span>{naira(fee)}</span></div>}
         <div className={s.billTotal}><span>Total</span><span>{naira(entry + food + fee)}</span></div>
         <button className={`btn btn-gold ${s.pay}`} disabled={!ready || busy} onClick={pay}>
@@ -364,7 +392,7 @@ function Done() {
       </section>
 
       {data.kind === 'alumni' && data.alumniToken &&
-        <GiveSeats alumniToken={data.alumniToken} guests={[]} total={edition.guests_per_alumnus} edition={edition} covered={data.items.some(i => /platter/i.test(i.name))} />}
+        <GiveSeats alumniToken={data.alumniToken} guests={[]} total={edition.guests_per_alumnus} edition={edition} covered={!!data.tableCovered} drinkCovered={!!data.drinkCovered} />}
     </Shell>
   )
 }

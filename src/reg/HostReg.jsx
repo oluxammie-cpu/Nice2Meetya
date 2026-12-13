@@ -7,9 +7,10 @@ const deadline = ed => ed.orders_close_at
   ? new Date(ed.orders_close_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' }) : ''
 const inviteText = (first, ed, link, from = 'Sam') =>
   `Hi ${first}, it's ${from} from Nice2Meetya!\n\n` +
-  `We're ending the year with the people we've met at Nice2Meetya! over the editions. The list is short, and you're on it.\n\n` +
+  `We're ending the year with a handful of people we're glad we met. You're one of them, which is why this invitation is personal.\n\n` +
   `*${ed.date_label}.* Your seat is on us; you just pre-order your food and drink.\n\n` +
-  `You can bring two people worth knowing. They pay ${'\u20a6'}${(ed.guest_fee_kobo / 100).toLocaleString('en-NG')} to get in and pay for their own food and drink separately. Order the sharing platter and their food is covered.\n\n` +
+  `Bring two people you're sure will add to the conversation and the fun. They pay ${'\u20a6'}${(ed.guest_fee_kobo / 100).toLocaleString('en-NG')} to get in, and pay for their own food and drink separately. ` +
+  `If you'd like to cover their meal or drinks, you can do that when you register; we recommend the sharing platter.\n\n` +
   `Please confirm by ${deadline(ed) === '25 December' ? 'Christmas Day' : deadline(ed) || 'the deadline'}. A small card fee is added at checkout.\n\n` +
   `Your seat: ${link}`
 
@@ -283,7 +284,7 @@ function Kitchen({ data }) {
     `Nice2Meetya! ${data.edition.title} — ${data.edition.date_label}`,
     `${paid.length} guests\n`,
     'TOTALS', ...dishes.map(([n, q]) => `${q} × ${n}`),
-    '\nBY GUEST', ...paid.map(r => `${r.name}: ${r.items.length ? r.items.map(i => `${i.qty}× ${i.name}`).join(', ') : 'sharing their host’s platter'}`),
+    '\nBY GUEST', ...paid.map(r => `${r.name}: ${r.items.length ? r.items.map(i => `${i.qty}× ${i.name}`).join(', ') : 'covered by their host'}`),
   ].join('\n')
 
   return <>
