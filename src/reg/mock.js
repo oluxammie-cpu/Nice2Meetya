@@ -42,13 +42,13 @@ let mockPasses = []
 export async function reg(action, body) {
   if (action === 'add_guest') {
     if (!String(body.me).replace(/\D/g, '').endsWith('0000001')) throw new Error("Enter your own number, the one you registered with, to confirm it's you.")
-    mockPasses = [...mockPasses, { name: body.name, phone: body.phone, token: 'p' + (mockPasses.length + 2), status: 'invited' }]
+    mockPasses = [...mockPasses, { name: body.name, phone: body.phone, token: 'p' + (mockPasses.length + 2), status: 'invited', held: 'Wed 16 Dec, 9:19 pm' }]
     return wait({ guests: mockPasses })
   }
   if (action === 'remove_guest') { mockPasses = mockPasses.filter(x => x.token !== body.pass); return wait({ guests: mockPasses }) }
   if (action === 'lookup') {
     const live = menu.filter(m => m.active)
-    if (body.kind === 'guest') return wait({ kind: 'guest', edition: pub(), menu: live, hostFirstName: 'Tolu', guestName: 'Bayo Martins', phoneEnds: '0001', seatsLeft: 1, tableCovered: body.token === 'covered' })
+    if (body.kind === 'guest') return wait({ kind: 'guest', edition: pub(), menu: live, hostFirstName: 'Tolu', guestName: 'Bayo Martins', phoneEnds: '0001', heldUntil: 'Wed 16 Dec, 9:19 pm', seatsLeft: 1, tableCovered: body.token === 'covered' })
     if (['done', 'confirmed', 'platter', 'empty'].includes(body.token)) return wait({ kind: 'alumni', edition: pub(), menu: live, firstName: 'Tolu', confirmed: true, alumniToken: body.token, guests: body.token === 'empty' ? mockPasses : [{ name: 'Bayo Martins', phone: '2348020000001', token: 'p1', status: 'confirmed' }], tableCovered: body.token === 'platter', venue_label: edition.venue_label })
     return wait({ kind: 'alumni', edition: pub(), menu: live, firstName: 'Tolu', confirmed: false })
   }

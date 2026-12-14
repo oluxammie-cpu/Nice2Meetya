@@ -2,6 +2,16 @@
 import { cors, json, fail, db, normPhone, token, firstName, validEmail, paystack, settle, cardFee } from '../_shared/common.ts'
 
 const HOLD_MINUTES = 30 // an unpaid guest checkout holds a seat this long
+const GUEST_HOLD_HOURS = 48 // a named guest has this long to pay before the seat goes back to their host
+
+const holdUntil = (ed: any) => {
+  const t = Date.now() + GUEST_HOLD_HOURS * 3600_000
+  const close = ed.orders_close_at ? new Date(ed.orders_close_at).getTime() : Infinity
+  return new Date(Math.min(t, close)).toISOString()
+}
+const heldLabel = (iso: string) => new Date(iso).toLocaleString('en-GB', {
+  weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos',
+})
 
 async function findInvite(tok: string, kind: string) {
   const col = kind === 'guest' ? 'guest_token' : 'token'
@@ -22,29 +32,33 @@ async function menuFor(editionId: string) {
 // A guest seat is a pass: the alumnus names the guest and their number; the link only works with that number
 async function findPass(tok: string) {
   const { data } = await db.from('reg_guest_passes')
-    .select('id, name, phone, token, invite:invite_id(id, token, revoked, alumni:alumni_id(id, name, phone), edition:edition_id(*))')
+    .select('id, name, phone, token, expires_at, invite:invite_id(id, token, revoked, alumni:alumni_id(id, name, phone), edition:edition_id(*))')
     .eq('token', String(tok || '').trim().toLowerCase()).maybeSingle()
   const p = data as any
   if (!p || !p.invite || p.invite.revoked) return null
   return p
 }
 
-async function passStatus(passId: string) {
+async function passStatus(passId: string, expiresAt: string | null = null) {
   const since = new Date(Date.now() - HOLD_MINUTES * 60_000).toISOString()
   const { data } = await db.from('reg_registrations').select('status, created_at')
     .eq('pass_id', passId).in('status', ['paid', 'pending'])
   const rows = data || []
   if (rows.some(r => r.status === 'paid')) return 'confirmed'
   if (rows.some(r => r.created_at > since)) return 'paying'
+  if (expiresAt && new Date(expiresAt) < new Date()) return 'expired'
   return 'invited'
 }
 
 // The alumnus's named guests, with where each one stands
 async function guestList(inviteId: string) {
-  const { data } = await db.from('reg_guest_passes').select('id, name, phone, token')
+  const { data } = await db.from('reg_guest_passes').select('id, name, phone, token, expires_at')
     .eq('invite_id', inviteId).order('created_at')
   const out = []
-  for (const p of data || []) out.push({ name: p.name, phone: p.phone, token: p.token, status: await passStatus(p.id) })
+  for (const p of data || []) out.push({
+    name: p.name, phone: p.phone, token: p.token,
+    status: await passStatus(p.id, p.expires_at), held: p.expires_at ? heldLabel(p.expires_at) : null,
+  })
   return out
 }
 
@@ -130,8 +144,10 @@ async function guestLookup(body: any) {
     return fail(old ? 'This link has changed. Ask the person who invited you to send your personal link.' : 'This link is not valid.', 404)
   }
   const ed = pass.invite.edition
-  const status = await passStatus(pass.id)
+  const status = await passStatus(pass.id, pass.expires_at)
+  if (status === 'expired') return fail(`Your seat hold ran out. Ask ${firstName(pass.invite.alumni.name)} to renew it.`, 410)
   return json({
+    heldUntil: pass.expires_at ? heldLabel(pass.expires_at) : null,
     kind: 'guest', edition: publicEdition(ed), menu: await menuFor(ed.id), full: await roomFull(ed),
     hostFirstName: firstName(pass.invite.alumni.name), guestName: pass.name,
     phoneEnds: String(pass.phone).slice(-4),
@@ -165,7 +181,7 @@ async function addGuest(body: any) {
   if ((taken || []).some((t: any) => t.invite_id !== inv.id)) return fail('Someone else has already saved a seat for this person. Bring someone new.')
   const { count } = await db.from('reg_guest_passes').select('id', { count: 'exact', head: true }).eq('invite_id', inv.id)
   if ((count || 0) >= ed.guests_per_alumnus) return fail('Both your guest seats are already named.')
-  const { error } = await db.from('reg_guest_passes').insert({ invite_id: inv.id, name, phone, token: token(12) })
+  const { error } = await db.from('reg_guest_passes').insert({ invite_id: inv.id, name, phone, token: token(12), expires_at: holdUntil(ed) })
   if (error) return fail(/duplicate|unique/i.test(error.message) ? 'You have already saved a seat for that number.' : 'Could not save the seat. Try again.')
   return json({ guests: await guestList(inv.id) })
 }
@@ -177,6 +193,17 @@ async function removeGuest(body: any) {
   if (await passStatus(pass.id) === 'confirmed') return fail('That guest has paid, so the seat is theirs.')
   await db.from('reg_registrations').update({ status: 'cancelled' }).eq('pass_id', pass.id).eq('status', 'pending')
   await db.from('reg_guest_passes').delete().eq('id', pass.id)
+  return json({ guests: await guestList(inv.id) })
+}
+
+// Give a named guest a fresh hold, from now
+async function renewGuest(body: any) {
+  const { inv, err } = await alumnusFor(body); if (err) return err
+  if (!ordersOpen(inv.edition)) return fail('Registration for this edition has closed.')
+  const { data: pass } = await db.from('reg_guest_passes').select('id').eq('invite_id', inv.id).eq('token', String(body.pass || '')).maybeSingle()
+  if (!pass) return fail('That seat was not found.', 404)
+  if (await passStatus(pass.id) === 'confirmed') return fail('That guest has already paid.')
+  await db.from('reg_guest_passes').update({ expires_at: holdUntil(inv.edition) }).eq('id', pass.id)
   return json({ guests: await guestList(inv.id) })
 }
 
@@ -201,7 +228,9 @@ async function start(body: any) {
     name = inv.alumni.name
   } else {
     if (phone !== pass.phone) return fail(`This seat was saved for a different number. Use the number ${firstName(inv.alumni.name)} has for you.`)
-    if (await passStatus(pass.id) === 'confirmed') return fail("You're already confirmed.")
+    const ps = await passStatus(pass.id, pass.expires_at)
+    if (ps === 'confirmed') return fail("You're already confirmed.")
+    if (ps === 'expired') return fail(`Your seat hold ran out. Ask ${firstName(inv.alumni.name)} to renew it.`)
     const { data: alum } = await db.from('alumni').select('id').eq('phone', phone).maybeSingle()
     if (alum) return fail("You're on our alumni list, so you'll get your own invite. This seat is for someone new.")
     name = pass.name
@@ -324,6 +353,7 @@ Deno.serve(async req => {
     if (body.action === 'lookup') return body.kind === 'guest' ? await guestLookup(body) : await lookup(body)
     if (body.action === 'add_guest') return await addGuest(body)
     if (body.action === 'remove_guest') return await removeGuest(body)
+    if (body.action === 'renew_guest') return await renewGuest(body)
     if (body.action === 'start') return await start(body)
     if (body.action === 'status') return await status(body)
     return fail('Unknown action')
