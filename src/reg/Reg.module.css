@@ -169,12 +169,12 @@
 .giveKick { font-size: 11px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--gold); }
 .giveTitle { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 30px; line-height: 1.15; margin: 10px 0 8px; }
 .giveTitle em { color: var(--gold); font-style: italic; }
-.tickets { list-style: none; padding: 0; margin: 20px 0 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ticket, .ticketOpen { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 8px; min-height: 84px; }
+.tickets { list-style: none; padding: 0; margin: 20px 0 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ticket, .ticketOpen { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 8px; min-height: 84px; min-width: 0; overflow-wrap: break-word; }
 .ticket { border: 1px solid var(--border-gold); background: rgba(201,168,76,0.07); }
 .ticketOpen { border: 1px dashed rgba(201,168,76,0.55); }
 .ticketNo { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--white-35, rgba(255,255,255,.35)); }
-.ticketName { font-family: 'Cormorant Garamond', serif; font-size: 21px; }
+.ticketName { font-family: 'Cormorant Garamond', serif; font-size: 19px; line-height: 1.2; }
 .ticketOpen .ticketName { color: var(--gold); font-style: italic; }
 .seats { display: flex; gap: 8px; margin: 14px 0 18px; }
 .seat { flex: 1; height: 3px; border-radius: 2px; background: var(--white-12); }
@@ -192,8 +192,8 @@
 .guestOk { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
 .guestWait { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--white-60); }
 
-.ticketAdd { margin-top: auto; background: none; border: 0; padding: 0; text-align: left; color: var(--gold); font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 21px; cursor: pointer; }
-.ticketActions { display: flex; gap: 14px; margin-top: 8px; }
+.ticketAdd { margin-top: auto; background: none; border: 0; padding: 0; text-align: left; color: var(--gold); font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 20px; line-height: 1.2; cursor: pointer; }
+.ticketActions { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
 .ticketActions a, .ticketActions button { background: none; border: 0; padding: 0; font: inherit; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); text-decoration: none; cursor: pointer; }
 .ticketActions button:last-child { color: var(--white-35, rgba(255,255,255,.35)); }
 .addGuest { margin: 4px 0 6px; }
@@ -208,3 +208,5 @@
 .needDone .tick { background: var(--gold); color: var(--noir, #0a0a0a); }
 
 .held { margin: -4px 0 18px; padding: 10px 14px; border-left: 2px solid var(--gold); color: var(--gold); font-size: 14px; background: rgba(201,168,76,0.07); }
+
+.tickets .guestOk, .tickets .guestWait { font-size: 10px; letter-spacing: .14em; line-height: 1.5; }
