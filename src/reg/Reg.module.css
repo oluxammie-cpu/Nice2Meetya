@@ -206,3 +206,5 @@
 .needDone b { color: var(--gold); }
 .tick { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--gold); color: var(--gold); }
 .needDone .tick { background: var(--gold); color: var(--noir, #0a0a0a); }
+
+.held { margin: -4px 0 18px; padding: 10px 14px; border-left: 2px solid var(--gold); color: var(--gold); font-size: 14px; background: rgba(201,168,76,0.07); }
