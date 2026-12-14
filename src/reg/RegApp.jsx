@@ -120,7 +120,7 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
     : covered ? `Entry is ${fee}. Dinner is on me, so you only add a drink.`
     : drinkCovered ? `Entry is ${fee}. Your drink is on me; food is ordered and paid for separately when you register.`
     : `Entry is ${fee}. Food and drinks are ordered and paid for separately when you register.`
-  const message = (x) => `Hi ${x.name.split(' ')[0]}, I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation, and one of my two seats is yours.\n\n${pays}${x.held ? ` Your seat is held for you until ${x.held}.` : by ? ` Please confirm by ${by}.` : ''}\n\nThis link only works with your number: ${guestLink(x.token)}`
+  const message = (x) => `Hi ${x.name.split(' ')[0]}, I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation, and one of my two seats is yours.\n\n${pays}${x.held ? `\n\nI'd love to have you there. I'm keeping the seat for you until ${x.held}. If the date doesn't work, no harm done; just let me know. I'll miss you, but I'll have to offer it to someone else.` : by ? ` Please confirm by ${by}.` : ''}\n\nThis link only works with your number: ${guestLink(x.token)}`
   const left = Math.max(0, total - guests.length)
   const allIn = guests.length >= total && guests.every(x => x.status === 'confirmed')
 
@@ -169,11 +169,11 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
               <span className={s.ticketName}>{x.name}</span>
               <span className={x.status === 'confirmed' ? s.guestOk : s.guestWait}>
                 {x.status === 'confirmed' ? 'Confirmed' : x.status === 'paying' ? 'Paying now'
-                  : x.status === 'expired' ? 'Hold ran out' : x.held ? `Held till ${x.held}` : 'Not paid yet'}
+                  : x.status === 'expired' ? 'Hold ended' : x.held ? `Held till ${x.held}` : 'Not paid yet'}
               </span>
               {x.status !== 'confirmed' && <div className={s.ticketActions}>
                 {x.status === 'expired'
-                  ? <button onClick={() => call('renew_guest', { pass: x.token })}>Renew 48h</button>
+                  ? <button onClick={() => call('renew_guest', { pass: x.token })}>Give more time</button>
                   : <>
                     <a href={waLink(message(x), x.phone)} target="_blank" rel="noreferrer">Send</a>
                     <button onClick={() => copy(x)}>{copied === x.token ? 'Copied' : 'Copy'}</button>
@@ -284,7 +284,7 @@ function Invite({ kind, token }) {
     <Shell edition={edition}>
       {isGuest ? <>
         <h2 className={s.hello}><em>{data.hostFirstName}</em> saved you a seat, {data.guestName?.split(' ')[0]}.</h2>
-        {data.heldUntil && <p className={s.held}>It's held for you until {data.heldUntil}. After that it goes back to {data.hostFirstName}.</p>}
+        {data.heldUntil && <p className={s.held}>{data.hostFirstName} would love to have you there. Your seat is kept for you until {data.heldUntil}. If the date doesn't work, no harm done. We'll miss you, but {data.hostFirstName} will have to offer it to someone else.</p>}
         <p className={s.body}>We're ending the year with the people we've met at Nice2Meetya! over the editions, and the people they vouch for. You come recommended.</p>
         <p className={s.body}>Entry is <b>{naira(edition.guest_fee_kobo)}</b>. {
           covered && drinkCovered ? `${data.hostFirstName} has covered your food and drink, so entry is all you pay.`

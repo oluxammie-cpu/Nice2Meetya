@@ -145,7 +145,7 @@ async function guestLookup(body: any) {
   }
   const ed = pass.invite.edition
   const status = await passStatus(pass.id, pass.expires_at)
-  if (status === 'expired') return fail(`Your seat hold ran out. Ask ${firstName(pass.invite.alumni.name)} to renew it.`, 410)
+  if (status === 'expired') return fail(`Your seat was kept for you until ${heldLabel(pass.expires_at)}. If you'd still like to come, let ${firstName(pass.invite.alumni.name)} know; if it's still free, it can be reopened for you.`, 410)
   return json({
     heldUntil: pass.expires_at ? heldLabel(pass.expires_at) : null,
     kind: 'guest', edition: publicEdition(ed), menu: await menuFor(ed.id), full: await roomFull(ed),
@@ -230,7 +230,7 @@ async function start(body: any) {
     if (phone !== pass.phone) return fail(`This seat was saved for a different number. Use the number ${firstName(inv.alumni.name)} has for you.`)
     const ps = await passStatus(pass.id, pass.expires_at)
     if (ps === 'confirmed') return fail("You're already confirmed.")
-    if (ps === 'expired') return fail(`Your seat hold ran out. Ask ${firstName(inv.alumni.name)} to renew it.`)
+    if (ps === 'expired') return fail(`Your seat was kept for you until ${heldLabel(pass.expires_at)}. If you'd still like to come, let ${firstName(inv.alumni.name)} know; if it's still free, it can be reopened for you.`)
     const { data: alum } = await db.from('alumni').select('id').eq('phone', phone).maybeSingle()
     if (alum) return fail("You're on our alumni list, so you'll get your own invite. This seat is for someone new.")
     name = pass.name
