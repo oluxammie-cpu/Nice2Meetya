@@ -121,6 +121,8 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
     : drinkCovered ? `Entry is ${fee}. Your drink is on me; food is ordered and paid for separately when you register.`
     : `Entry is ${fee}. Food and drinks are ordered and paid for separately when you register.`
   const message = (x) => `Hi ${x.name.split(' ')[0]}, I'm saving you a seat at The Reunion · 2026, Nice2Meetya!'s year-end evening. *${edition.date_label}.* It's by invitation, and one of my two seats is yours.\n\n${pays}${x.held ? `\n\nI'd love to have you there. I'm keeping the seat for you until ${x.held}. If the date doesn't work, no harm done; just let me know. I'll miss you, but I'll have to offer it to someone else.` : by ? ` Please confirm by ${by}.` : ''}\n\nThis link only works with your number: ${guestLink(x.token)}`
+  const nudge = (x) => `Hi ${x.name.split(' ')[0]}, just a gentle nudge on the seat I saved you at the Nice2Meetya! Reunion - ${edition.date_label}. I'd really love to have you there; it's held for you until ${x.held}, and after that I'll have to offer it to someone else.\n\nYour seat: ${guestLink(x.token)}`
+  const mark = (x) => reg('mark_pass', { token: alumniToken, pass: x.token }).then(r => setGuests(r.guests)).catch(() => {})
   const left = Math.max(0, total - guests.length)
   const allIn = guests.length >= total && guests.every(x => x.status === 'confirmed')
 
@@ -175,7 +177,7 @@ function GiveSeats({ alumniToken, guests: initial = [], total, edition, covered 
                 {x.status === 'expired'
                   ? <button onClick={() => call('renew_guest', { pass: x.token })}>Give more time</button>
                   : <>
-                    <a href={waLink(message(x), x.phone)} target="_blank" rel="noreferrer">Send</a>
+                    <a href={waLink(x.sent ? nudge(x) : message(x), x.phone)} target="_blank" rel="noreferrer" onClick={() => mark(x)}>{x.sent ? 'Remind' : 'Send'}</a>
                     <button onClick={() => copy(x)}>{copied === x.token ? 'Copied' : 'Copy'}</button>
                   </>}
                 <button onClick={() => window.confirm(`Free ${x.name}'s seat? Their link stops working.`) && call('remove_guest', { pass: x.token })}>Remove</button>

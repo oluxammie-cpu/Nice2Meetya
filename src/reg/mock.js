@@ -27,8 +27,8 @@ let alumni = [
 ]
 let invites = [
   { id: 'i1', alumni_id: 'a1', token: 'demo', guest_token: 'demo', revoked: false },
-  { id: 'i2', alumni_id: 'a2', token: 'k3m9', guest_token: 'k3m9g', revoked: false },
-  { id: 'i3', alumni_id: 'a3', token: 'c7p2', guest_token: 'c7p2g', revoked: false },
+  { id: 'i2', alumni_id: 'a2', token: 'k3m9', guest_token: 'k3m9g', revoked: false, sent_at: '2026-12-13T19:00:00Z' },
+  { id: 'i3', alumni_id: 'a3', token: 'c7p2', guest_token: 'c7p2g', revoked: false, sent_at: '2026-12-12T19:00:00Z', reminded_at: '2026-12-14T19:00:00Z', reminders: 1 },
 ]
 const it = (name, qty, unit_kobo) => ({ name, qty, unit_kobo })
 let registrations = [
@@ -90,6 +90,10 @@ export async function host(action, body) {
     }
   }
   if (action === 'revoke') invites.find(i => i.id === body.invite_id).revoked = true
+  if (action === 'mark_contact') {
+    const i = invites.find(i => i.id === body.invite_id), now = new Date().toISOString()
+    if (body.kind === 'reminded' && i.sent_at) { i.reminded_at = now; i.reminders = (i.reminders || 0) + 1 } else i.sent_at = i.sent_at || now
+  }
   if (action === 'save_edition') Object.assign(edition, body.patch)
   if (action === 'save_menu_item') {
     if (body.item.id) Object.assign(menu.find(m => m.id === body.item.id), body.item)

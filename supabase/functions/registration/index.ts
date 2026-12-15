@@ -52,12 +52,13 @@ async function passStatus(passId: string, expiresAt: string | null = null) {
 
 // The alumnus's named guests, with where each one stands
 async function guestList(inviteId: string) {
-  const { data } = await db.from('reg_guest_passes').select('id, name, phone, token, expires_at')
+  const { data } = await db.from('reg_guest_passes').select('id, name, phone, token, expires_at, sent_at, reminders')
     .eq('invite_id', inviteId).order('created_at')
   const out = []
   for (const p of data || []) out.push({
     name: p.name, phone: p.phone, token: p.token,
     status: await passStatus(p.id, p.expires_at), held: p.expires_at ? heldLabel(p.expires_at) : null,
+    sent: !!p.sent_at, reminders: p.reminders || 0,
   })
   return out
 }
@@ -204,6 +205,19 @@ async function renewGuest(body: any) {
   if (!pass) return fail('That seat was not found.', 404)
   if (await passStatus(pass.id) === 'confirmed') return fail('That guest has already paid.')
   await db.from('reg_guest_passes').update({ expires_at: holdUntil(inv.edition) }).eq('id', pass.id)
+  return json({ guests: await guestList(inv.id) })
+}
+
+// The alumnus tapped Send or Remind on a guest card. The alumni link is enough here: it only records a tap.
+async function markPass(body: any) {
+  const inv = await findInvite(body.token, 'alumni')
+  if (!inv) return fail('This link is not valid.', 404)
+  const { data: pass } = await db.from('reg_guest_passes').select('id, sent_at, reminders').eq('invite_id', inv.id).eq('token', String(body.pass || '')).maybeSingle()
+  if (!pass) return fail('That seat was not found.', 404)
+  const now = new Date().toISOString()
+  await db.from('reg_guest_passes').update(pass.sent_at
+    ? { reminded_at: now, reminders: (pass.reminders || 0) + 1 }
+    : { sent_at: now }).eq('id', pass.id)
   return json({ guests: await guestList(inv.id) })
 }
 
@@ -354,6 +368,7 @@ Deno.serve(async req => {
     if (body.action === 'add_guest') return await addGuest(body)
     if (body.action === 'remove_guest') return await removeGuest(body)
     if (body.action === 'renew_guest') return await renewGuest(body)
+    if (body.action === 'mark_pass') return await markPass(body)
     if (body.action === 'start') return await start(body)
     if (body.action === 'status') return await status(body)
     return fail('Unknown action')
