@@ -26,7 +26,7 @@ async function overview(ed: any, me: any = null) {
   const invIds = (edInv || []).map((i: any) => i.id)
   const [alumni, invites, regs, menu, passes] = await Promise.all([
     db.from('alumni').select('id, name, phone, note').order('name'),
-    db.from('reg_invites').select('id, alumni_id, token, guest_token, revoked').eq('edition_id', ed.id),
+    db.from('reg_invites').select('id, alumni_id, token, guest_token, revoked, sent_at, reminded_at, reminders').eq('edition_id', ed.id),
     db.from('reg_registrations')
       .select('id, invite_id, pass_id, kind, name, phone, email, about, entry_kobo, food_kobo, total_kobo, status, reference, paid_at, created_at, items:reg_order_items(name, qty, unit_kobo)')
       .eq('edition_id', ed.id).neq('status', 'cancelled').order('created_at'),
@@ -164,6 +164,18 @@ Deno.serve(async req => {
         }
         const { error } = await db.from('alumni').delete().eq('id', body.alumni_id)
         if (error) return fail(error.message, 500)
+        return await overview(ed, me)
+      }
+
+      // The host tapped WhatsApp on a row: note the first send, or count a reminder
+      case 'mark_contact': {
+        const { data: inv } = await db.from('reg_invites').select('id, sent_at, reminders').eq('id', body.invite_id).eq('edition_id', ed.id).maybeSingle()
+        if (!inv) return fail('Invite not found.', 404)
+        const now = new Date().toISOString()
+        const patch = body.kind === 'reminded' && inv.sent_at
+          ? { reminded_at: now, reminders: (inv.reminders || 0) + 1 }
+          : { sent_at: inv.sent_at || now }
+        await db.from('reg_invites').update(patch).eq('id', inv.id)
         return await overview(ed, me)
       }
 

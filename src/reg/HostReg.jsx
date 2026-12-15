@@ -5,6 +5,11 @@ import s from './Host.module.css'
 
 const deadline = ed => ed.orders_close_at
   ? new Date(ed.orders_close_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' }) : ''
+const shortDate = iso => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })
+const reminderText = (first, ed, link, from = 'Sam') =>
+  `Hi ${first},\n\nTrust you're doing great! Just a gentle nudge on the Reunion - ${ed.date_label} - I'd really love to have you in the room as we close out the year. ` +
+  `Your seat is confirmed once you register and pre-order your food and drink; we close on ${deadline(ed) === '25 December' ? 'Christmas Day' : deadline(ed) || 'the deadline'}.\n\n` +
+  `Your seat: ${link}\n\n${from}`
 const inviteText = (first, ed, link, from = 'Sam') =>
   `Hi ${first}, it's ${from} from Nice2Meetya!\n\n` +
   `We're ending the year with a handful of people we're glad we met. You're one of them, which is why this invitation is personal.\n\n` +
@@ -157,6 +162,17 @@ function Invites({ data, act }) {
     .sort((x, y) => (!!y.inv - !!x.inv) || x.a.name.localeCompare(y.a.name)), [data, q])
 
   const invitedCount = data.invites.filter(i => !i.revoked).length
+  const from = first(data.me?.name) || 'Sam'
+  const lastReach = inv => inv.reminded_at || inv.sent_at
+  // Sent an invite, not yet confirmed: the people to follow up, longest-waiting first
+  const toChase = useMemo(() => data.alumni.map(a => {
+    const inv = data.invites.find(i => i.alumni_id === a.id && !i.revoked)
+    const paid = inv && data.registrations.some(r => r.invite_id === inv.id && r.kind === 'alumni' && r.status === 'paid')
+    return { a, inv, paid }
+  }).filter(x => x.inv?.sent_at && !x.paid)
+    .sort((x, y) => new Date(lastReach(x.inv)) - new Date(lastReach(y.inv))), [data])
+  const [chasing, setChasing] = useState(null) // index into the queue while following up
+  const current = chasing !== null ? toChase[chasing] : null
 
   const [file, setFile] = useState(null) // { name, people, scientific }
 
@@ -224,6 +240,28 @@ function Invites({ data, act }) {
       </div>
     )}
     {note && <p className={s.note}>{note}</p>}
+
+    {toChase.length > 0 && chasing === null && (
+      <div className={s.follow}>
+        <span><b>{toChase.length}</b> {toChase.length === 1 ? "hasn't" : "haven't"} confirmed since you sent the invite</span>
+        <button className="btn btn-gold btn-sm" onClick={() => setChasing(0)}>Follow up</button>
+      </div>
+    )}
+    {current && (
+      <div className={s.chase}>
+        <p className={s.chaseStep}>{chasing + 1} of {toChase.length}</p>
+        <p className={s.chaseName}>{current.a.name}</p>
+        <p className={s.meta}>Last reached {shortDate(lastReach(current.inv))}{current.inv.reminders ? ` · reminded ${current.inv.reminders}×` : ''}</p>
+        <div className={s.pasteActions}>
+          <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer"
+             href={waLink(reminderText(first(current.a.name), data.edition, alumniLink(current.inv.token), from), current.a.phone)}
+             onClick={() => { act('mark_contact', { invite_id: current.inv.id, kind: 'reminded' }); setChasing(i => (i + 1 < toChase.length ? i + 1 : null)) }}>Send reminder</a>
+          <button className="btn btn-ghost btn-sm" onClick={() => setChasing(i => (i + 1 < toChase.length ? i + 1 : null))}>Skip</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setChasing(null)}>Done</button>
+        </div>
+      </div>
+    )}
+
     <p className={s.count}>{invitedCount} invited</p>
 
     <ul className={s.list}>
@@ -231,7 +269,8 @@ function Invites({ data, act }) {
         <li key={a.id} className={`${s.row} ${inv ? '' : s.dim}`}>
           <div className={s.who}>
             <span className={s.name}>{a.name}</span>
-            <span className={s.meta}>{prettyPhone(a.phone)}{paid && <b className={s.ok}> · confirmed</b>}</span>
+            <span className={s.meta}>{prettyPhone(a.phone)}{paid ? <b className={s.ok}> · confirmed</b>
+              : inv?.sent_at ? ` · ${inv.reminders ? `reminded ${shortDate(inv.reminded_at)}` : `sent ${shortDate(inv.sent_at)}`}` : ''}</span>
           </div>
           {!inv
             ? <div className={s.rowActions}>
@@ -240,8 +279,9 @@ function Invites({ data, act }) {
                   onClick={() => window.confirm(`Remove ${a.name} from the list?`) && act('remove_alumni', { alumni_id: a.id })}>×</button>
               </div>
             : <div className={s.rowActions}>
-                <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer"
-                   href={waLink(inviteText(first(a.name), data.edition, alumniLink(inv.token), first(data.me?.name) || 'Sam'), a.phone)}>WhatsApp</a>
+                {!paid && <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer"
+                   href={waLink((inv.sent_at ? reminderText : inviteText)(first(a.name), data.edition, alumniLink(inv.token), from), a.phone)}
+                   onClick={() => act('mark_contact', { invite_id: inv.id, kind: inv.sent_at ? 'reminded' : 'sent' })}>{inv.sent_at ? 'Remind' : 'WhatsApp'}</a>}
                 <button className="btn btn-ghost btn-sm" onClick={() => copy(alumniLink(inv.token), inv.id)}>{copied === inv.id ? 'Copied' : 'Link'}</button>
                 {!paid && <button className={s.x} title="Withdraw invite" onClick={() => act('revoke', { invite_id: inv.id })}>×</button>}
               </div>}
