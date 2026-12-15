@@ -66,6 +66,25 @@ function splitRows(text) {
   })
 }
 const looksLikePhone = v => /^[+\d][\d\s().-]{8,}$/.test(String(v || '').trim())
+// Hand-typed lists: "Name. 0803…", "Name 0803…", "Name - 0803…", or the name on one line and the number on the next
+const PHONE_AT_END = /^(.*?)[\s.,:;|–—-]*(\+?\d[\d\s()-]{8,})\s*$/
+function tidy(people) {
+  const out = []
+  for (const p of people) {
+    const prev = out[out.length - 1]
+    if (p.phone && !String(p.name).trim() && prev && !prev.phone) { prev.phone = p.phone; continue }
+    if (!p.phone) {
+      const m = String(p.name).match(PHONE_AT_END)
+      if (m && m[1].trim()) { out.push({ name: m[1].trim(), phone: m[2].trim() }); continue }
+      if (m && !m[1].trim()) { // a number on its own line belongs to the name on the line before
+        if (prev && !prev.phone) { prev.phone = m[2].trim(); continue }
+      }
+    }
+    out.push({ ...p })
+  }
+  return out
+}
+
 function readPeople(text) {
   const rows = splitRows(text)
   if (!rows.length) return { people: [], scientific: 0 }
@@ -91,7 +110,7 @@ function readPeople(text) {
       : r.find((v, i) => i !== pc && v && !looksLikePhone(v))
     return { name: String(name || '').replace(/\s+/g, ' ').trim(), phone }
   }).filter(p => p.name || p.phone)
-  return { people, scientific }
+  return { people: tidy(people), scientific }
 }
 
 // Contact cards (.vcf) exported from an iPhone, Android or Google Contacts
