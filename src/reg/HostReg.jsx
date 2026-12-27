@@ -481,6 +481,15 @@ function Setup({ data, act }) {
     ) : (
       <button className="btn btn-ghost btn-sm" onClick={() => setDish({ name: '', description: '', category: 'Mains', price: '', sort: data.menu.length + 1 })}>Add dish</button>
     )}
+
+    <p className={s.h} style={{ marginTop: 40 }}>Email</p>
+    <p className={s.meta}>Commitment links go out by email after the night. Send yourself one first to be sure it arrives.</p>
+    <button className="btn btn-ghost btn-sm" onClick={() => act('test_email')}>Send me a test email</button>
+
+    <p className={s.h} style={{ marginTop: 40 }}>After the night</p>
+    <p className={s.meta}>Adds everyone who came as a guest to your list, so they get the next invite.</p>
+    <button className="btn btn-ghost btn-sm" onClick={() => act('add_guests_to_alumni')}>Add guests to the list</button>
+    {data.notice && <p className={s.meta} style={{ marginTop: 16, color: 'var(--gold, #c9a84c)' }}>{data.notice}</p>}
   </>
 }
 
