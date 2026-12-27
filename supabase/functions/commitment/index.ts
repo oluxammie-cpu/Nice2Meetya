@@ -1,12 +1,12 @@
 // Public API for a person's own commitment page. The words arrive already locked by their browser;
-// this function stores and returns scrambled text only. Actions: get · write · checkin
-import { cors, json, fail, db } from '../_shared/common.ts'
+// this function stores and returns scrambled text only. Actions: get · write · checkin · claim
+import { cors, json, fail, db, normPhone, token, firstName } from '../_shared/common.ts'
 
 const b64 = (s: unknown, max: number) => typeof s === 'string' && s.length > 0 && s.length <= max && /^[A-Za-z0-9_\-+/=]+$/.test(s)
 
-async function byToken(token: string) {
+async function byToken(tok: string) {
   const { data } = await db.from('commitments')
-    .select('id, first_name, ciphertext, iv, written_at').eq('token', String(token || '')).maybeSingle()
+    .select('id, first_name, ciphertext, iv, written_at').eq('token', String(tok || '')).maybeSingle()
   return data
 }
 
@@ -20,6 +20,24 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return fail('Method not allowed', 405)
   try {
     const body = await req.json()
+
+    // From the live room: the person found their name with tonight's code; their phone number proves it's them
+    if (body.action === 'claim') {
+      const { data: g } = await db.from('guests')
+        .select('id, reg_id, event:event_id(active, guest_code)').eq('id', String(body.guest_id || '')).maybeSingle()
+      const ev = (g as any)?.event
+      if (!g || !g.reg_id || !ev?.active || String(ev.guest_code).toUpperCase() !== String(body.code || '').trim().toUpperCase())
+        return fail('We could not find you in tonight\'s room.', 404)
+      const { data: reg } = await db.from('reg_registrations').select('id, edition_id, name, email, phone').eq('id', g.reg_id).maybeSingle()
+      if (!reg || normPhone(body.phone) !== reg.phone) return fail('That number doesn\'t match the one you registered with.')
+      const { data: have } = await db.from('commitments').select('token').eq('registration_id', reg.id).maybeSingle()
+      if (have) return json({ token: have.token })
+      const t = token(24)
+      const { error } = await db.from('commitments').insert({ registration_id: reg.id, edition_id: reg.edition_id, token: t, email: reg.email, first_name: firstName(reg.name) })
+      if (error) return fail('Could not open your page. Try again.', 500)
+      return json({ token: t })
+    }
+
     const c = await byToken(body.token)
     if (!c) return fail('This link is not valid.', 404)
 

@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import s from './Host.module.css'
+import { host } from './api.js'
 
 // The Reunion running order. Built backwards from how people should leave:
 // relaxed, the new year on their mind, and waiting for 1 March.
 // Drafts in Sam's voice; edit freely.
-const SPY_MISSIONS = [
-  'Find someone who started something new in 2026 and get the whole story in under two minutes.',
-  "Learn one person's plan for 2027 without telling them yours.",
-  "Get someone you've never met to recommend a book, film or song that carried their year.",
-  'Find out who in the room travelled the furthest this year.',
-  'Introduce two people who should know each other, and walk away while they are still talking.',
-  'Find someone who had a tough 2026 and make them laugh.',
-  'Discover a skill someone picked up this year.',
-  "Get a first-timer to tell you how they know the person who brought them.",
-  'Find the person behind a word on the screen that surprised you, and ask about it.',
-  "Learn someone's best decision of the year.",
-  'Compliment three people on something specific; outfits do not count.',
-  'Find someone who has been to more editions than you.',
-]
 
 const THIS_OR_THAT = [
   ['Japa', 'Stay and build'],
@@ -36,12 +23,12 @@ const plan = (seats) => [
     music: 'Mellow Afrobeats, highlife, neo-soul. Low.',
     feel: 'Easy and curious. Nothing scheduled.',
     notes: [
-      'Hand every arrival a sealed spy mission at the door.',
+      'Before doors: set up the live room below, then open the live room tools and pick your spies; one per mission.',
+      'Guest code REUNION26 on the screen. Everyone opens maisondeslesnobles.com, enters the code and finds their name; they see their group, and spies see their secret mission.',
       'Board games out on the tables, a nod to where we started.',
       'Word cloud on the screen: "One word for your 2026".',
       'Alumni walk their guests round; introduce first-timers to people from other editions.',
     ],
-    list: { label: 'Spy missions to print', items: SPY_MISSIONS },
   },
   {
     at: '6:00pm', mins: 5, title: 'Welcome',
@@ -55,7 +42,8 @@ const plan = (seats) => [
     feel: 'Real conversation.',
     notes: [
       'All food served at once.',
-      'After mains, call the Round: half of each table moves one table along, and the new tables take one question.',
+      'Everyone sits with their Round 1 group; each alumnus is with their guests.',
+      'After mains, move to Round 2 in the live room tools. Half of each table moves; phones show the new group. Push the question as the prompt.',
     ],
     prompt: "What did 2026 teach you that you didn't sign up to learn?",
   },
@@ -64,7 +52,7 @@ const plan = (seats) => [
     music: 'Up a notch; this is the peak.',
     feel: 'Laughter.',
     notes: [
-      'Ask who completed their mission. Let three or four people tell theirs.',
+      'Spies, reveal yourselves: ask who had a mission and let three or four tell theirs.',
       'Then This or That, 2026 edition: read each pair, people move or raise hands.',
     ],
     list: { label: 'This or That', items: THIS_OR_THAT.map(([a, b]) => `${a}  or  ${b}`) },
@@ -79,20 +67,21 @@ const plan = (seats) => [
     ],
   },
   {
-    at: '7:40pm', mins: 20, title: 'Sealed 2027 cards',
+    at: '7:40pm', mins: 20, title: '2027 commitments',
     music: 'Softest of the night.',
     feel: 'Reflective.',
     notes: [
-      `Cards and envelopes on every table: ${seats} confirmed seats.`,
-      'Card reads "By next December, I will have…". Name on the envelope, sealed, into the box.',
-      'They come back out at The Reunion · 2027.',
+      'On the screen where they found their group, everyone taps Write my 2027 commitment and confirms their phone number.',
+      'They finish "By next December, I will have…". It is locked on their phone; not even you can read it.',
+      'Remind them to send themselves the key on WhatsApp when the page asks; that is how they open it again.',
+      'Check-ins come at each quarterly edition, starting with Q1.',
     ],
   },
   {
     at: '8:00pm', mins: 10, title: 'Closing word',
     music: 'Silence for your words, then back in softly. No big song.',
     feel: 'Settled, and curious about March.',
-    script: "Before we let the night go, thank you. Whatever 2026 asked of you, you made it here, and that counts for something. Your card is safe with us; we open them together next December. Our first edition of 2027 comes up in the first quarter, and seats open on the 1st of March; everyone in this room hears first, so keep an eye out. Stay as long as you like - the night is yours.",
+    script: "Before we let the night go, thank you. Whatever 2026 asked of you, you made it here, and that counts for something. What you wrote tonight is yours alone; we'll check in on it at each edition and you'll look back on it next December. Our first edition of 2027 comes up in the first quarter, and seats open on the 1st of March; everyone in this room hears first, so keep an eye out. Stay as long as you like - the night is yours.",
   },
   {
     at: '8:10pm', mins: 0, title: 'Lounge and the door',
@@ -141,6 +130,7 @@ export default function Tonight({ data }) {
   }
 
   return <>
+    <LiveRoom seats={seats} />
     <div className={s.follow}>
       <span><b>{seats}</b> confirmed for {data.edition.date_label}</span>
       <button className="btn btn-gold btn-sm" onClick={() => go(0)}>Start the night</button>
@@ -171,4 +161,28 @@ function Detail({ st }) {
     {st.script && <><p className={s.count}>Say something like</p><p className={s.liveScript}>{st.script}</p></>}
     {st.list && <><p className={s.count}>{st.list.label}</p><ol className={s.liveList}>{st.list.items.map((n, k) => <li key={k}>{n}</li>)}</ol></>}
   </>
+}
+
+function LiveRoom({ seats }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  async function setup() {
+    if (!window.confirm('Set up the live room? Edition VIII is archived as usual, and everyone who has paid is seated for tonight. Run it again later to add late payers.')) return
+    setBusy(true); setMsg('')
+    try {
+      const r = await host('setup_live_room')
+      setMsg(`${r.seated} seated in ${r.room.groups}${r.added ? ` (${r.added} just added)` : ''}. Guest code ${r.room.guest_code}.`)
+    } catch (e) { setMsg(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className={s.chase}>
+      <p className={s.chaseStep}>Live room</p>
+      <p className={s.meta}>Seats everyone who has paid ({seats}) into tonight's groups, so phones show groups, spy missions and the commitment page. Run it again to add late payers.</p>
+      <div className={s.pasteActions}>
+        <button className="btn btn-gold btn-sm" disabled={busy} onClick={setup}>{busy ? 'Setting up…' : 'Set up the live room'}</button>
+        <a className="btn btn-ghost btn-sm" href="/host">Live room tools</a>
+      </div>
+      {msg && <p className={s.note}>{msg}</p>}
+    </div>
+  )
 }
