@@ -58,7 +58,7 @@ export default function GateView({ mode, setMode, onSuccess }) {
           onChange={e => setCode(e.target.value.toUpperCase())}
           onKeyDown={e => e.key === 'Enter' && submit()}
           placeholder="••••"
-          maxLength={8}
+          maxLength={12}
           autoComplete="off"
           autoFocus
         />
