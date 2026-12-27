@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import Tonight from './Tonight'
 import { supabase } from '../lib/supabase.js'
 import { host, MOCK, naira, alumniLink, waLink } from './api.js'
 import s from './Host.module.css'
@@ -484,7 +485,7 @@ function Setup({ data, act }) {
 }
 
 /* ─────────── Shell ─────────── */
-const TABS = ['Invites', 'Room', 'Kitchen', 'Commitments', 'Setup']
+const TABS = ['Invites', 'Room', 'Kitchen', 'Tonight', 'Commitments', 'Setup']
 
 export default function HostReg() {
   const [authed, setAuthed] = useState(MOCK)
@@ -529,6 +530,7 @@ export default function HostReg() {
           {tab === 'Invites' && <Invites data={data} act={act} />}
           {tab === 'Room' && <Room data={data} />}
           {tab === 'Kitchen' && <Kitchen data={data} />}
+          {tab === 'Tonight' && <Tonight data={data} />}
           {tab === 'Setup' && <Setup data={data} act={act} />}
           {tab === 'Commitments' && <Commitments from={first(data.me?.name) || 'Sam'} />}
         </>}
