@@ -12,6 +12,9 @@ const GROUP_STYLE = {
   'Pearl': { bg: 'rgba(180,200,220,0.08)', border: 'rgba(180,200,220,0.35)', color: '#B4C8DC' },
   'Sage':  { bg: 'rgba(140,180,140,0.08)', border: 'rgba(140,180,140,0.35)', color: '#8CB48C' },
   'Ruby':  { bg: 'rgba(232,41,26,0.08)',   border: 'rgba(232,41,26,0.35)',   color: '#E8291A' },
+  'Exhale':   { bg: 'rgba(180,200,220,0.08)', border: 'rgba(180,200,220,0.35)', color: '#B4C8DC' },
+  'Recharge': { bg: 'rgba(201,168,76,0.1)',   border: 'rgba(201,168,76,0.5)',   color: '#C9A84C' },
+  'Thrive':   { bg: 'rgba(140,180,140,0.08)', border: 'rgba(140,180,140,0.35)', color: '#8CB48C' },
 }
 
 const SPY_MISSIONS = [
@@ -19,6 +22,49 @@ const SPY_MISSIONS = [
   "Find one person whose current life looks nothing like what they planned 10 years ago. Find out what changed. The best discoveries come through listening, not asking.",
   "Discover one person's best mistake — the thing that went wrong and turned out to be exactly right. People love talking about this. Give them the space.",
 ]
+
+// The host's own missions (Settings) win over the built-in three
+function missionText(event, i) {
+  try {
+    const list = JSON.parse(event?.spy_missions || '[]')
+    const m = list[i]
+    if (m) return typeof m === 'string' ? m : m.brief || m.title
+  } catch {}
+  return SPY_MISSIONS[i] || ''
+}
+
+function CommitCard({ guestId, firstName }) {
+  const [open, setOpen] = useState(false)
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function go() {
+    setBusy(true); setErr('')
+    try {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/commitment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+        body: JSON.stringify({ action: 'claim', guest_id: guestId, code: sessionStorage.getItem('n2my_guest_code') || '', phone }),
+      })
+      const out = await res.json()
+      if (!res.ok) throw new Error(out.error || 'Something went wrong.')
+      window.location.href = `/c/${out.token}`
+    } catch (e) { setErr(e.message); setBusy(false) }
+  }
+  return (
+    <div className={styles.spyCard}>
+      <div className={styles.spyTop}><span className={styles.spyTitle}>Your 2027 commitment</span></div>
+      <p className={styles.spyText}>By next December, I will have… Write it here, {firstName}; it's locked on your phone, so only you can read it.</p>
+      {!open
+        ? <button className={styles.btnGhost} onClick={() => setOpen(true)}>Write my 2027 commitment</button>
+        : <>
+          <input className={styles.input} type="tel" inputMode="tel" placeholder="Your phone number" value={phone} onChange={e => setPhone(e.target.value)} />
+          <button className={styles.btnGhost} disabled={busy || phone.trim().length < 7} onClick={go}>{busy ? 'Opening…' : 'Continue'}</button>
+          {err && <p className={styles.spyNote}>{err}</p>}
+        </>}
+    </div>
+  )
+}
 
 function CountdownTimer({ endsAt }) {
   const [remaining, setRemaining] = useState(null)
@@ -200,10 +246,13 @@ export default function GuestView() {
                   <span className={styles.spyBadge}>Agent</span>
                   <span className={styles.spyTitle}>Your Secret Mission</span>
                 </div>
-                <p className={styles.spyText}>{SPY_MISSIONS[myData.spy_mission_index]}</p>
+                <p className={styles.spyText}>{missionText(event, myData.spy_mission_index)}</p>
                 <p className={styles.spyNote}>Keep this between us. Report back to nobody.</p>
               </div>
             )}
+
+            {/* 2027 COMMITMENT — Reunion attendees write theirs here, locked on their phone */}
+            {myData.can_commit && <CommitCard guestId={myData.id} firstName={myFirstName} />}
           </>
         )}
 

@@ -113,6 +113,73 @@ async function sendCheckins(label: string) {
   return { round: round?.id, sent, failed }
 }
 
+
+// The Reunion's live room runs on the quarterly tools: one active event, guests with tables per Round,
+// spies, prompts. Setting it up archives whatever event is live, then seats everyone who has paid.
+const LIVE_NAME = 'The Reunion \u00b7 Live room'
+const LIVE_GROUPS = ['Exhale', 'Recharge', 'Thrive']
+const LIVE_MISSIONS = [
+  { title: 'The New Thing', brief: 'Find someone who started something new in 2026 and get the whole story in under two minutes.' },
+  { title: 'The Quiet Plan', brief: "Learn one person's plan for 2027 without telling them yours." },
+  { title: 'The Soundtrack', brief: "Get someone you've never met to recommend a book, film or song that carried their year." },
+  { title: 'The Matchmaker', brief: 'Introduce two people who should know each other, and walk away while they are still talking.' },
+  { title: 'The Lift', brief: 'Find someone who had a tough 2026 and make them laugh.' },
+  { title: 'The Best Call', brief: "Learn someone's best decision of the year. Let it come up; don't interrogate." },
+  { title: 'The Origin Story', brief: 'Get a first-timer to tell you how they know the person who brought them.' },
+  { title: 'The Veteran', brief: 'Find someone who has been to more editions than you, and ask what has changed.' },
+]
+
+async function setupLiveRoom(ed: any) {
+  const { data: live } = await db.from('events').select('id, edition, group_names, guest_code').eq('active', true).maybeSingle()
+  let room = live && live.edition === LIVE_NAME ? live : null
+  if (!room) {
+    if (live) {
+      const { data: gs } = await db.from('guests').select('*').eq('event_id', live.id)
+      const names = String(live.group_names || '').split(',').map((g: string) => g.trim())
+      await db.from('event_archives').insert({
+        edition: live.edition || 'Untitled', event_date: new Date().toISOString().split('T')[0],
+        guest_count: (gs || []).length, group_names: live.group_names || '', guest_code: live.guest_code || '',
+        guests_json: (gs || []).map((g: any) => ({ name: g.name, round1: names[g.round1_table - 1] || '', round2: names[g.round2_table - 1] || '', round3: names[g.round3_table - 1] || '', is_spy: g.is_spy })),
+      })
+      await db.from('events').update({ active: false }).eq('id', live.id)
+    }
+    const { data: made, error } = await db.from('events').insert({
+      edition: LIVE_NAME, active: true, guest_code: 'REUNION26', host_code: token(16),
+      current_phase: 0, current_round: 1, current_prompt: '', table_count: LIVE_GROUPS.length,
+      group_names: LIVE_GROUPS.join(', '), spy_missions: JSON.stringify(LIVE_MISSIONS),
+      menti_link: ed.live_links?.menti_vote || null, menti_presenter_link: ed.live_links?.menti_present || null,
+      whatsapp_link: ed.live_links?.afterroom || null,
+    }).select('id, edition, group_names, guest_code').single()
+    if (error) return fail('Could not set up the live room: ' + error.message, 500)
+    room = made
+  }
+  // Seat everyone who has paid and isn't in the room yet. Dinner (Round 1): each alumnus with their guests,
+  // tables filled evenly. The Round (Round 2): every other person moves one table along.
+  const n = String(room.group_names || '').split(',').filter((g: string) => g.trim()).length || LIVE_GROUPS.length
+  const [{ data: regs }, { data: seated }] = await Promise.all([
+    db.from('reg_registrations').select('id, invite_id, kind, name, created_at').eq('edition_id', ed.id).eq('status', 'paid').order('created_at'),
+    db.from('guests').select('reg_id, round1_table').eq('event_id', room.id),
+  ])
+  const have = new Set((seated || []).map((g: any) => g.reg_id))
+  const load = Array.from({ length: n }, (_, k) => (seated || []).filter((g: any) => g.round1_table === k + 1).length)
+  const byInvite = new Map<string, any[]>()
+  for (const r of regs || []) if (!have.has(r.id)) byInvite.set(r.invite_id, [...(byInvite.get(r.invite_id) || []), r])
+  const rows: any[] = []
+  for (const party of byInvite.values()) {
+    party.sort((a, b) => (a.kind === 'alumni' ? -1 : 1) - (b.kind === 'alumni' ? -1 : 1))
+    const t = load.indexOf(Math.min(...load)); load[t] += party.length
+    party.forEach((r, k) => {
+      const t2 = k % 2 ? ((t + 1) % n) + 1 : t + 1
+      rows.push({ event_id: room.id, reg_id: r.id, name: r.name, round1_table: t + 1, round2_table: t2, round3_table: t2, round4_table: 1, round5_table: 1, round6_table: 1, is_spy: false })
+    })
+  }
+  if (rows.length) {
+    const { error } = await db.from('guests').insert(rows)
+    if (error) return fail('Could not seat everyone: ' + error.message, 500)
+  }
+  return json({ room: { edition: room.edition, guest_code: room.guest_code, groups: room.group_names }, added: rows.length, seated: (seated || []).length + rows.length })
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -177,6 +244,20 @@ Deno.serve(async req => {
           : { sent_at: inv.sent_at || now }
         await db.from('reg_invites').update(patch).eq('id', inv.id)
         return await overview(ed, me)
+      }
+
+      case 'setup_live_room':
+        return await setupLiveRoom(ed)
+
+      // Links for the night: kept on the Reunion, and copied into the live room so phones get them too
+      case 'save_live_links': {
+        const clean = (v: any) => { const t = String(v || '').trim(); return /^https?:\/\//i.test(t) ? t.slice(0, 500) : '' }
+        const l = body.links || {}
+        const links = { menti_vote: clean(l.menti_vote), menti_present: clean(l.menti_present), playlist: clean(l.playlist), afterroom: clean(l.afterroom) }
+        await db.from('reg_editions').update({ live_links: links }).eq('id', ed.id)
+        await db.from('events').update({ menti_link: links.menti_vote || null, menti_presenter_link: links.menti_present || null, whatsapp_link: links.afterroom || null })
+          .eq('active', true).eq('edition', LIVE_NAME)
+        return await overview(await edition(ed.slug), me)
       }
 
       case 'revoke':

@@ -10,7 +10,8 @@
 .login .sub { margin-bottom: 18px; }
 .login :global(.btn) { margin-top: 6px; padding: 14px; }
 
-.tabs { display: flex; gap: 22px; border-bottom: 0.5px solid var(--border); margin-bottom: 22px; }
+.tabs { display: flex; gap: 22px; border-bottom: 0.5px solid var(--border); margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
 .tabs button {
   background: none; border: none; color: var(--white-35); cursor: pointer;
   font-family: 'DM Sans', sans-serif; font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
@@ -80,3 +81,25 @@
 .chaseStep { font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); margin: 0 0 6px; }
 .chaseName { font-family: 'Cormorant Garamond', serif; font-size: 24px; margin: 0 0 2px; }
 .chase .pasteActions { margin-top: 14px; }
+
+.tabs button { white-space: nowrap; flex: none; }
+.plan { list-style: none; padding: 0; margin: 8px 0 0; }
+.planRow { border-bottom: 0.5px solid var(--border); }
+.planHead { width: 100%; display: flex; align-items: baseline; gap: 16px; padding: 16px 0; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.planAt { flex: none; width: 64px; font-size: 12px; letter-spacing: .08em; color: var(--gold); }
+.planTitle { flex: 1; font-family: 'Cormorant Garamond', serif; font-size: 21px; }
+.planArrow { color: var(--white-35); font-size: 18px; }
+.planBody { padding: 0 0 18px 80px; }
+.live { padding: 6px 0 20px; }
+.liveStep { font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); margin: 0 0 8px; }
+.liveTitle { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 34px; line-height: 1.1; margin: 0 0 6px; }
+.over { color: #e0a060; font-weight: 500; }
+.liveMusic { margin: 14px 0; padding: 10px 14px; border-left: 2px solid var(--gold); background: rgba(201,168,76,0.07); font-size: 14px; color: var(--gold); }
+.liveNotes { margin: 0 0 14px; padding-left: 18px; font-size: 15px; line-height: 1.55; }
+.liveNotes li { margin-bottom: 6px; }
+.livePrompt { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 24px; line-height: 1.3; margin: 8px 0 16px; }
+.liveScript { font-size: 15px; line-height: 1.65; color: var(--white-80, rgba(255,255,255,.85)); margin: 4px 0 16px; }
+.liveList { margin: 6px 0 16px; padding-left: 22px; font-size: 14px; line-height: 1.55; }
+.liveList li { margin-bottom: 6px; }
+.liveActions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+@media (max-width: 480px) { .planBody { padding-left: 0; } }
