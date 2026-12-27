@@ -21,7 +21,7 @@ async function edition(slug = 'ix') {
   return data
 }
 
-async function overview(ed: any, me: any = null) {
+async function overview(ed: any, me: any = null, notice = '') {
   const { data: edInv } = await db.from('reg_invites').select('id').eq('edition_id', ed.id)
   const invIds = (edInv || []).map((i: any) => i.id)
   const [alumni, invites, regs, menu, passes] = await Promise.all([
@@ -35,6 +35,7 @@ async function overview(ed: any, me: any = null) {
   ])
   return json({
     me,
+    notice,
     edition: ed,
     alumni: alumni.data || [],
     invites: invites.data || [],
@@ -244,6 +245,34 @@ Deno.serve(async req => {
           : { sent_at: inv.sent_at || now }
         await db.from('reg_invites').update(patch).eq('id', inv.id)
         return await overview(ed, me)
+      }
+
+      // Nobody leaves without a way back: everyone who came as a guest joins the list for the next edition
+      case 'add_guests_to_alumni': {
+        const { data: regs } = await db.from('reg_registrations').select('name, phone')
+          .eq('edition_id', ed.id).eq('status', 'paid').neq('kind', 'alumni')
+        const rows = (regs || []).filter((r: any) => r.name && r.phone).map((r: any) => ({ name: String(r.name).trim(), phone: r.phone }))
+        const { data: have } = await db.from('alumni').select('phone').in('phone', rows.map(r => r.phone).length ? rows.map(r => r.phone) : ['-'])
+        const known = new Set((have || []).map((a: any) => a.phone))
+        const fresh = rows.filter(r => !known.has(r.phone))
+        if (fresh.length) {
+          const { error } = await db.from('alumni').upsert(fresh, { onConflict: 'phone', ignoreDuplicates: true })
+          if (error) return fail(error.message, 500)
+        }
+        return await overview(ed, me, fresh.length
+          ? `${fresh.length} ${fresh.length === 1 ? 'guest is' : 'guests are'} now on the list for the next edition.`
+          : 'Everyone who came as a guest is already on the list.')
+      }
+
+      // Proves the email set-up works without spending anyone's commitment link
+      case 'test_email': {
+        const { html, text } = emailLayout([
+          `Hi ${firstName(me.name) || 'there'},`,
+          'This is a test from the host page. If it reached you, the commitment emails after the Reunion will reach your guests too.',
+        ], { label: 'Open the site', url: site() })
+        try { await sendEmail(me.email, 'Test email from Nice2Meetya!', html, text) }
+        catch (e) { return await overview(ed, me, 'The test email did not go: ' + (e as Error).message) }
+        return await overview(ed, me, `Test email sent to ${me.email}. If it isn't in your inbox in a few minutes, check spam.`)
       }
 
       case 'setup_live_room':
