@@ -144,7 +144,7 @@ async function setupLiveRoom(ed: any) {
       await db.from('events').update({ active: false }).eq('id', live.id)
     }
     const { data: made, error } = await db.from('events').insert({
-      edition: LIVE_NAME, active: true, guest_code: 'CHEERS26', host_code: token(16),
+      edition: LIVE_NAME, active: true, guest_code: 'REUNION26', host_code: token(16),
       current_phase: 0, current_round: 1, current_prompt: '', table_count: LIVE_GROUPS.length,
       group_names: LIVE_GROUPS.join(', '), spy_missions: JSON.stringify(LIVE_MISSIONS),
       menti_link: ed.live_links?.menti_vote || null, menti_presenter_link: ed.live_links?.menti_present || null,

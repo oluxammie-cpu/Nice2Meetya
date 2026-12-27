@@ -857,7 +857,7 @@ export default function HostView() {
                 <div className={styles.settingsRow}>
                   <div className={styles.settingsLabel}>Guest Code <span className={styles.settingsSub}>Share on arrival</span></div>
                   <input className="input" style={{ width: 120, textAlign: 'center', fontFamily: "'Bebas Neue'", fontSize: 22, letterSpacing: '0.15em' }}
-                    value={guestCode} maxLength={8} onChange={e => setGuestCode(e.target.value.toUpperCase())} />
+                    value={guestCode} maxLength={12} onChange={e => setGuestCode(e.target.value.toUpperCase())} />
                 </div>
               </div>
 
