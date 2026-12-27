@@ -242,10 +242,20 @@ function Invite({ kind, token }) {
   const picksDone = [cart, guestCart].every(c => Object.values(c).every(ps => ps.every(p => p.every(Boolean))))
   const up = k => e => setForm(f => ({ ...f, [k]: e.target.value }))
   const ready = hasMeal && hasDrink && picksDone && !overCap && form.phone.trim() && form.email.trim()
+  // Name the first dropdown still empty, e.g. "Choose flavour for Chivita juice"
+  const missingPick = (() => {
+    for (const [c, list] of [[cart, menu], [guestCart, menu]]) for (const [id, ps] of Object.entries(c)) {
+      const d = list.find(x => x.id === id); if (!d) continue
+      for (const p of ps) { const k = p.findIndex(v => !v); if (k >= 0) return `Choose ${(d.options?.[k]?.label || 'option').toLowerCase()} for ${d.name}` }
+    }
+    return 'Choose your options'
+  })()
   const payLabel = busy ? 'Opening payment…'
+    : !form.phone.trim() ? 'Add your phone number above'
+    : !form.email.trim() ? 'Add your email above'
     : !hasMeal ? 'Choose a dish'
     : !hasDrink ? 'Choose a drink'
-    : !picksDone ? 'Choose your sides'
+    : !picksDone ? missingPick
     : overCap ? `Up to ${edition.guests_per_alumnus} dishes and drinks for guests`
     : `Confirm & pay ${naira(entry + food + fee)}`
 
