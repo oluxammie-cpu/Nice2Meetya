@@ -147,6 +147,8 @@ async function setupLiveRoom(ed: any) {
       edition: LIVE_NAME, active: true, guest_code: 'REUNION26', host_code: token(16),
       current_phase: 0, current_round: 1, current_prompt: '', table_count: LIVE_GROUPS.length,
       group_names: LIVE_GROUPS.join(', '), spy_missions: JSON.stringify(LIVE_MISSIONS),
+      menti_link: ed.live_links?.menti_vote || null, menti_presenter_link: ed.live_links?.menti_present || null,
+      whatsapp_link: ed.live_links?.afterroom || null,
     }).select('id, edition, group_names, guest_code').single()
     if (error) return fail('Could not set up the live room: ' + error.message, 500)
     room = made
@@ -246,6 +248,17 @@ Deno.serve(async req => {
 
       case 'setup_live_room':
         return await setupLiveRoom(ed)
+
+      // Links for the night: kept on the Reunion, and copied into the live room so phones get them too
+      case 'save_live_links': {
+        const clean = (v: any) => { const t = String(v || '').trim(); return /^https?:\/\//i.test(t) ? t.slice(0, 500) : '' }
+        const l = body.links || {}
+        const links = { menti_vote: clean(l.menti_vote), menti_present: clean(l.menti_present), playlist: clean(l.playlist), afterroom: clean(l.afterroom) }
+        await db.from('reg_editions').update({ live_links: links }).eq('id', ed.id)
+        await db.from('events').update({ menti_link: links.menti_vote || null, menti_presenter_link: links.menti_present || null, whatsapp_link: links.afterroom || null })
+          .eq('active', true).eq('edition', LIVE_NAME)
+        return await overview(await edition(ed.slug), me)
+      }
 
       case 'revoke':
         await db.from('reg_invites').update({ revoked: true }).eq('id', body.invite_id).eq('edition_id', ed.id)

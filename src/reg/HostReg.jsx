@@ -530,7 +530,7 @@ export default function HostReg() {
           {tab === 'Invites' && <Invites data={data} act={act} />}
           {tab === 'Room' && <Room data={data} />}
           {tab === 'Kitchen' && <Kitchen data={data} />}
-          {tab === 'Tonight' && <Tonight data={data} />}
+          {tab === 'Tonight' && <Tonight data={data} act={act} />}
           {tab === 'Setup' && <Setup data={data} act={act} />}
           {tab === 'Commitments' && <Commitments from={first(data.me?.name) || 'Sam'} />}
         </>}

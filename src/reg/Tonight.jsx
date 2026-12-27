@@ -29,6 +29,7 @@ const plan = (seats) => [
       'Word cloud on the screen: "One word for your 2026".',
       'Alumni walk their guests round; introduce first-timers to people from other editions.',
     ],
+    links: ['playlist', 'menti_present'],
   },
   {
     at: '6:00pm', mins: 5, title: 'Welcome',
@@ -53,9 +54,10 @@ const plan = (seats) => [
     feel: 'Laughter.',
     notes: [
       'Spies, reveal yourselves: ask who had a mission and let three or four tell theirs.',
-      'Then This or That, 2026 edition: read each pair, people move or raise hands.',
+      'Then This or That, 2026 edition. Turn on the vote in the live room tools so phones show it, and put Mentimeter on the screen.',
     ],
     list: { label: 'This or That', items: THIS_OR_THAT.map(([a, b]) => `${a}  or  ${b}`) },
+    links: ['menti_present'],
   },
   {
     at: '7:20pm', mins: 20, title: 'Raise a glass',
@@ -92,6 +94,7 @@ const plan = (seats) => [
       `At the door, every person leaves with the notebook and the invitation card: ${seats} of each.`,
       'Thank people by name as they go.',
     ],
+    links: ['afterroom'],
   },
 ]
 
@@ -99,7 +102,8 @@ const KEY = 'n2my_tonight'
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null } catch { return null } }
 const mm = ms => Math.max(0, Math.floor(ms / 60000))
 
-export default function Tonight({ data }) {
+export default function Tonight({ data, act }) {
+  const links = data.edition.live_links || {}
   const seats = data.registrations.filter(r => r.status === 'paid').length
   const steps = useMemo(() => plan(seats), [seats])
   const [live, setLive] = useState(load) // { i, since }
@@ -119,7 +123,7 @@ export default function Tonight({ data }) {
         <h2 className={s.liveTitle}>{st.title}</h2>
         <p className={s.meta}>{ran} min in{st.mins ? ` of ${st.mins}` : ''}{over ? <b className={s.over}> · {over} min over</b> : ''}</p>
         <p className={s.liveMusic}>♪ {st.music}</p>
-        <Detail st={st} />
+        <Detail st={st} links={links} />
         <div className={s.liveActions}>
           <button className="btn btn-gold" onClick={() => go(live.i + 1)}>{next ? `Next · ${next.title}` : 'End the night'}</button>
           {live.i > 0 && <button className="btn btn-ghost btn-sm" onClick={() => go(live.i - 1)}>Back</button>}
@@ -131,6 +135,7 @@ export default function Tonight({ data }) {
 
   return <>
     <LiveRoom seats={seats} />
+    <Links links={links} act={act} />
     <div className={s.follow}>
       <span><b>{seats}</b> confirmed for {data.edition.date_label}</span>
       <button className="btn btn-gold btn-sm" onClick={() => go(0)}>Start the night</button>
@@ -145,7 +150,7 @@ export default function Tonight({ data }) {
           </button>
           {open === i && <div className={s.planBody}>
             <p className={s.liveMusic}>♪ {st.music}</p>
-            <Detail st={st} />
+            <Detail st={st} links={links} />
             <button className="btn btn-ghost btn-sm" onClick={() => go(i)}>Start from here</button>
           </div>}
         </li>
@@ -154,8 +159,14 @@ export default function Tonight({ data }) {
   </>
 }
 
-function Detail({ st }) {
+const LINK_LABEL = { playlist: 'Open playlist', menti_present: 'Open Mentimeter on the screen', menti_vote: 'Mentimeter vote link', afterroom: 'Open the afterroom' }
+
+function Detail({ st, links = {} }) {
+  const ready = (st.links || []).filter(k => links[k])
   return <>
+    {ready.length > 0 && <div className={s.liveActions} style={{ marginTop: 0, marginBottom: 14 }}>
+      {ready.map(k => <a key={k} className="btn btn-ghost btn-sm" href={links[k]} target="_blank" rel="noreferrer">{LINK_LABEL[k]}</a>)}
+    </div>}
     {st.notes && <ul className={s.liveNotes}>{st.notes.map((n, k) => <li key={k}>{n}</li>)}</ul>}
     {st.prompt && <p className={s.livePrompt}>“{st.prompt}”</p>}
     {st.script && <><p className={s.count}>Say something like</p><p className={s.liveScript}>{st.script}</p></>}
@@ -183,6 +194,30 @@ function LiveRoom({ seats }) {
         <a className="btn btn-ghost btn-sm" href="/host">Live room tools</a>
       </div>
       {msg && <p className={s.note}>{msg}</p>}
+    </div>
+  )
+}
+
+function Links({ links, act }) {
+  const [f, setF] = useState({ playlist: '', menti_present: '', menti_vote: '', afterroom: '', ...links })
+  const [saved, setSaved] = useState('')
+  const up = k => e => setF({ ...f, [k]: e.target.value })
+  const fields = [
+    ['playlist', 'Playlist', 'Spotify, Apple Music or YouTube link'],
+    ['menti_present', 'Mentimeter, for the screen', 'Presenter link'],
+    ['menti_vote', 'Mentimeter, for phones', 'Voting link (menti.com/…)'],
+    ['afterroom', 'WhatsApp afterroom', 'Group invite link'],
+  ]
+  async function save() { await act('save_live_links', { links: f }); setSaved('Saved'); setTimeout(() => setSaved(''), 1800) }
+  return (
+    <div className={s.chase}>
+      <p className={s.chaseStep}>Links for the night</p>
+      {fields.map(([k, label, ph]) => (
+        <label key={k} className={s.f}><span>{label}</span><input className="input" type="url" placeholder={ph} value={f[k] || ''} onChange={up(k)} /></label>
+      ))}
+      <div className={s.pasteActions}>
+        <button className="btn btn-gold btn-sm" onClick={save}>{saved || 'Save links'}</button>
+      </div>
     </div>
   )
 }
