@@ -24,7 +24,7 @@ const plan = (seats) => [
     feel: 'Easy and curious. Nothing scheduled.',
     notes: [
       'Before doors: set up the live room below, then open the live room tools and pick your spies; one per mission.',
-      'Guest code REUNION26 on the screen. Everyone opens maisondeslesnobles.com, enters the code and finds their name; they see their group, and spies see their secret mission.',
+      'Guest code CHEERS26 on the screen. Everyone opens maisondeslesnobles.com, enters the code and finds their name; they see their group, and spies see their secret mission.',
       'Board games out on the tables, a nod to where we started.',
       'Word cloud on the screen: "One word for your 2026".',
       'Alumni walk their guests round; introduce first-timers to people from other editions.',
