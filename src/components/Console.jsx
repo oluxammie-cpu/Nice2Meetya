@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { host } from '../reg/api.js'
-import { FORMAT_LIST, FORMATS, formatOf, cuePatch, pollKey } from '../lib/formats.js'
+import { FORMAT_LIST, FORMATS, formatOf, cuePatch, pollKey, momentKey, closest, fmtNum } from '../lib/formats.js'
 import { usePollCounts } from '../lib/polls.js'
 import c from './Console.module.css'
 
@@ -57,10 +57,11 @@ export default function Console({ event, setEvent, guests, openSetup }) {
   const left = event.timer_ends_at ? Math.max(0, Math.ceil((new Date(event.timer_ends_at) - now) / 1000)) : null
   const bump = m => write({ timer_ends_at: new Date(Math.max(now, event.timer_ends_at ? new Date(event.timer_ends_at).getTime() : now) + m * 60000).toISOString() })
   const ready = (cue.links || []).filter(k => all[k])
-  const pk = pollKey(cue, event)
+  const qi = event.poll_index || 0
+  const mk = cue.moments ? momentKey(Math.min(qi, cue.moments.length - 1)) : null
+  const pk = pollKey(cue, event) || mk
   const counts = usePollCounts(pk ? [pk] : [], 3000)
   const votes = pk ? Object.values(counts[pk] || {}).reduce((a, b) => a + b, 0) : 0
-  const qi = event.poll_index || 0
   const pairs = cue.poll?.kind === 'pairs' ? cue.poll.items : null
 
   return (
@@ -89,11 +90,19 @@ export default function Console({ event, setEvent, guests, openSetup }) {
             <div className={c.story}>
               <p className={c.label}>Moment {Math.min(qi, cue.moments.length - 1) + 1} of {cue.moments.length} · {mo.m}</p>
               <p className={c.storyText}>{mo.h}</p>
-              <p className={c.prompt} style={{ margin: '0 0 12px' }}>{mo.q}</p>
+              {mo.guess ? <>
+                <p className={c.prompt} style={{ margin: '0 0 8px' }}>{mo.guess.ask}</p>
+                <p className={c.ran} style={{ margin: '0 0 8px' }}>{votes} {votes === 1 ? 'guess' : 'guesses'} in · answer: <b style={{ color: 'var(--gold-light)' }}>{mo.guess.show}</b>{event.reveal && (() => { const w = closest(counts[pk], mo.guess.answer); return w ? <> · closest: {w.names.join(' and ')} ({fmtNum(w.v)})</> : null })()}</p>
+                {event.reveal && <p className={c.prompt} style={{ margin: '0 0 12px' }}>Then: {mo.q}</p>}
+              </> : <>
+                <p className={c.prompt} style={{ margin: '0 0 12px' }}>{mo.q}</p>
+                {mo.side && <p className={c.ran} style={{ margin: '0 0 8px' }}>{votes} {votes === 1 ? 'vote' : 'votes'}{votes ? ` · ${mo.side[0]} ${(counts[pk] || {}).a || 0}, ${mo.side[1]} ${(counts[pk] || {}).b || 0}` : ''}</p>}
+              </>}
               <p className={c.ran} style={{ margin: '0 0 14px' }}>{mo.n}</p>
               <div className={c.row}>
-                {qi > 0 && <button className={c.small} disabled={busy} onClick={() => write({ poll_index: qi - 1 })}>Previous</button>}
-                {qi < cue.moments.length - 1 && <button className={`${c.small} ${c.on}`} disabled={busy} onClick={() => write({ poll_index: qi + 1 })}>Next moment</button>}
+                {qi > 0 && <button className={c.small} disabled={busy} onClick={() => write({ poll_index: qi - 1, reveal: false })}>Previous</button>}
+                {mo.guess && !event.reveal && <button className={`${c.small} ${c.on}`} disabled={busy} onClick={() => write({ reveal: true })}>Reveal the answer</button>}
+                {qi < cue.moments.length - 1 && <button className={`${c.small} ${mo.guess && !event.reveal ? '' : c.on}`} disabled={busy} onClick={() => write({ poll_index: qi + 1, reveal: false })}>Next moment</button>}
               </div>
             </div>) })()}
           {cue.script && <><p className={c.label}>Say something like</p><p className={c.script}>{cue.script}</p></>}
