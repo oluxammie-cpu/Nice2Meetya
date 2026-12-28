@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase.js'
-import { PHASES } from '../lib/phases.js'
+import { formatOf, pollKey } from '../lib/formats.js'
+import { castVote } from '../lib/polls.js'
 import styles from './GuestView.module.css'
 
 const DEFAULT_GROUPS = ['Onyx', 'Amber', 'Ivory', 'Pearl', 'Sage', 'Ruby']
@@ -31,6 +32,53 @@ function missionText(event, i) {
     if (m) return typeof m === 'string' ? m : m.brief || m.title
   } catch {}
   return SPY_MISSIONS[i] || ''
+}
+
+// Tonight's vote, driven by the host's console
+function PollCard({ cue, event }) {
+  const p = cue.poll
+  const key = pollKey(cue, event)
+  const mineKey = 'n2my_vote_' + event.id + '_' + key
+  const [mine, setMine] = useState(() => { try { return localStorage.getItem(mineKey) || '' } catch { return '' } })
+  const [word, setWord] = useState('')
+  const [err, setErr] = useState('')
+  const [editing, setEditing] = useState(false)
+  useEffect(() => { try { setMine(localStorage.getItem(mineKey) || '') } catch { setMine('') } setEditing(false); setErr('') }, [mineKey])
+  async function vote(a) {
+    setErr('')
+    try { await castVote(key, a); setMine(a); setEditing(false); try { localStorage.setItem(mineKey, a) } catch {} }
+    catch (e) { setErr(e.message) }
+  }
+  const pair = p.kind === 'pairs' ? p.items[Math.min(event.poll_index || 0, p.items.length - 1)] : null
+  return (
+    <div className={styles.pollCard}>
+      <p className={styles.mentiLabel}>{p.kind === 'pairs' ? `This or That · ${(event.poll_index || 0) + 1} of ${p.items.length}` : 'Your vote'}</p>
+      {p.kind === 'word' && (mine && !editing ? <>
+        <p className={styles.pollQ}>{p.q}</p>
+        <p className={styles.pollMine}>“{mine}”</p>
+        <p className={styles.pollNote}>Look up at the screen. <button className={styles.pollLink} onClick={() => setEditing(true)}>Change</button></p>
+      </> : <>
+        <p className={styles.pollQ}>{p.q}</p>
+        <div className={styles.lookupRow}>
+          <input className={styles.input} value={word} maxLength={24} placeholder="One word" onChange={e => setWord(e.target.value.replace(/\s+/g, ' '))} onKeyDown={e => e.key === 'Enter' && word.trim() && vote(word.trim().split(' ')[0])} />
+          <button className={styles.btnGold} disabled={!word.trim()} onClick={() => vote(word.trim().split(' ')[0])}>Send</button>
+        </div>
+      </>)}
+      {pair && <>
+        <p className={styles.pollQ}>{pair[0]} or {pair[1]}?</p>
+        <div className={styles.pollPair}>
+          {['a', 'b'].map((k, j) => <button key={k} className={`${styles.pollBtn} ${mine === k ? styles.pollOn : ''}`} onClick={() => vote(k)}>{pair[j]}</button>)}
+        </div>
+      </>}
+      {p.kind === 'choice' && <>
+        <p className={styles.pollQ}>{p.q}</p>
+        <div className={styles.pollList}>
+          {p.items.map((t, j) => <button key={j} className={`${styles.pollBtn} ${mine === String(j) ? styles.pollOn : ''}`} onClick={() => vote(String(j))}>{t}</button>)}
+        </div>
+      </>}
+      {err && <p className={styles.lookupErr}>{err}</p>}
+    </div>
+  )
 }
 
 function CommitCard({ guestId, firstName }) {
@@ -117,7 +165,7 @@ export default function GuestView() {
   const loadEvent = useCallback(async () => {
     const { data } = await supabase
       .from('events')
-      .select('id, edition, active, current_phase, current_round, current_prompt, table_count, created_at, timer_end, group_names, timer_ends_at, menti_active, menti_link, whatsapp_link, menti_presenter_link, spy_missions')
+      .select('id, edition, active, current_phase, current_round, current_prompt, table_count, created_at, timer_end, group_names, timer_ends_at, menti_active, menti_link, whatsapp_link, menti_presenter_link, spy_missions, format, poll_index')
       .eq('active', true)
       .single()
     if (data) setEvent(data)
@@ -167,7 +215,12 @@ export default function GuestView() {
     <div className={styles.loading}>Connecting to tonight's event…</div>
   )
 
-  const phase      = PHASES[event.current_phase] || PHASES[0]
+  // The host's console decides the step; phones read it from tonight's run sheet
+  const format     = formatOf(event)
+  const step       = Math.min(event.current_phase || 0, format.cues.length - 1)
+  const phase      = { name: format.cues[step].title, desc: format.cues[step].phone }
+  const commitFrom = format.cues.findIndex(q => q.commit)
+  const canWrite   = commitFrom < 0 || step >= commitFrom
   const round      = event.current_round || 1
   const groupNames = event.group_names
     ? event.group_names.split(',').map(g => g.trim())
@@ -219,6 +272,9 @@ export default function GuestView() {
           </div>
         )}
 
+        {/* TONIGHT'S VOTE */}
+        {format.cues[step].poll && <PollCard cue={format.cues[step]} event={event} />}
+
         {/* GROUP CARD — shown after lookup */}
         {searched && myData && (
           <>
@@ -252,16 +308,16 @@ export default function GuestView() {
             )}
 
             {/* 2027 COMMITMENT — Reunion attendees write theirs here, locked on their phone */}
-            {myData.can_commit && <CommitCard guestId={myData.id} firstName={myFirstName} />}
+            {myData.can_commit && canWrite && <CommitCard guestId={myData.id} firstName={myFirstName} />}
           </>
         )}
 
         {/* MENTIMETER — host toggles on/off */}
         {event.menti_active && (
           <div className={styles.mentiCard}>
-            <p className={styles.mentiLabel}>This or That — join the vote</p>
+            <p className={styles.mentiLabel}>Vote on Mentimeter</p>
             <p className={styles.mentiDesc}>
-              Open Mentimeter and cast your vote. Look up at the screen to see results live.
+              Cast your vote, then look up at the screen to see the room's answers live.
             </p>
             <a
               href={event.menti_link || 'https://www.menti.com/ali66d4zwhf3'}
@@ -292,15 +348,15 @@ export default function GuestView() {
         {/* SCHEDULE */}
         <div className={styles.scheduleCard}>
           <div className={styles.scheduleHeader}>Tonight's flow</div>
-          {PHASES.map((p, i) => (
+          {format.cues.map((p, i) => (
             <div
               key={i}
               className={`${styles.scheduleItem}
-                ${i === event.current_phase ? styles.scheduleActive : ''}
-                ${i < event.current_phase ? styles.scheduleDone : ''}`}
+                ${i === step ? styles.scheduleActive : ''}
+                ${i < step ? styles.scheduleDone : ''}`}
             >
               <div className={styles.scheduleDot} />
-              <span className={styles.scheduleText}>{p.name}</span>
+              <span className={styles.scheduleText}>{p.title}</span>
             </div>
           ))}
         </div>

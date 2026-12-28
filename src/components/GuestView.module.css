@@ -438,3 +438,15 @@
   white-space: nowrap;
 }
 .waBtn:hover { border-color: var(--gold); color: var(--gold); }
+
+/* Tonight's vote */
+.pollCard { background: var(--noir-2); border: 0.5px solid var(--border-gold); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.pollQ { font-family: 'Cormorant Garamond', serif; font-size: 24px; line-height: 1.2; margin: 6px 0 14px; color: var(--white); }
+.pollMine { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 28px; color: var(--gold-light); margin: 0 0 8px; }
+.pollNote { font-size: 13px; color: var(--white-60); margin: 0; }
+.pollLink { background: none; border: 0; color: var(--gold); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.pollPair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pollList { display: grid; gap: 8px; }
+.pollBtn { background: transparent; border: 0.5px solid var(--white-12); color: var(--white); border-radius: 8px; padding: 16px 12px; font-size: 15px; line-height: 1.3; cursor: pointer; text-align: center; min-height: 56px; }
+.pollList .pollBtn { text-align: left; }
+.pollOn { background: var(--gold); border-color: var(--gold); color: var(--noir); font-weight: 500; }

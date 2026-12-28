@@ -48,7 +48,7 @@ export default function HostHome() {
 
   if (state === 'checking') return <div className={s.page}><div className={s.col}><p className={s.sub} style={{ textAlign: 'center', marginTop: '30vh' }}>One moment</p></div></div>
   if (state === 'out') return <div className={s.page}><Login redirect="/host" /></div>
-  if (open) return <HostView />
+  if (state === 'in' && (open || window.location.pathname.startsWith('/host/live'))) return <HostView />
 
   return (
     <div className={s.page}>
@@ -73,7 +73,7 @@ export default function HostHome() {
             <li>
               <button className={h.event} onClick={() => setOpen(true)}>
                 <span className={h.title}>{quarterly?.edition || 'Quarterly edition'}</span>
-                <span className={h.what}>Run the night: groups, rounds, prompts, spy missions and the guest code</span>
+                <span className={h.what}>Run the night from one console; phones and the screen follow</span>
               </button>
             </li>
           </ul>
