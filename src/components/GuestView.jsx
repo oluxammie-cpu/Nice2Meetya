@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase.js'
-import { formatOf, pollKey } from '../lib/formats.js'
+import { formatOf, pollKey, momentKey } from '../lib/formats.js'
 import { castVote } from '../lib/polls.js'
 import styles from './GuestView.module.css'
 
@@ -84,6 +84,45 @@ function PollCard({ cue, event }) {
           {p.items.map((t, j) => <button key={j} className={`${styles.pollBtn} ${mine === String(j) ? styles.pollOn : ''}`} onClick={() => vote(String(j))}>{t}</button>)}
         </div>
       </>}
+      {err && <p className={styles.lookupErr}>{err}</p>}
+    </div>
+  )
+}
+
+// The year in moments: pick a side, guess the number, or just talk
+function MomentCard({ cue, event, name }) {
+  const k = Math.min(event.poll_index || 0, cue.moments.length - 1), mo = cue.moments[k], key = momentKey(k)
+  const mineKey = 'n2my_vote_' + event.id + '_' + key
+  const [mine, setMine] = useState('')
+  const [val, setVal] = useState('')
+  const [err, setErr] = useState('')
+  useEffect(() => { try { setMine(localStorage.getItem(mineKey) || '') } catch { setMine('') } setVal(''); setErr('') }, [mineKey])
+  async function vote(a, show = a) {
+    setErr('')
+    try { await castVote(key, a); setMine(show); try { localStorage.setItem(mineKey, show) } catch {} }
+    catch (e) { setErr(e.message) }
+  }
+  const num = Number(String(val).replace(/[^0-9.]/g, ''))
+  return (
+    <div className={styles.pollCard}>
+      <p className={styles.mentiLabel}>2026 · {mo.m}</p>
+      <p className={styles.pollQ}>{mo.h}</p>
+      {mo.side ? <>
+        <p className={styles.pollNote} style={{ marginBottom: 12 }}>{mo.q}</p>
+        <div className={styles.pollPair}>
+          {['a', 'b'].map((x, j) => <button key={x} className={`${styles.pollBtn} ${mine === x ? styles.pollOn : ''}`} onClick={() => vote(x)}>{mo.side[j]}</button>)}
+        </div>
+      </> : mo.guess ? (event.reveal ? <>
+        <p className={styles.pollMine}>{mo.guess.show}</p>
+        <p className={styles.pollNote}>{mine ? `You guessed ${mine}. ` : ''}{mo.q}</p>
+      </> : <>
+        <p className={styles.pollNote} style={{ marginBottom: 10 }}>{mo.guess.ask}</p>
+        {mine ? <p className={styles.pollNote}>Your guess: <b style={{ color: 'var(--gold-light)' }}>{mine}</b>. <button className={styles.pollLink} onClick={() => setMine('')}>Change</button></p> : (
+          <div className={styles.lookupRow}>
+            <input className={styles.input} inputMode="decimal" value={val} placeholder={mo.guess.unit} onChange={e => setVal(e.target.value)} />
+            <button className={styles.btnGold} disabled={!num} onClick={() => vote(`${num}|${name || 'Someone'}`, String(num))}>Guess</button>
+          </div>)}
+      </>) : <p className={styles.pollMine} style={{ fontSize: 22 }}>{mo.q}</p>}
       {err && <p className={styles.lookupErr}>{err}</p>}
     </div>
   )
@@ -173,7 +212,7 @@ export default function GuestView() {
   const loadEvent = useCallback(async () => {
     const { data } = await supabase
       .from('events')
-      .select('id, edition, active, current_phase, current_round, current_prompt, table_count, created_at, timer_end, group_names, timer_ends_at, menti_active, menti_link, whatsapp_link, menti_presenter_link, spy_missions, format, poll_index')
+      .select('id, edition, active, current_phase, current_round, current_prompt, table_count, created_at, timer_end, group_names, timer_ends_at, menti_active, menti_link, whatsapp_link, menti_presenter_link, spy_missions, format, poll_index, reveal')
       .eq('active', true)
       .single()
     if (data) setEvent(data)
@@ -282,12 +321,7 @@ export default function GuestView() {
 
         {/* TONIGHT'S VOTE */}
         {format.cues[step].poll && <PollCard cue={format.cues[step]} event={event} />}
-        {format.cues[step].moments && (() => { const ms = format.cues[step].moments, mo = ms[Math.min(event.poll_index || 0, ms.length - 1)]; return (
-          <div className={styles.pollCard}>
-            <p className={styles.mentiLabel}>2026 · {mo.m}</p>
-            <p className={styles.pollQ}>{mo.h}</p>
-            <p className={styles.pollMine} style={{ fontSize: 22 }}>{mo.q}</p>
-          </div>) })()}
+        {format.cues[step].moments && <MomentCard cue={format.cues[step]} event={event} name={myFirstName} />}
 
         {/* GROUP CARD — shown after lookup */}
         {searched && myData && (

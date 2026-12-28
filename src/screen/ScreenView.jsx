@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { supabase } from '../lib/supabase.js'
-import { cueOf, formatOf, pollKey, pollKeys, cap } from '../lib/formats.js'
+import { cueOf, formatOf, pollKey, pollKeys, cap, momentKey, closest, fmtNum } from '../lib/formats.js'
 import { usePollCounts } from '../lib/polls.js'
 import s from './Screen.module.css'
 
@@ -89,6 +89,52 @@ function ScreenPoll({ cue, ev }) {
   )
 }
 
+function ScreenMoment({ cue, ev }) {
+  const k = Math.min(ev.poll_index || 0, cue.moments.length - 1), mo = cue.moments[k], key = momentKey(k)
+  const counts = usePollCounts(mo.side || mo.guess ? [key] : [])
+  const c = counts[key] || {}
+  const head = <><p className={s.eyebrow}>2026 · {mo.m}</p><h1 className={s.big} style={{ fontSize: mo.side || mo.guess ? 'clamp(36px, 4.2vw, 84px)' : 'clamp(48px, 6vw, 120px)' }}>{mo.h}</h1></>
+  if (mo.side) {
+    const a = c.a || 0, b = c.b || 0, t = a + b
+    return (
+      <div className={s.words} style={{ width: '100%' }} key={mo.h}>
+        {head}
+        <p className={s.sub} style={{ marginBottom: '4vh' }}>{mo.q}</p>
+        <div className={s.pair}>
+          {[[mo.side[0], a], [mo.side[1], b]].map(([label, n], j) => (
+            <div key={j} className={`${s.side} ${t && n > t - n ? s.win : ''}`} style={{ padding: '4vh 2vw' }}>
+              <p className={s.sideLabel} style={{ fontSize: 'clamp(26px, 3vw, 60px)' }}>{label}</p>
+              <p className={s.sidePc} style={{ fontSize: 'clamp(54px, 7vw, 140px)' }}>{t ? Math.round(100 * n / t) : 0}%</p>
+            </div>
+          ))}
+        </div>
+        <p className={s.total}>{t} {t === 1 ? 'vote' : 'votes'} · pick a side on your phone</p>
+      </div>
+    )
+  }
+  if (mo.guess) {
+    const n = Object.values(c).reduce((x, y) => x + y, 0), w = ev.reveal ? closest(c, mo.guess.answer) : null
+    return (
+      <div className={s.words} style={{ width: '100%' }} key={mo.h + (ev.reveal ? 'r' : '')}>
+        {head}
+        {ev.reveal ? <>
+          <p className={s.code} style={{ margin: '5vh 0 2vh', whiteSpace: 'normal' }}>{mo.guess.show}</p>
+          {w && <p className={s.sub}>Closest: <b>{w.names.join(' and ')}</b>, with {fmtNum(w.v)}</p>}
+        </> : <>
+          <p className={s.prompt} style={{ fontSize: 'clamp(26px, 3vw, 56px)', marginTop: '5vh', color: 'var(--gold-light)' }}>{mo.guess.ask}</p>
+          <p className={s.total}>{n} {n === 1 ? 'guess' : 'guesses'} in · guess on your phone</p>
+        </>}
+      </div>
+    )
+  }
+  return (
+    <div className={s.words} key={mo.h}>
+      {head}
+      <p className={s.prompt} style={{ fontSize: 'clamp(26px, 3vw, 56px)', marginTop: '5vh', color: 'var(--gold-light)' }}>{mo.q}</p>
+    </div>
+  )
+}
+
 export default function ScreenView() {
   const [ev, setEv] = useState(null)
   const [missing, setMissing] = useState(false)
@@ -96,7 +142,7 @@ export default function ScreenView() {
 
   async function load() {
     const { data } = await supabase.from('events')
-      .select('id, edition, guest_code, format, current_phase, current_prompt, timer_ends_at, menti_active, menti_link, menti_embed, whatsapp_link, poll_index')
+      .select('id, edition, guest_code, format, current_phase, current_prompt, timer_ends_at, menti_active, menti_link, menti_embed, whatsapp_link, poll_index, reveal')
       .eq('active', true).maybeSingle()
     setEv(data); setMissing(!data)
   }
@@ -165,12 +211,7 @@ export default function ScreenView() {
 
         {kind === 'poll' && cue.poll && <ScreenPoll cue={cue} ev={ev} />}
 
-        {kind === 'moment' && cue.moments && (() => { const mo = cue.moments[Math.min(ev.poll_index || 0, cue.moments.length - 1)]; return (
-          <div className={s.words} key={mo.h}>
-            <p className={s.eyebrow}>2026 · {mo.m}</p>
-            <h1 className={s.big} style={{ fontSize: 'clamp(48px, 6vw, 120px)' }}>{mo.h}</h1>
-            <p className={s.prompt} style={{ fontSize: 'clamp(26px, 3vw, 56px)', marginTop: '5vh', color: 'var(--gold-light)' }}>{mo.q}</p>
-          </div>) })()}
+        {kind === 'moment' && cue.moments && <ScreenMoment cue={cue} ev={ev} />}
 
         {kind === 'menti' && (ev.menti_embed ? (
           <iframe className={s.embed} src={ev.menti_embed} title="Mentimeter" allow="fullscreen" />
