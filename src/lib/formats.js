@@ -10,6 +10,7 @@
 //   prompt                    pushed to phones and the screen; omitted clears it
 //   poll                      our own vote: { id, kind: word | pairs | choice | story, q, items, compare }
 //   read                      a story poll whose answers the host reads out, one at a time
+//   moments                   talking points the host moves through: [{ m, h, q, n }]
 //   menti, commit             show the Mentimeter button / the commitment card on phones
 //   timer                     minutes; starts on Go
 //   music, script, notes, list, links   host only
@@ -122,12 +123,27 @@ const reunion = {
   ],
 }
 
-const SONGS = [
-  '2Baba · African Queen', 'P-Square · Do Me', 'Styl-Plus · Olufunmi', "D'banj · Why Me", 'Sound Sultan · Jagbajantis',
-  'Lagbaja · Konko Below', 'Wande Coal · Bumper to Bumper', 'Timaya · Plantain Boy', "D'banj · Tongolo", 'P-Square · Bizzy Body',
-  'Asa · Jailer', 'Faze · Originality', 'Destiny\'s Child · Say My Name', 'Usher · Yeah!', 'Beyoncé · Crazy in Love',
-  'Backstreet Boys · I Want It That Way', 'Brandy and Monica · The Boy Is Mine', 'Westlife · My Love', 'Shaggy · It Wasn\'t Me',
-  'Fugees · Killing Me Softly', 'Boyz II Men · End of the Road', 'Craig David · 7 Days', 'Sean Paul · Get Busy', 'Aaliyah · Try Again',
+// 2026 in moments: checked against news reports, nothing partisan, no tragedies.
+// h = the headline everyone sees, q = the question, n = background for the host only
+const MOMENTS = [
+  { m: 'January', h: 'Behind the Scenes passes ₦2 billion', q: 'What was the last Nollywood film you paid to see in a cinema, and was it worth it?', n: "Funke Akindele's film opened in December 2025 and became the first Nollywood title past ₦2bn at the Nigerian box office." },
+  { m: 'January', h: 'The Super Eagles take bronze at AFCON', q: 'Was third place a win, or a disappointment?', n: 'Beat Egypt 4–2 on penalties in Casablanca on 17 January; Nwabali saved two. Nigeria scored 14 goals, the most of any team. Senegal beat Morocco in the final.' },
+  { m: 'January', h: "Hilda Baci's third Guinness World Record", q: 'If you went for a world record, what would it be?', n: 'Confirmed 21 January, from her September 2025 giant pot of jollof.' },
+  { m: 'January', h: 'Fela gets a Grammy for lifetime achievement', q: 'Which Nigerian artist alive today will be honoured like this in 30 years?', n: 'First African musician to receive it. In November he and Sade were inducted into the Rock & Roll Hall of Fame.' },
+  { m: 'February', h: "My Father's Shadow wins a BAFTA", q: 'Made abroad by Nigerians, about Nigeria: is it a Nigerian film?', n: 'Akinola Davies Jr. and Wale Davies won Outstanding Debut. It went on to win Best Movie among five AMVCAs, and the "is it Nigerian?" argument ran all year.' },
+  { m: 'April', h: 'Four astronauts fly round the moon', q: "There's a free seat on the next one. Do you go?", n: 'Artemis II: the first crewed moon trip in more than 50 years, farther from Earth than anyone had been, and views of the far side. Splashdown 10 April.' },
+  { m: 'April', h: 'Davido plays Coachella', q: 'Afrobeats on the biggest stages in the world: still exciting, or normal now?', n: 'His Coachella debut.' },
+  { m: 'April', h: 'Burna Boy, Wizkid and the Obi\'s House fight', q: 'Do celebrity feuds make you listen to them more, or less?', n: "Started with a clash with DJ Tunez at Obi's House in Lagos; DJs briefly dropped Burna from their playlists. On 22 December Davido brought Burna on stage at Flytime Fest." },
+  { m: 'May', h: 'Burna Boy and Shakira sing the World Cup song', q: 'Dai Dai or Waka Waka?', n: 'Released 14 May. Shakira also co-headlined the first ever World Cup final halftime show.' },
+  { m: 'May', h: 'Asake owns the year on Spotify', q: 'What was your most-played song of 2026? The truth, not the cool answer.', n: "His album M$NEY came out in May. He was Spotify Nigeria's most-streamed artiste, with seven of the ten most-streamed Nigerian tracks." },
+  { m: 'July', h: 'Spain win the World Cup, Messi bows out', q: 'With Nigeria not there, who did you support, and why?', n: 'Spain beat Argentina 1–0 after extra time on 19 July. The Super Eagles had missed out on qualifying.' },
+  { m: 'July', h: 'Phyna beats Nkechi Blessing in the ring', q: 'Would you get into a boxing ring for ₦50 million?', n: 'Celebrity boxing took off this year; Phyna reportedly took home ₦50m.' },
+  { m: 'August', h: 'Peller and Jarvis get married', q: 'How many weddings did you go to this year, and which one was the best?', n: 'Traditional wedding on 1 August, white wedding on 8 August, both in Lagos. Zlatan, L.A.X and Tochi Wigwe all married later in the year.' },
+  { m: 'September', h: '51,000 people watch one film at Tafawa Balewa Square', q: 'Your ideal cinema night: a crowd of thousands, or your own sofa?', n: "Nora Awolowo's Black Market, screened as a bid for the Guinness record for the largest film audience in one place." },
+  { m: 'October', h: 'A thrifter from Lagos walks for Chanel in Paris', q: 'Okrika: proud thrifter, or never?', n: "Rachael Ojuromi, 22, walked Chanel's show at the Grand Palais after stylist Debby Fasingha's thrifted recreations of Chanel looks caught the designer's eye." },
+  { m: 'November', h: 'The Flamingos win the World Cup', q: 'Did you know it was on? Why do our women keep winning more than our men?', n: 'Nigeria beat Japan 2–1 in the U-17 Women\'s World Cup final in Rabat on 7 November, the first African country to win it.' },
+  { m: 'December', h: 'The grid goes down twice in a day', q: 'Have you gone solar yet, and was it worth the money?', n: 'Two nationwide collapses within 24 hours in December, after two in January. Homes and businesses kept moving to solar.' },
+  { m: 'December', h: 'Children of Blood and Bone premieres in Lagos', q: 'A Hollywood world premiere at the National Theatre. Sign of things to come?', n: "Tomi Adeyemi's novel, directed by Gina Prince-Bythewood; premiered 8 December, in cinemas January 2027." },
 ]
 
 const oneTable = {
@@ -144,17 +160,16 @@ const oneTable = {
         'Ludo and Jenga in the lounge for arrivals only.',
         'Have Adegbemisola and one lively alumnus there by 3:45; three early guests in a quiet room is the weak spot.',
         'Nudge people to send their 2026 story as they arrive. The count shows on this screen.',
-        'If fewer than six people are in by 5:15, jump to Dinner and play Name that tune after it.',
+        'If fewer than six people are in by 5:15, jump to Dinner and do the year in moments after it.',
       ],
       links: ['playlist'],
     },
     {
-      title: 'Name that tune', at: '5:15pm', mins: 40,
-      phone: 'Two teams. Five seconds of a song; first team to name it scores. An extra point if your team sings the next line.',
-      screen: { kind: 'words', head: 'Name that tune', sub: 'Five seconds. Name it, then sing the next line for a bonus' },
-      music: 'Pause the playlist. Play each song from its own Spotify page, five seconds at a time.',
-      notes: ['Split the room down the middle; alumni and guests mixed on both sides.', 'You keep score out loud. First to ten wins.'],
-      list: { label: 'Songs, oldest Naija first', items: SONGS },
+      title: 'The year in moments', at: '5:15pm', mins: 40, moments: MOMENTS,
+      phone: "The year that was. One moment at a time; give it a minute or two, then we move on.",
+      screen: { kind: 'moment' },
+      music: 'Playlist low, under the talk.',
+      notes: ['Read the headline, ask the question, let it run a minute or two. Skip any that fall flat.', 'There are 18; ten or twelve with good talk fills the time.'],
     },
     {
       title: 'Welcome and dinner', at: '6:00pm', mins: 25,
@@ -178,7 +193,7 @@ const oneTable = {
       music: 'Tap Calm Down by Rema. The loudest part of the night.',
       notes: [
         'Open the Fishbowl page on one phone and hand it to the first player. It keeps the score and the 60-second turns.',
-        'Same two teams as Name that tune, or swap people over if one side ran away with it.',
+        'Split the table into two teams, alumni and guests mixed on both sides.',
       ],
       links: ['fishbowl'],
       list: { label: 'In your pocket if energy dips: This or That, by show of hands', items: THIS_OR_THAT.map(([a, b]) => `${a}  or  ${b}`) },
