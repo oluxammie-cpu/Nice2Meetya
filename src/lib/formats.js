@@ -187,7 +187,7 @@ const oneTable = {
     {
       title: 'Whose 2026 was this?', at: '6:25pm', mins: 30, read: 'story2026', prompt: ROUND_Q,
       phone: 'Sam reads a story from someone at the table. Guess whose year it was; the owner owns up after the guesses.',
-      screen: { kind: 'words', head: 'Whose 2026 was this?', sub: 'Guess first. The owner owns up after' },
+      screen: { kind: 'story', head: 'Whose 2026 was this?' },
       music: 'Low.',
       notes: ['Read each story, take three or four guesses, then let the owner own up and tell the rest.', 'When you run out, put the question on their phones to the whole table.'],
     },

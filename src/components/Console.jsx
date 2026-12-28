@@ -85,7 +85,7 @@ export default function Console({ event, setEvent, guests, openSetup }) {
           <p className={c.ran}>{started ? `${ran} min in${cue.mins ? ` of ${cue.mins}` : ''}` : 'Not started'}{over ? <b> · {over} min over</b> : null}</p>
           {cue.music && <p className={c.music}>♪ {cue.music}</p>}
           {ready.length > 0 && <div className={c.links}>{ready.map(k => <a key={k} className={c.link} href={all[k]} target="_blank" rel="noreferrer">{LINK[k]}</a>)}</div>}
-          {cue.read && <Stories poll={cue.read} hostCode={event.host_code} />}
+          {cue.read && <Stories poll={cue.read} hostCode={event.host_code} k={qi} busy={busy} go={k => write({ poll_index: k })} />}
           {cue.moments && (() => { const mo = cue.moments[Math.min(qi, cue.moments.length - 1)]; return (
             <div className={c.story}>
               <p className={c.label}>Moment {Math.min(qi, cue.moments.length - 1) + 1} of {cue.moments.length} · {mo.m}</p>
@@ -191,27 +191,25 @@ export default function Console({ event, setEvent, guests, openSetup }) {
   )
 }
 
-// The 2026 stories, one at a time, in a random order, with no names
-function Stories({ poll, hostCode }) {
+// The 2026 stories, one at a time, in a fixed shuffled order shared with the screen and phones
+function Stories({ poll, hostCode, k, go, busy }) {
   const [list, setList] = useState(null)
-  const [k, setK] = useState(0)
   async function pull() {
     const { data } = await supabase.rpc('poll_answers', { p_poll: poll, p_host: hostCode || '' })
-    const a = (data || []).map(r => r.answer)
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
-    setList(a); setK(0)
+    setList((data || []).map(r => r.answer))
   }
   useEffect(() => { pull() }, [poll]) // eslint-disable-line
   if (!list) return <p className={c.ran}>Loading the stories…</p>
   if (!list.length) return <><p className={c.label}>The stories</p><p className={c.ran}>None in yet. <button className={c.small} onClick={pull}>Check again</button></p></>
+  const i = Math.min(k, list.length - 1)
   return (
     <div className={c.story}>
-      <p className={c.label}>Story {k + 1} of {list.length}</p>
-      <p className={c.storyText}>{list[k]}</p>
+      <p className={c.label}>Story {i + 1} of {list.length} · on the screen and every phone</p>
+      <p className={c.storyText}>{list[i]}</p>
       <div className={c.row}>
-        {k > 0 && <button className={c.small} onClick={() => setK(k - 1)}>Previous</button>}
-        {k < list.length - 1 && <button className={`${c.small} ${c.on}`} onClick={() => setK(k + 1)}>Next story</button>}
-        <button className={c.small} onClick={pull}>Shuffle and add late ones</button>
+        {i > 0 && <button className={c.small} disabled={busy} onClick={() => go(i - 1)}>Previous</button>}
+        {i < list.length - 1 && <button className={`${c.small} ${c.on}`} disabled={busy} onClick={() => go(i + 1)}>Next story</button>}
+        <button className={c.small} onClick={pull}>Add late ones</button>
       </div>
     </div>
   )

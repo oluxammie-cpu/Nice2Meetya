@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { formatOf, pollKey, momentKey } from '../lib/formats.js'
-import { castVote } from '../lib/polls.js'
+import { castVote, useStory } from '../lib/polls.js'
 import styles from './GuestView.module.css'
 
 const DEFAULT_GROUPS = ['Onyx', 'Amber', 'Ivory', 'Pearl', 'Sage', 'Ruby']
@@ -85,6 +85,19 @@ function PollCard({ cue, event }) {
         </div>
       </>}
       {err && <p className={styles.lookupErr}>{err}</p>}
+    </div>
+  )
+}
+
+// The story Sam is reading out; no names
+function StoryCard({ cue, event }) {
+  const st = useStory(cue.read, event.poll_index || 0)
+  if (!st) return null
+  return (
+    <div className={styles.pollCard}>
+      <p className={styles.mentiLabel}>Whose 2026 was this? · {Math.min((event.poll_index || 0) + 1, st.total)} of {st.total}</p>
+      <p className={styles.pollQ}>“{st.text}”</p>
+      <p className={styles.pollNote}>Guess first. The owner owns up after.</p>
     </div>
   )
 }
@@ -321,6 +334,7 @@ export default function GuestView() {
 
         {/* TONIGHT'S VOTE */}
         {format.cues[step].poll && <PollCard cue={format.cues[step]} event={event} />}
+        {format.cues[step].read && <StoryCard cue={format.cues[step]} event={event} />}
         {format.cues[step].moments && <MomentCard cue={format.cues[step]} event={event} name={myFirstName} />}
 
         {/* GROUP CARD — shown after lookup */}
