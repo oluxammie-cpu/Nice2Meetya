@@ -165,6 +165,13 @@ export default function ScreenView() {
 
         {kind === 'poll' && cue.poll && <ScreenPoll cue={cue} ev={ev} />}
 
+        {kind === 'moment' && cue.moments && (() => { const mo = cue.moments[Math.min(ev.poll_index || 0, cue.moments.length - 1)]; return (
+          <div className={s.words} key={mo.h}>
+            <p className={s.eyebrow}>2026 · {mo.m}</p>
+            <h1 className={s.big} style={{ fontSize: 'clamp(48px, 6vw, 120px)' }}>{mo.h}</h1>
+            <p className={s.prompt} style={{ fontSize: 'clamp(26px, 3vw, 56px)', marginTop: '5vh', color: 'var(--gold-light)' }}>{mo.q}</p>
+          </div>) })()}
+
         {kind === 'menti' && (ev.menti_embed ? (
           <iframe className={s.embed} src={ev.menti_embed} title="Mentimeter" allow="fullscreen" />
         ) : (

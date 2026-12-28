@@ -85,6 +85,17 @@ export default function Console({ event, setEvent, guests, openSetup }) {
           {cue.music && <p className={c.music}>♪ {cue.music}</p>}
           {ready.length > 0 && <div className={c.links}>{ready.map(k => <a key={k} className={c.link} href={all[k]} target="_blank" rel="noreferrer">{LINK[k]}</a>)}</div>}
           {cue.read && <Stories poll={cue.read} hostCode={event.host_code} />}
+          {cue.moments && (() => { const mo = cue.moments[Math.min(qi, cue.moments.length - 1)]; return (
+            <div className={c.story}>
+              <p className={c.label}>Moment {Math.min(qi, cue.moments.length - 1) + 1} of {cue.moments.length} · {mo.m}</p>
+              <p className={c.storyText}>{mo.h}</p>
+              <p className={c.prompt} style={{ margin: '0 0 12px' }}>{mo.q}</p>
+              <p className={c.ran} style={{ margin: '0 0 14px' }}>{mo.n}</p>
+              <div className={c.row}>
+                {qi > 0 && <button className={c.small} disabled={busy} onClick={() => write({ poll_index: qi - 1 })}>Previous</button>}
+                {qi < cue.moments.length - 1 && <button className={`${c.small} ${c.on}`} disabled={busy} onClick={() => write({ poll_index: qi + 1 })}>Next moment</button>}
+              </div>
+            </div>) })()}
           {cue.script && <><p className={c.label}>Say something like</p><p className={c.script}>{cue.script}</p></>}
           {cue.prompt && <><p className={c.label}>On every phone and the screen</p><p className={c.prompt}>{cue.prompt}</p></>}
           {cue.list && <><p className={c.label}>{cue.list.label}</p><ol className={c.list}>{cue.list.items.map((t, k) => <li key={k}>{t}</li>)}</ol></>}

@@ -282,6 +282,12 @@ export default function GuestView() {
 
         {/* TONIGHT'S VOTE */}
         {format.cues[step].poll && <PollCard cue={format.cues[step]} event={event} />}
+        {format.cues[step].moments && (() => { const ms = format.cues[step].moments, mo = ms[Math.min(event.poll_index || 0, ms.length - 1)]; return (
+          <div className={styles.pollCard}>
+            <p className={styles.mentiLabel}>2026 · {mo.m}</p>
+            <p className={styles.pollQ}>{mo.h}</p>
+            <p className={styles.pollMine} style={{ fontSize: 22 }}>{mo.q}</p>
+          </div>) })()}
 
         {/* GROUP CARD — shown after lookup */}
         {searched && myData && (
