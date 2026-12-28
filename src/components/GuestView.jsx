@@ -52,7 +52,15 @@ function PollCard({ cue, event }) {
   const pair = p.kind === 'pairs' ? p.items[Math.min(event.poll_index || 0, p.items.length - 1)] : null
   return (
     <div className={styles.pollCard}>
-      <p className={styles.mentiLabel}>{p.kind === 'pairs' ? `This or That · ${(event.poll_index || 0) + 1} of ${p.items.length}` : 'Your vote'}</p>
+      <p className={styles.mentiLabel}>{p.kind === 'pairs' ? `This or That · ${(event.poll_index || 0) + 1} of ${p.items.length}` : p.kind === 'story' ? 'Your 2026' : 'Your vote'}</p>
+      {p.kind === 'story' && (mine && !editing ? <>
+        <p className={styles.pollQ}>Your story is in.</p>
+        <p className={styles.pollNote}>Sam reads them out after dinner, without names. <button className={styles.pollLink} onClick={() => { setWord(mine); setEditing(true) }}>Change it</button></p>
+      </> : <>
+        <p className={styles.pollNote} style={{ marginBottom: 10 }}>{p.q}</p>
+        <textarea className={styles.pollText} rows={4} maxLength={240} value={word} placeholder="This year I…" onChange={e => setWord(e.target.value)} />
+        <button className={styles.btnGold} disabled={!word.trim()} onClick={() => vote(word.trim())}>Send to Sam</button>
+      </>)}
       {p.kind === 'word' && (mine && !editing ? <>
         <p className={styles.pollQ}>{p.q}</p>
         <p className={styles.pollMine}>“{mine}”</p>
@@ -228,7 +236,7 @@ export default function GuestView() {
   const myGroupIndex = myData ? myData[`round${round}_table`] : null
   const myGroup      = myGroupIndex ? (groupNames[myGroupIndex - 1] || `Group ${myGroupIndex}`) : null
   const myFirstName  = myData ? myData.name.split(' ')[0] : ''
-  const gs           = myGroup ? (GROUP_STYLE[myGroup] || { bg: 'rgba(201,168,76,0.1)', border: 'rgba(201,168,76,0.5)', color: '#C9A84C' }) : null
+  const gs           = myGroup && groupNames.length > 1 ? (GROUP_STYLE[myGroup] || { bg: 'rgba(201,168,76,0.1)', border: 'rgba(201,168,76,0.5)', color: '#C9A84C' }) : null
 
   return (
     <div className={styles.page}>
@@ -237,7 +245,7 @@ export default function GuestView() {
       <div className={styles.phaseBanner}>{phase.name}</div>
 
       {/* PERSISTENT GROUP BADGE — shows once searched, stays visible always */}
-      {searched && myData && myGroup && (
+      {searched && myData && myGroup && groupNames.length > 1 && (
         <div className={styles.groupBadgeBar} style={{ borderBottomColor: gs?.color || '#C9A84C' }}>
           <span className={styles.groupBadgeLabel}>Round {round}</span>
           <span className={styles.groupBadgeName} style={{ color: gs?.color || '#C9A84C' }}>
@@ -283,13 +291,19 @@ export default function GuestView() {
               style={gs ? { background: gs.bg, borderColor: gs.border } : {}}
             >
               <div className={styles.groupCardBar} style={gs ? { background: gs.color } : {}} />
-              <p className={styles.groupEyebrow}>Round {round} — Your Group</p>
-              <div className={styles.groupName} style={gs ? { color: gs.color } : {}}>
-                {myGroup || '—'}
-              </div>
-              <p className={styles.groupNote}>
-                Welcome, {myFirstName}. Find your group and settle in.
-              </p>
+              {groupNames.length > 1 ? <>
+                <p className={styles.groupEyebrow}>Round {round} — Your Group</p>
+                <div className={styles.groupName} style={gs ? { color: gs.color } : {}}>
+                  {myGroup || '—'}
+                </div>
+                <p className={styles.groupNote}>
+                  Welcome, {myFirstName}. Find your group and settle in.
+                </p>
+              </> : <>
+                <p className={styles.groupEyebrow}>Welcome</p>
+                <div className={styles.groupName} style={{ color: '#C9A84C' }}>{myFirstName}</div>
+                <p className={styles.groupNote}>One table tonight. Sit across from whoever brought you, with someone new beside you.</p>
+              </>}
               <button className={styles.btnGhost} onClick={clearGuest}>
                 Not you?
               </button>

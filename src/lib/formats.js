@@ -8,7 +8,8 @@
 //   screen                    { kind: join | words | prompt | poll | menti | commit | close, head, sub }
 //   round                     table round (1-3); omitted keeps the current round
 //   prompt                    pushed to phones and the screen; omitted clears it
-//   poll                      our own vote: { id, kind: word | pairs | choice, q, items, compare }
+//   poll                      our own vote: { id, kind: word | pairs | choice | story, q, items, compare }
+//   read                      a story poll whose answers the host reads out, one at a time
 //   menti, commit             show the Mentimeter button / the commitment card on phones
 //   timer                     minutes; starts on Go
 //   music, script, notes, list, links   host only
@@ -121,6 +122,106 @@ const reunion = {
   ],
 }
 
+const SONGS = [
+  '2Baba · African Queen', 'P-Square · Do Me', 'Styl-Plus · Olufunmi', "D'banj · Why Me", 'Sound Sultan · Jagbajantis',
+  'Lagbaja · Konko Below', 'Wande Coal · Bumper to Bumper', 'Timaya · Plantain Boy', "D'banj · Tongolo", 'P-Square · Bizzy Body',
+  'Asa · Jailer', 'Faze · Originality', 'Destiny\'s Child · Say My Name', 'Usher · Yeah!', 'Beyoncé · Crazy in Love',
+  'Backstreet Boys · I Want It That Way', 'Brandy and Monica · The Boy Is Mine', 'Westlife · My Love', 'Shaggy · It Wasn\'t Me',
+  'Fugees · Killing Me Softly', 'Boyz II Men · End of the Road', 'Craig David · 7 Days', 'Sean Paul · Get Busy', 'Aaliyah · Try Again',
+]
+
+const oneTable = {
+  key: 'onetable',
+  name: 'The Reunion · one table',
+  cues: [
+    {
+      title: 'Arrival', at: '4:00pm', mins: 75, round: 1,
+      poll: { id: 'story2026', kind: 'story', q: 'One true, surprising thing from your 2026 that you\'re happy to have read out. Leave your name off; the table will guess.' },
+      phone: 'Settle in, pick up a game and say hello. Before dinner, send Sam one thing from your year, at the top of this page.',
+      screen: { kind: 'join', head: 'Welcome to The Reunion' },
+      music: "Start the playlist from Mary's Boy Child. Low.",
+      notes: [
+        'Ludo and Jenga in the lounge for arrivals only.',
+        'Have Adegbemisola and one lively alumnus there by 3:45; three early guests in a quiet room is the weak spot.',
+        'Nudge people to send their 2026 story as they arrive. The count shows on this screen.',
+        'If fewer than six people are in by 5:15, jump to Dinner and play Name that tune after it.',
+      ],
+      links: ['playlist'],
+    },
+    {
+      title: 'Name that tune', at: '5:15pm', mins: 40,
+      phone: 'Two teams. Five seconds of a song; first team to name it scores. An extra point if your team sings the next line.',
+      screen: { kind: 'words', head: 'Name that tune', sub: 'Five seconds. Name it, then sing the next line for a bonus' },
+      music: 'Pause the playlist. Play each song from its own Spotify page, five seconds at a time.',
+      notes: ['Split the room down the middle; alumni and guests mixed on both sides.', 'You keep score out loud. First to ten wins.'],
+      list: { label: 'Songs, oldest Naija first', items: SONGS },
+    },
+    {
+      title: 'Welcome and dinner', at: '6:00pm', mins: 25,
+      phone: 'Food is here. Sam is saying a few words first; phones down for a minute.',
+      screen: { kind: 'words', head: 'Good evening', sub: 'The Reunion · 2026' },
+      music: 'Dip under your voice, then Essence by Wizkid, warm.',
+      script: "Good evening, everyone, and thank you for showing up; for many of us 2026 was a lot, and getting here is its own small win. If you last came when this was a game night, welcome back; tonight you'll see what an evening with us looks like now. There's no programme to sit through - eat well, meet someone new and let your hair down.",
+      notes: ['All food served at once.', 'Guests sit across from whoever brought them, with someone new beside them.'],
+    },
+    {
+      title: 'Whose 2026 was this?', at: '6:25pm', mins: 30, read: 'story2026', prompt: ROUND_Q,
+      phone: 'Sam reads a story from someone at the table. Guess whose year it was; the owner owns up after the guesses.',
+      screen: { kind: 'words', head: 'Whose 2026 was this?', sub: 'Guess first. The owner owns up after' },
+      music: 'Low.',
+      notes: ['Read each story, take three or four guesses, then let the owner own up and tell the rest.', 'When you run out, put the question on their phones to the whole table.'],
+    },
+    {
+      title: 'Fishbowl', at: '6:55pm', mins: 30,
+      phone: 'Two teams, one phone passed round. Round 1: describe it. Round 2: one word only. Round 3: act it out. Same list each round.',
+      screen: { kind: 'words', head: 'Fishbowl', sub: 'Round 1 describe it · Round 2 one word · Round 3 act it out' },
+      music: 'Tap Calm Down by Rema. The loudest part of the night.',
+      notes: [
+        'Open the Fishbowl page on one phone and hand it to the first player. It keeps the score and the 60-second turns.',
+        'Same two teams as Name that tune, or swap people over if one side ran away with it.',
+      ],
+      links: ['fishbowl'],
+      list: { label: 'In your pocket if energy dips: This or That, by show of hands', items: THIS_OR_THAT.map(([a, b]) => `${a}  or  ${b}`) },
+    },
+    {
+      title: 'Spies, reveal yourselves', at: '7:25pm', mins: 15,
+      phone: 'Some of you had a secret mission tonight. Time to own up.',
+      screen: { kind: 'words', head: 'Spies, reveal yourselves', sub: 'Who had a mission, and did you pull it off?' },
+      music: 'Down a notch.',
+      notes: ['One mission each tonight, so go round the whole table.'],
+    },
+    {
+      title: 'Toasts', at: '7:40pm', mins: 15,
+      phone: "One toast each: to someone at this table, or a win from your year you're proud of.",
+      screen: { kind: 'words', head: 'Raise a glass', sub: 'To someone at this table, or a win from your year' },
+      music: 'Tap Ire by Adekunle Gold, then fade under each toast.',
+      notes: ['You go first and keep it short; that sets the length for everyone.'],
+    },
+    {
+      title: '2027 commitments', at: '7:55pm', mins: 10, commit: true,
+      phone: 'Write your 2027 commitment below. It locks on your phone; nobody else can read it, not even us.',
+      screen: { kind: 'commit' },
+      music: 'Tap Abusey Junction by Kokoroko. Close to silence.',
+      notes: ['They finish "By next December, I will have…" and confirm their phone number.', 'Remind them to send themselves the key on WhatsApp when the page asks.'],
+    },
+    {
+      title: 'Closing word', at: '8:05pm', mins: 5,
+      phone: 'Seats for our first edition of 2027 open on 1 March, and you hear first.',
+      screen: { kind: 'words', head: 'See you in Q1', sub: 'Seats open 1 March · you hear first' },
+      music: "Silence for your words, then Cobhams' Ordinary People, softly.",
+      script: "Before we let the night go, thank you. Whatever 2026 asked of you, you made it here, and that counts for something. What you wrote tonight is yours alone; we'll check in on it at each edition and you'll look back on it next December. Our first edition of 2027 comes up in the first quarter, and seats open on the 1st of March; everyone at this table hears first, so keep an eye out. Stay as long as you like - the night is yours.",
+    },
+    {
+      title: 'Lounge and the door', at: '8:10pm', mins: 0,
+      phone: 'The night is yours. Join the after-room on WhatsApp below, and pick up your notebook and invitation at the door.',
+      screen: { kind: 'close' },
+      music: 'Low and easy to What a Wonderful World.',
+      notes: ['Every person leaves with the notebook and the invitation card.', 'Thank people by name as they go.', 'Later tonight: Reunion page, Setup, "Add guests to the list".'],
+      links: ['afterroom'],
+    },
+  ],
+}
+
 // The quarterly evening as it has run so far; the existing phases become cues
 const SCREEN = ['join', 'menti', 'prompt', 'prompt', 'words', 'prompt', 'words', 'words', 'close']
 const ROUND = [1, 1, 2, 2, 2, 3, 3, 3, 3]
@@ -134,12 +235,12 @@ const classic = {
   })),
 }
 
-export const FORMATS = { reunion, classic }
-export const FORMAT_LIST = [reunion, classic]
+export const FORMATS = { onetable: oneTable, reunion, classic }
+export const FORMAT_LIST = [oneTable, reunion, classic]
 
 export function formatOf(event) {
   if (event?.format && FORMATS[event.format]) return FORMATS[event.format]
-  return /reunion/i.test(event?.edition || '') ? reunion : classic
+  return /reunion/i.test(event?.edition || '') ? oneTable : classic
 }
 
 export function cueOf(event) {

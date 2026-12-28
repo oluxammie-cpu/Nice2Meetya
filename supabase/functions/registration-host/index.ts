@@ -118,7 +118,7 @@ async function sendCheckins(label: string) {
 // The Reunion's live room runs on the quarterly tools: one active event, guests with tables per Round,
 // spies, prompts. Setting it up archives whatever event is live, then seats everyone who has paid.
 const LIVE_NAME = 'The Reunion \u00b7 Live room'
-const LIVE_GROUPS = ['Exhale', 'Recharge', 'Thrive']
+const LIVE_GROUPS = ['The table']
 const LIVE_MISSIONS = [
   { title: 'The New Thing', brief: 'Find someone who started something new in 2026 and get the whole story in under two minutes.' },
   { title: 'The Quiet Plan', brief: "Learn one person's plan for 2027 without telling them yours." },
