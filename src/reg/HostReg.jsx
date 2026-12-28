@@ -172,8 +172,16 @@ function Invites({ data, act }) {
     return { a, inv, paid }
   }).filter(x => x.inv?.sent_at && !x.paid)
     .sort((x, y) => new Date(lastReach(x.inv)) - new Date(lastReach(y.inv))), [data])
-  const [chasing, setChasing] = useState(null) // index into the queue while following up
-  const current = chasing !== null ? toChase[chasing] : null
+  // The queue is fixed when you start, so reminding someone (which moves them to the back) never skips the next person
+  const [queue, setQueue] = useState(null) // invite ids, in order
+  const [chasing, setChasing] = useState(null) // position in that queue
+  const current = (() => {
+    if (chasing === null || !queue) return null
+    const inv = data.invites.find(i => i.id === queue[chasing])
+    const a = inv && data.alumni.find(x => x.id === inv.alumni_id)
+    return inv && a ? { a, inv } : null
+  })()
+  const next = () => setChasing(i => (i + 1 < queue.length ? i + 1 : null))
 
   const [file, setFile] = useState(null) // { name, people, scientific }
 
@@ -245,19 +253,19 @@ function Invites({ data, act }) {
     {toChase.length > 0 && chasing === null && (
       <div className={s.follow}>
         <span><b>{toChase.length}</b> {toChase.length === 1 ? "hasn't" : "haven't"} confirmed since you sent the invite</span>
-        <button className="btn btn-gold btn-sm" onClick={() => setChasing(0)}>Follow up</button>
+        <button className="btn btn-gold btn-sm" onClick={() => { setQueue(toChase.map(x => x.inv.id)); setChasing(0) }}>Follow up</button>
       </div>
     )}
     {current && (
       <div className={s.chase}>
-        <p className={s.chaseStep}>{chasing + 1} of {toChase.length}</p>
+        <p className={s.chaseStep}>{chasing + 1} of {queue.length}</p>
         <p className={s.chaseName}>{current.a.name}</p>
         <p className={s.meta}>Last reached {shortDate(lastReach(current.inv))}{current.inv.reminders ? ` · reminded ${current.inv.reminders}×` : ''}</p>
         <div className={s.pasteActions}>
           <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer"
              href={waLink(reminderText(first(current.a.name), data.edition, alumniLink(current.inv.token), from), current.a.phone)}
-             onClick={() => { act('mark_contact', { invite_id: current.inv.id, kind: 'reminded' }); setChasing(i => (i + 1 < toChase.length ? i + 1 : null)) }}>Send reminder</a>
-          <button className="btn btn-ghost btn-sm" onClick={() => setChasing(i => (i + 1 < toChase.length ? i + 1 : null))}>Skip</button>
+             onClick={() => { act('mark_contact', { invite_id: current.inv.id, kind: 'reminded' }); next() }}>Send reminder</a>
+          <button className="btn btn-ghost btn-sm" onClick={next}>Skip</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setChasing(null)}>Done</button>
         </div>
       </div>
