@@ -569,7 +569,7 @@ export default function HostView() {
         ))}
 
         <div className={styles.sidebarDivider} />
-        <a className={styles.navItem} href="/screen" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+        <a className={styles.navItem} href={`/screen?k=${(event.host_code || "").slice(0, 6)}`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
           <span className={styles.navIcon}>⊡</span> Screen link
         </a>
         <a className={styles.navItem} href="/host" style={{ textDecoration: 'none' }}>

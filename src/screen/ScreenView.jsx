@@ -151,9 +151,17 @@ export default function ScreenView() {
   const [missing, setMissing] = useState(false)
   const [now, setNow] = useState(Date.now())
 
+  // The guest code is not public: the screen gets it with the short key in its link from the console
+  const [code, setCode] = useState('')
+  useEffect(() => {
+    let k = new URLSearchParams(window.location.search).get('k')
+    try { if (k) localStorage.setItem('n2my_screen_key', k); else k = localStorage.getItem('n2my_screen_key') } catch {}
+    if (k) supabase.rpc('screen_code', { p_key: k }).then(({ data }) => setCode(data || ''))
+  }, [ev?.id])
+
   async function load() {
     const { data } = await supabase.from('events')
-      .select('id, edition, guest_code, format, current_phase, current_prompt, timer_ends_at, menti_active, menti_link, menti_embed, whatsapp_link, poll_index, reveal')
+      .select('id, edition, format, current_phase, current_prompt, timer_ends_at, menti_active, menti_link, menti_embed, whatsapp_link, poll_index, reveal')
       .eq('active', true).maybeSingle()
     setEv(data); setMissing(!data)
   }
@@ -197,11 +205,11 @@ export default function ScreenView() {
               <h1 className={s.head}>{cue.screen.head || 'Welcome'}</h1>
               <p className={s.step}>Scan the code, or go to <b>{SITE}</b></p>
               <p className={s.step}>Tonight's code</p>
-              <p className={s.code}>{ev.guest_code}</p>
+              {code ? <p className={s.code}>{code}</p> : <p className={s.step}>Open this screen from the Screen link on the host's console to show the code.</p>}
               <p className={s.step}>Then find your name to see your group</p>
               {ev.menti_active && mentiCode && <p className={s.aside}>And give us your year in one word: menti.com · {mentiCode}</p>}
             </div>
-            <QR text={`https://${SITE}/?code=${encodeURIComponent(ev.guest_code || '')}`} />
+            {code && <QR text={`https://${SITE}/?code=${encodeURIComponent(code)}`} />}
           </div>
         )}
 

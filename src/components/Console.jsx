@@ -74,7 +74,7 @@ export default function Console({ event, setEvent, guests, openSetup }) {
         <span className={c.fact}>Code <b>{event.guest_code}</b></span>
         <span className={c.fact}>{guests.length} guests</span>
         <span className={c.sp} />
-        <a className={c.plain} href="/screen" target="_blank" rel="noreferrer">Screen link</a>
+        <a className={c.plain} href={`/screen?k=${(event.host_code || '').slice(0, 6)}`} target="_blank" rel="noreferrer" title="Open this on the TV or laptop">Screen: maisondeslesnobles.com/screen?k={(event.host_code || '').slice(0, 6)}</a>
         <button className={c.plain} onClick={openSetup}>Setup</button>
       </header>
 
