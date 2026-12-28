@@ -264,7 +264,14 @@ function Invites({ data, act }) {
         <div className={s.pasteActions}>
           <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer"
              href={waLink(reminderText(first(current.a.name), data.edition, alumniLink(current.inv.token), from), current.a.phone)}
-             onClick={() => { act('mark_contact', { invite_id: current.inv.id, kind: 'reminded' }); next() }}>Send reminder</a>
+             onClick={e => {
+               // Open WhatsApp for this person first; only then move the card on, or the link would already point at the next name
+               e.preventDefault()
+               const url = e.currentTarget.href
+               window.open(url, '_blank', 'noopener')
+               act('mark_contact', { invite_id: current.inv.id, kind: 'reminded' })
+               setTimeout(next, 500)
+             }}>Send reminder</a>
           <button className="btn btn-ghost btn-sm" onClick={next}>Skip</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setChasing(null)}>Done</button>
         </div>
