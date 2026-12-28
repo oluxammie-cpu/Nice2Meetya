@@ -1,0 +1,50 @@
+.page { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% -20%, #1c1a14 0%, #0A0A0A 60%); color: #fff; display: flex; flex-direction: column; padding: 4vh 5vw; box-sizing: border-box; cursor: none; overflow: hidden; }
+.wait { margin: auto; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 3vw; color: var(--white-35); }
+
+.top { display: flex; justify-content: space-between; align-items: center; }
+.brand { font-family: 'Bebas Neue', sans-serif; font-size: clamp(20px, 2vw, 36px); letter-spacing: 0.08em; }
+.brand b { color: var(--gold); font-weight: 400; }
+.timer { font-family: 'Bebas Neue', sans-serif; font-size: clamp(40px, 5vw, 96px); letter-spacing: 0.04em; line-height: 1; color: var(--gold-light); }
+.urgent { color: #ff9c7d; }
+
+.stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; animation: rise 0.7s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.join { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 6vw; align-items: center; width: 100%; max-width: 1500px; }
+.head { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: clamp(44px, 5.6vw, 110px); line-height: 1; margin: 0 0 3vh; }
+.step { font-size: clamp(16px, 1.6vw, 30px); color: rgba(255,255,255,0.7); margin: 0 0 1vh; }
+.step b { color: #fff; font-weight: 500; }
+.code { font-family: 'Bebas Neue', sans-serif; font-size: clamp(60px, 6.6vw, 150px); letter-spacing: 0.06em; white-space: nowrap; color: var(--gold); line-height: 1; margin: 1vh 0 2vh; }
+.aside { margin: 4vh 0 0; font-size: clamp(14px, 1.3vw, 24px); color: var(--gold-light); }
+.qr { background: #fff; padding: 1.4vw; border-radius: 18px; justify-self: center; width: min(32vw, 58vh); }
+.qr svg { display: block; width: 100%; height: auto; }
+
+.words { text-align: center; max-width: 1400px; }
+.eyebrow { font-size: clamp(13px, 1.2vw, 22px); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin: 0 0 4vh; }
+.big { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: clamp(56px, 7.5vw, 150px); line-height: 1.02; margin: 0; }
+.prompt { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: clamp(40px, 5vw, 100px); line-height: 1.12; margin: 0; }
+.sub { font-size: clamp(18px, 1.9vw, 36px); color: rgba(255,255,255,0.72); margin: 3vh auto 0; max-width: 32em; line-height: 1.4; }
+.sub b { color: var(--gold-light); font-weight: 500; }
+
+.embed { width: 100%; height: 100%; border: 0; border-radius: 14px; background: #fff; }
+.band { text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(22px, 2.4vw, 44px); color: var(--gold-light); border-top: 0.5px solid var(--border-gold); padding-top: 2.4vh; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; width: 100%; max-width: 1500px; margin: 0 auto; }
+.side { border: 0.5px solid var(--white-12); border-radius: 24px; padding: 6vh 2vw; transition: border-color 0.4s, background 0.4s; }
+.win { border-color: var(--gold); background: rgba(201,168,76,0.08); }
+.sideLabel { font-family: 'Cormorant Garamond', serif; font-size: clamp(32px, 4vw, 80px); line-height: 1.05; margin: 0 0 2vh; }
+.sidePc { font-family: 'Bebas Neue', sans-serif; font-size: clamp(64px, 9vw, 180px); line-height: 1; margin: 0; color: var(--gold); }
+.total { font-size: clamp(14px, 1.3vw, 24px); color: var(--white-35); margin: 3vh 0 0; }
+
+.clouds { display: grid; grid-template-columns: 1fr 1fr; gap: 4vw; }
+.cloudBox { min-width: 0; }
+.cloud { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4em 0.9em; font-family: 'Cormorant Garamond', serif; font-size: clamp(16px, 1.7vw, 32px); line-height: 1.1; min-height: 40vh; align-content: center; }
+.cloud span { color: #fff; }
+.cloud span:first-child { color: var(--gold-light); }
+.empty { color: var(--white-35) !important; font-style: italic; }
+
+.bars { display: grid; gap: 2.4vh; text-align: left; }
+.barRow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 4.2em; gap: 2vw; align-items: center; font-size: clamp(16px, 1.7vw, 32px); }
+.barTrack { height: 1.6vh; background: var(--white-06); border-radius: 1vh; overflow: hidden; }
+.barTrack i { display: block; height: 100%; background: var(--gold); border-radius: 1vh; transition: width 0.6s ease; }
+.barRow b { font-family: 'Bebas Neue', sans-serif; font-size: 1.4em; font-weight: 400; text-align: right; color: var(--gold-light); }

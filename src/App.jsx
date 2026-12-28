@@ -3,6 +3,7 @@ import Nav from './components/Nav.jsx'
 import PublicView from './components/PublicView.jsx'
 import GateView from './components/GateView.jsx'
 import GuestView from './components/GuestView.jsx'
+import { supabase } from './lib/supabase.js'
 
 const SESSION_KEY = 'n2my_session'
 
@@ -15,6 +16,18 @@ export default function App() {
   const session                 = getSession()
   const [view, setView]         = useState(session.view === 'guest' ? 'guest' : 'public')
   const [gateMode, setGateMode] = useState('guest')
+
+  // Scanning the QR on the screen brings the code with it, so guests skip typing it
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('code')
+    if (!code) return
+    window.history.replaceState(null, '', '/')
+    supabase.rpc('check_guest_code', { code: code.toUpperCase() }).then(({ data: ok }) => {
+      if (!ok) return goGate('guest')
+      sessionStorage.setItem('n2my_guest_code', code.toUpperCase())
+      onSuccess('guest')
+    })
+  }, []) // eslint-disable-line
 
   function persist(v) {
     if (v === 'guest') {

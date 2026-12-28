@@ -5,11 +5,13 @@ import RegApp from './reg/RegApp.jsx'
 import HostReg from './reg/HostReg.jsx'
 import HostHome from './host/HostHome.jsx'
 import CommitApp from './commit/CommitApp.jsx'
+import ScreenView from './screen/ScreenView.jsx'
 import './index.css'
 
 const path = window.location.pathname
 const Root = path.startsWith('/ix') ? RegApp
            : path.startsWith('/c/') ? CommitApp
+           : path.startsWith('/screen') ? ScreenView
            : path.startsWith('/host/ix') ? HostReg
            : path.startsWith('/host') ? HostHome
            : App

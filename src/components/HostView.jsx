@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { host } from '../reg/api.js'
 import { PHASES } from '../lib/phases.js'
+import Console from './Console.jsx'
 import { optimiseRotations, roundsToAssignments, calculateCoverage } from '../lib/rotation.js'
 import styles from './HostView.module.css'
 
@@ -537,6 +538,9 @@ export default function HostView() {
     )
   }
 
+  // On the night the console takes the whole tablet; setup lives behind it
+  if (tab === 'tonight') return <Console event={event} setEvent={setEvent} guests={guests} openSetup={() => switchTab('groups')} />
+
   return (
     <div className={styles.layout}>
       <div className={styles.sidebar}>
@@ -545,7 +549,7 @@ export default function HostView() {
         <div className={styles.sidebarSection}>Tonight</div>
         <div className={`${styles.navItem} ${tab === 'tonight' ? styles.navActive : ''}`}
           onClick={() => switchTab('tonight')}>
-          <span className={styles.navIcon}>◎</span> Control Panel
+          <span className={styles.navIcon}>◎</span> Run the night
         </div>
 
         <div className={styles.sidebarSection}>Setup</div>
@@ -565,9 +569,9 @@ export default function HostView() {
         ))}
 
         <div className={styles.sidebarDivider} />
-        <div className={styles.navItem} onClick={() => setScreenMode(true)}>
-          <span className={styles.navIcon}>⊡</span> Screen Mode
-        </div>
+        <a className={styles.navItem} href="/screen" target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+          <span className={styles.navIcon}>⊡</span> Screen link
+        </a>
         <a className={styles.navItem} href="/host" style={{ textDecoration: 'none' }}>
           <span className={styles.navIcon}>←</span> All events
         </a>
@@ -582,110 +586,6 @@ export default function HostView() {
       </div>
 
       <div className={styles.main}>
-
-        {tab === 'tonight' && (
-          <div>
-            <div className={styles.pageHeader}>
-              <h2 className={styles.tabTitle}>Control Panel</h2>
-              <p className={styles.tabSub}>Run the entire evening from this screen.</p>
-            </div>
-
-            <div className={styles.commandBar}>
-              <div className={styles.commandUnit}>
-                <div className={styles.commandLabel}>Round</div>
-                <div className={styles.roundBtns}>
-                  {[1, 2, 3].map(r => (
-                    <button key={r}
-                      className={`${styles.roundBtn} ${event.current_round === r ? styles.roundBtnActive : ''}`}
-                      onClick={() => setRound(r)}>{r}</button>
-                  ))}
-                </div>
-              </div>
-
-              <div className={styles.commandUnit}>
-                <div className={styles.commandLabel}>Timer</div>
-                <div className={styles.timerRow}>
-                  {timerRunning ? (
-                    <>
-                      <div className={`${styles.timerDisplay} ${hostTimeLeft <= 30 ? styles.timerUrgent : ''}`}>
-                        {formatTime(hostTimeLeft)}
-                      </div>
-                      <button className={styles.timerStopBtn} onClick={stopTimer}>Stop</button>
-                    </>
-                  ) : (
-                    <>
-                      <input type="number" className={styles.timerInput}
-                        min={1} max={90} value={timerMins}
-                        onChange={e => setTimerMins(parseInt(e.target.value) || 10)} />
-                      <span className={styles.timerUnit}>min</span>
-                      <button className={styles.timerStartBtn} onClick={startTimer}>Start</button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className={styles.commandUnit}>
-                <div className={styles.commandLabel}>Mentimeter</div>
-                <div className={styles.mentiControls}>
-                  <button
-                    className={`${styles.mentiToggle} ${event.menti_active ? styles.mentiToggleOn : ''}`}
-                    onClick={() => toggleMenti(!event.menti_active)}>
-                    {event.menti_active ? 'Live ●' : 'Off ○'}
-                  </button>
-                  {event.menti_presenter_link && (
-                    <a
-                      href={event.menti_presenter_link}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={styles.presenterBtn}
-                    >
-                      Open Presenter View ↗
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.sectionLabel}>Phase</div>
-            <div className={styles.phaseList}>
-              {PHASES.map((p, i) => (
-                <div key={i}
-                  className={`${styles.phaseItem} ${i === event.current_phase ? styles.phaseCurrent : ''} ${i < event.current_phase ? styles.phaseDone : ''}`}
-                  onClick={() => setPhase(i)}>
-                  <div className={styles.phaseNum}>{i + 1}</div>
-                  <div className={styles.phaseInfo}>
-                    <div className={styles.phaseName}>{p.name}</div>
-                    <div className={styles.phaseDesc}>{p.desc}</div>
-                  </div>
-                  {i === event.current_phase && <div className={styles.livePill}>Live</div>}
-                  {i < event.current_phase && <div className={styles.donePill}>✓</div>}
-                </div>
-              ))}
-            </div>
-
-            <div className={styles.sectionLabel} style={{ marginTop: 28 }}>Live Prompt</div>
-            <div className={styles.promptBlock}>
-              <textarea
-                className={styles.promptTextarea}
-                value={prompt}
-                onChange={e => setPrompt(e.target.value)}
-                placeholder="Type a prompt and push it to all phones…"
-                rows={2}
-              />
-              <div className={styles.promptActions}>
-                <button className={styles.pushBtn} onClick={pushPrompt}>Push to all phones</button>
-                {event.current_prompt && (
-                  <button className={styles.clearBtn} onClick={clearPrompt}>Clear</button>
-                )}
-              </div>
-              <div className={styles.presets}>
-                {PROMPT_PRESETS.map(p => (
-                  <div key={p} className={styles.preset} onClick={() => setPrompt(p)}>{p}</div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
 
         {tab === 'groups' && (
           <div>
