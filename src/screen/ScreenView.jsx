@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { supabase } from '../lib/supabase.js'
 import { cueOf, formatOf, pollKey, pollKeys, cap, momentKey, closest, fmtNum } from '../lib/formats.js'
-import { usePollCounts } from '../lib/polls.js'
+import { usePollCounts, useStory } from '../lib/polls.js'
 import s from './Screen.module.css'
 
 const SITE = 'maisondeslesnobles.com'
@@ -85,6 +85,17 @@ function ScreenPoll({ cue, ev }) {
       {cue.screen.sub && <p className={s.sub} style={{ marginTop: 0, marginBottom: '4vh' }}>{cue.screen.sub}</p>}
       <p className={s.eyebrow}>{p.q}</p>
       <Bars items={p.items} counts={counts[key]} />
+    </div>
+  )
+}
+
+function ScreenStory({ cue, ev }) {
+  const st = useStory(cue.read, ev.poll_index || 0)
+  return (
+    <div className={s.words} key={st?.text || 'none'}>
+      <p className={s.eyebrow}>{cue.screen.head}{st ? ` · ${Math.min((ev.poll_index || 0) + 1, st.total)} of ${st.total}` : ''}</p>
+      {st ? <h1 className={s.prompt} style={{ fontStyle: 'normal' }}>“{st.text}”</h1> : <h1 className={s.big}>{cue.screen.head}</h1>}
+      <p className={s.sub}>Guess first. The owner owns up after.</p>
     </div>
   )
 }
@@ -212,6 +223,8 @@ export default function ScreenView() {
         {kind === 'poll' && cue.poll && <ScreenPoll cue={cue} ev={ev} />}
 
         {kind === 'moment' && cue.moments && <ScreenMoment cue={cue} ev={ev} />}
+
+        {kind === 'story' && <ScreenStory cue={cue} ev={ev} />}
 
         {kind === 'menti' && (ev.menti_embed ? (
           <iframe className={s.embed} src={ev.menti_embed} title="Mentimeter" allow="fullscreen" />

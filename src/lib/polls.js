@@ -17,6 +17,23 @@ export async function castVote(poll, answer) {
   if (error || !data) throw new Error('Your vote did not go through. Try again.')
 }
 
+// The story the host is reading out right now: { text, total } or null
+export function useStory(poll, index) {
+  const [st, setSt] = useState(null)
+  useEffect(() => {
+    if (!poll) { setSt(null); return }
+    let live = true
+    const pull = async () => {
+      const { data } = await supabase.rpc('story_at', { p_poll: poll, p_index: index || 0 })
+      if (live) setSt(data && data[0] ? { text: data[0].answer, total: data[0].total } : null)
+    }
+    pull()
+    const t = setInterval(pull, 4000)
+    return () => { live = false; clearInterval(t) }
+  }, [poll, index])
+  return st
+}
+
 // Live counts for the screen and the console: { [poll]: { [answer]: n } }
 export function usePollCounts(keys, every = 2000) {
   const [counts, setCounts] = useState({})
