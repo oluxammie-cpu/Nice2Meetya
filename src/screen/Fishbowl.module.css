@@ -1,0 +1,17 @@
+.page { position: fixed; inset: 0; background: var(--noir); color: #fff; display: flex; flex-direction: column; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.brand { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.1em; font-size: 20px; color: var(--gold); }
+.score { display: flex; gap: 14px; font-size: 14px; color: var(--white-35); }
+.score .on { color: #fff; font-weight: 500; }
+.mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; }
+.eyebrow { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); margin: 0; }
+.big { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 40px; line-height: 1.05; margin: 0; }
+.rule { font-size: 16px; color: var(--white-60); margin: 0; max-width: 22em; }
+.card { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 46px; line-height: 1.08; margin: 0; padding: 0 6px; }
+.clock { font-family: 'Bebas Neue', sans-serif; font-size: 64px; line-height: 1; margin: 0; color: var(--gold-light); }
+.hurry { color: #ff9c7d; }
+.pair { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; width: 100%; max-width: 420px; margin-top: 10px; }
+.go { background: var(--gold); color: var(--noir); border: 0; border-radius: 12px; font-size: 18px; font-weight: 600; padding: 20px 24px; min-height: 64px; cursor: pointer; width: 100%; max-width: 420px; }
+.ghost { background: none; border: 0.5px solid var(--white-12); color: var(--white-60); border-radius: 12px; font-size: 16px; padding: 18px; min-height: 64px; cursor: pointer; }
+.small { font-size: 13px; color: var(--white-35); margin: 0; }
+.reset { align-self: center; background: none; border: 0; color: var(--white-35); font-size: 13px; padding: 10px; cursor: pointer; }

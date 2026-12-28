@@ -8,7 +8,7 @@ import { usePollCounts } from '../lib/polls.js'
 import c from './Console.module.css'
 
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-const LINK = { playlist: 'Open the playlist', menti_present: 'Open Mentimeter presenter', afterroom: 'Open the after-room' }
+const LINK = { playlist: 'Open the playlist', menti_present: 'Open Mentimeter presenter', afterroom: 'Open the after-room', fishbowl: 'Open the Fishbowl page' }
 
 export default function Console({ event, setEvent, guests, openSetup }) {
   const format = formatOf(event)
@@ -34,6 +34,7 @@ export default function Console({ event, setEvent, guests, openSetup }) {
     ...links,
     menti_present: event.menti_presenter_link || links.menti_present,
     afterroom: event.whatsapp_link || links.afterroom,
+    fishbowl: '/fishbowl',
   }
 
   async function write(patch) {
@@ -83,6 +84,7 @@ export default function Console({ event, setEvent, guests, openSetup }) {
           <p className={c.ran}>{started ? `${ran} min in${cue.mins ? ` of ${cue.mins}` : ''}` : 'Not started'}{over ? <b> · {over} min over</b> : null}</p>
           {cue.music && <p className={c.music}>♪ {cue.music}</p>}
           {ready.length > 0 && <div className={c.links}>{ready.map(k => <a key={k} className={c.link} href={all[k]} target="_blank" rel="noreferrer">{LINK[k]}</a>)}</div>}
+          {cue.read && <Stories poll={cue.read} hostCode={event.host_code} />}
           {cue.script && <><p className={c.label}>Say something like</p><p className={c.script}>{cue.script}</p></>}
           {cue.prompt && <><p className={c.label}>On every phone and the screen</p><p className={c.prompt}>{cue.prompt}</p></>}
           {cue.list && <><p className={c.label}>{cue.list.label}</p><ol className={c.list}>{cue.list.items.map((t, k) => <li key={k}>{t}</li>)}</ol></>}
@@ -109,8 +111,8 @@ export default function Console({ event, setEvent, guests, openSetup }) {
 
           {cue.poll && (
             <div className={c.live}>
-              <p className={c.pollHead}>{pairs ? `Question ${qi + 1} of ${pairs.length}` : 'Vote'} · {votes} {votes === 1 ? 'vote' : 'votes'}</p>
-              <p className={c.pollQ}>{pairs ? `${pairs[qi][0]} or ${pairs[qi][1]}?` : cue.poll.q}</p>
+              <p className={c.pollHead}>{pairs ? `Question ${qi + 1} of ${pairs.length} · ${votes} ${votes === 1 ? 'vote' : 'votes'}` : cue.poll.kind === 'story' ? `${votes} ${votes === 1 ? 'story' : 'stories'} in` : `${votes} ${votes === 1 ? 'vote' : 'votes'}`}</p>
+              {cue.poll.kind !== 'story' && <p className={c.pollQ}>{pairs ? `${pairs[qi][0]} or ${pairs[qi][1]}?` : cue.poll.q}</p>}
               {pairs && <div className={c.row}>
                 {qi > 0 && <button className={c.small} disabled={busy} onClick={() => write({ poll_index: qi - 1 })}>Previous</button>}
                 {qi < pairs.length - 1 && <button className={`${c.small} ${c.on}`} disabled={busy} onClick={() => write({ poll_index: qi + 1 })}>Next question</button>}
@@ -155,6 +157,32 @@ export default function Console({ event, setEvent, guests, openSetup }) {
           </ol>
         </aside>
       </main>
+    </div>
+  )
+}
+
+// The 2026 stories, one at a time, in a random order, with no names
+function Stories({ poll, hostCode }) {
+  const [list, setList] = useState(null)
+  const [k, setK] = useState(0)
+  async function pull() {
+    const { data } = await supabase.rpc('poll_answers', { p_poll: poll, p_host: hostCode || '' })
+    const a = (data || []).map(r => r.answer)
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+    setList(a); setK(0)
+  }
+  useEffect(() => { pull() }, [poll]) // eslint-disable-line
+  if (!list) return <p className={c.ran}>Loading the stories…</p>
+  if (!list.length) return <><p className={c.label}>The stories</p><p className={c.ran}>None in yet. <button className={c.small} onClick={pull}>Check again</button></p></>
+  return (
+    <div className={c.story}>
+      <p className={c.label}>Story {k + 1} of {list.length}</p>
+      <p className={c.storyText}>{list[k]}</p>
+      <div className={c.row}>
+        {k > 0 && <button className={c.small} onClick={() => setK(k - 1)}>Previous</button>}
+        {k < list.length - 1 && <button className={`${c.small} ${c.on}`} onClick={() => setK(k + 1)}>Next story</button>}
+        <button className={c.small} onClick={pull}>Shuffle and add late ones</button>
+      </div>
     </div>
   )
 }
