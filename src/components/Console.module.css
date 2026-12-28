@@ -66,3 +66,10 @@
 .story { border: 0.5px solid var(--border-gold); border-radius: 12px; padding: 18px 22px 20px; margin: 4px 0 8px; max-width: 46em; }
 .story .label { margin-top: 0; }
 .storyText { font-family: 'Cormorant Garamond', serif; font-size: 30px; line-height: 1.3; margin: 0 0 16px; color: #fff; }
+.mlist { list-style: none; margin: 0; padding: 0; max-width: 46em; }
+.mlist button { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; gap: 10px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; border-bottom: 0.5px solid var(--border); color: var(--white-60); padding: 11px 4px; font-size: 15px; cursor: pointer; }
+.mlist button span { color: var(--white-35); font-variant-numeric: tabular-nums; }
+.mlist button em { font-style: normal; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--white-35); }
+.mlist .mcur { color: var(--gold); }
+.mlist .mcur em, .mlist .mcur span { color: var(--gold); }
+.mlist .mdone { color: var(--white-35); }
