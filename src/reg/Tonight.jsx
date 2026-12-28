@@ -49,6 +49,7 @@ function Detail({ st, links = {} }) {
     {st.prompt && <p className={s.livePrompt}>“{st.prompt}”</p>}
     {st.script && <><p className={s.count}>Say something like</p><p className={s.liveScript}>{st.script}</p></>}
     {st.list && <><p className={s.count}>{st.list.label}</p><ol className={s.liveList}>{st.list.items.map((n, k) => <li key={k}>{n}</li>)}</ol></>}
+    {st.moments && <><p className={s.count}>The moments</p><ol className={s.liveList}>{st.moments.map((m, k) => <li key={k}>{m.h} · <i>{m.side ? 'pick a side' : m.guess ? 'guess the number' : 'talk'}</i></li>)}</ol></>}
   </>
 }
 

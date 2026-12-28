@@ -105,6 +105,16 @@ export default function Console({ event, setEvent, guests, openSetup }) {
                 {qi < cue.moments.length - 1 && <button className={`${c.small} ${mo.guess && !event.reveal ? '' : c.on}`} disabled={busy} onClick={() => write({ poll_index: qi + 1, reveal: false })}>Next moment</button>}
               </div>
             </div>) })()}
+          {cue.moments && <>
+            <p className={c.label}>All moments · tap one to jump to it</p>
+            <ol className={c.mlist}>
+              {cue.moments.map((x, k) => (
+                <li key={k}><button className={k === qi ? c.mcur : k < qi ? c.mdone : ''} disabled={busy} onClick={() => write({ poll_index: k, reveal: false })}>
+                  <span>{k + 1}</span>{x.h}<em>{x.side ? 'Pick a side' : x.guess ? 'Guess' : 'Talk'}</em>
+                </button></li>
+              ))}
+            </ol>
+          </>}
           {cue.script && <><p className={c.label}>Say something like</p><p className={c.script}>{cue.script}</p></>}
           {cue.prompt && <><p className={c.label}>On every phone and the screen</p><p className={c.prompt}>{cue.prompt}</p></>}
           {cue.list && <><p className={c.label}>{cue.list.label}</p><ol className={c.list}>{cue.list.items.map((t, k) => <li key={k}>{t}</li>)}</ol></>}
