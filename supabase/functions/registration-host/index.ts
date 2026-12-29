@@ -28,7 +28,7 @@ async function overview(ed: any, me: any = null, notice = '') {
     db.from('alumni').select('id, name, phone, note').order('name'),
     db.from('reg_invites').select('id, alumni_id, token, guest_token, revoked, sent_at, reminded_at, reminders').eq('edition_id', ed.id),
     db.from('reg_registrations')
-      .select('id, invite_id, pass_id, kind, name, phone, email, about, entry_kobo, food_kobo, total_kobo, status, reference, paid_at, created_at, items:reg_order_items(name, qty, unit_kobo)')
+      .select('id, invite_id, pass_id, kind, name, phone, email, about, entry_kobo, food_kobo, total_kobo, status, reference, paid_at, created_at, thanked_at, items:reg_order_items(name, qty, unit_kobo)')
       .eq('edition_id', ed.id).neq('status', 'cancelled').order('created_at'),
     db.from('reg_menu_items').select('*').eq('edition_id', ed.id).order('sort').order('name'),
     invIds.length ? db.from('reg_guest_passes').select('id, invite_id, name').in('invite_id', invIds).order('created_at') : Promise.resolve({ data: [] }),
@@ -273,6 +273,12 @@ Deno.serve(async req => {
         try { await sendEmail(me.email, 'Test email from Nice2Meetya!', html, text) }
         catch (e) { return await overview(ed, me, 'The test email did not go: ' + (e as Error).message) }
         return await overview(ed, me, `Test email sent to ${me.email}. If it isn't in your inbox in a few minutes, check spam.`)
+      }
+
+      // The host opened a thank-you on WhatsApp for this person
+      case 'mark_thanked': {
+        await db.from('reg_registrations').update({ thanked_at: new Date().toISOString() }).eq('id', body.registration_id).eq('edition_id', ed.id)
+        return await overview(ed, me)
       }
 
       case 'setup_live_room':

@@ -307,8 +307,54 @@ function Invites({ data, act }) {
   </>
 }
 
+/* ─────────── Thank you ─────────── */
+function thankText(r, data, from) {
+  const name = first(r.name), after = data.edition.live_links?.afterroom
+  const commit = r.email ? "\n\nWe ran out of time for the 2027 commitments, so look out for an email from me with your private link; it takes two minutes and only you can ever read what you write." : ''
+  const next = "\n\nOur first edition of 2027 comes up in the first quarter and seats open on the 1st of March; you'll hear before anyone else."
+  if (r.kind === 'guest') return `Hi ${name}, it's ${from} from Nice2Meetya!\n\nThank you for coming last night, and for giving a table of near-strangers your evening - by the end it didn't feel like strangers at all, and I hope you enjoyed it as much as we enjoyed having you.${commit}\n\nYou're on our list now, so you'll hear about our first edition of 2027 before anyone else - seats open on the 1st of March.${after ? ` Till then, the after-room is here if you'd like to keep the conversation going: ${after}` : ''}\n\n${from}`
+  return `Hi ${name}, it's ${from} from Nice2Meetya!\n\nThank you for coming out last night; we started as a handful of people at a table and ended as one big family round it, which is exactly the evening I hoped we'd have. Your stories and your takes on the year are a big part of why it worked.${commit}${next}\n\n${from}`
+}
+
+function ThankYou({ data, act }) {
+  const from = first(data.me?.name) || 'Sam'
+  const paid = data.registrations.filter(r => r.status === 'paid' && r.phone)
+  const toThank = paid.filter(r => !r.thanked_at)
+  const [queue, setQueue] = useState(null)
+  const [i, setI] = useState(0)
+  const cur = queue ? paid.find(r => r.id === queue[i]) : null
+  const next = () => (queue && i + 1 < queue.length ? setI(i + 1) : setQueue(null))
+  if (!paid.length) return null
+  return <>
+    {!queue && (
+      <div className={s.follow}>
+        <span>{toThank.length ? <><b>{toThank.length}</b> still to thank</> : 'Everyone has been thanked'}</span>
+        {toThank.length > 0 && <button className="btn btn-gold btn-sm" onClick={() => { setQueue(toThank.map(r => r.id)); setI(0) }}>Say thank you</button>}
+      </div>
+    )}
+    {cur && (
+      <div className={s.chase}>
+        <p className={s.chaseStep}>{i + 1} of {queue.length}</p>
+        <p className={s.chaseName}>{cur.name}</p>
+        <p className={s.meta}>{cur.kind === 'guest' ? 'First-timer' : 'Alumnus'}</p>
+        <div className={s.pasteActions}>
+          <a className="btn btn-gold btn-sm" target="_blank" rel="noreferrer" href={waLink(thankText(cur, data, from), cur.phone)}
+             onClick={e => {
+               e.preventDefault()
+               window.open(e.currentTarget.href, '_blank', 'noopener')
+               act('mark_thanked', { registration_id: cur.id })
+               setTimeout(next, 500)
+             }}>Send thank you</a>
+          <button className="btn btn-ghost btn-sm" onClick={next}>Skip</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setQueue(null)}>Done</button>
+        </div>
+      </div>
+    )}
+  </>
+}
+
 /* ─────────── Room ─────────── */
-function Room({ data }) {
+function Room({ data, act }) {
   const paid = data.registrations.filter(r => r.status === 'paid')
   const pending = data.registrations.filter(r => r.status === 'pending')
   const entry = paid.reduce((t, r) => t + r.entry_kobo, 0)
@@ -329,6 +375,7 @@ function Room({ data }) {
       <div><b>{naira(entry)}</b><span>entry</span></div>
       <div><b>{naira(food)}</b><span>food</span></div>
     </div>
+    <ThankYou data={data} act={act} />
     {(pending.length > 0 || namedCount > 0) && <p className={s.note}>
       {[pending.length && `${pending.length} started but haven't paid`, namedCount && `${namedCount} named but not paid`].filter(Boolean).join(' · ')}
     </p>}
@@ -341,6 +388,7 @@ function Room({ data }) {
               <span className={s.meta}>
                 {r.kind === 'guest' ? `via ${first(g.alumnus?.name)}` : 'alumnus'}
                 {r.status !== 'paid' && ' · awaiting payment'}
+                {r.thanked_at && ' · thanked'}
                 {r.about && ` · ${r.about}`}
               </span>
             </div>
@@ -552,7 +600,7 @@ export default function HostReg() {
         {err && <p className={s.err}>{err}</p>}
         {!data ? <p className={s.empty}>Loading…</p> : <>
           {tab === 'Invites' && <Invites data={data} act={act} />}
-          {tab === 'Room' && <Room data={data} />}
+          {tab === 'Room' && <Room data={data} act={act} />}
           {tab === 'Kitchen' && <Kitchen data={data} />}
           {tab === 'Tonight' && <Tonight data={data} act={act} />}
           {tab === 'Setup' && <Setup data={data} act={act} />}
