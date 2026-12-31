@@ -10,7 +10,7 @@ import { Long } from './Long.jsx'
 import s from './Me.module.css'
 
 const Chair = () => <svg className={s.chair} viewBox="75 0 192 176" role="img" aria-label="A single gold chair"><ellipse cx="171" cy="164" rx="96" ry="9" fill="#C9A84C" opacity=".13" /><path d="M139 98 L134 163 M203 98 L208 163" stroke="#8F7433" strokeWidth="6" strokeLinecap="round" /><path d="M150 112 L148 152 M192 112 L194 152" stroke="#5E4C22" strokeWidth="5" strokeLinecap="round" /><path d="M139 92 C134 60 133 34 141 18 C146 8 196 8 201 18 C209 34 208 60 203 92 Z" fill="#C9A84C" /><path d="M150 88 C146 62 145 40 151 27 C155 20 187 20 191 27 C197 40 196 62 192 88 Z" fill="#B3933F" /><path d="M129 97 C129 86 137 83 147 83 L195 83 C205 83 213 86 213 97 C213 109 206 112 196 112 L146 112 C136 112 129 109 129 97 Z" fill="#E0C06A" /></svg>
-const Facts = ({ rows }) => <dl className={s.facts}>{rows.filter(r => r[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+const Facts = ({ rows }) => rows.some(r => r[1]) && <dl className={s.facts}>{rows.filter(r => r[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 const Ask = ({ label, children }) => <label className={s.f}><span>{label}</span>{children}</label>
 
 // How much to pay now. Used for the first payment and every one after it.
