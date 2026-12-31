@@ -33,12 +33,12 @@ function Amount({ v, pay, busy }) {
 
 function Rules({ v, today }) {
   const d = v.deadlines, full = v.least >= v.edition.price
-  return <><p className={s.body}>
-    {!full && <>Pay the rest as it suits you, on or before {longDate(d.full)}{today < d.half ? `, with at least half in on or before ${longDate(d.half)}` : ''}. </>}
-    {today <= d.move && v.next.length > 0 && <>If your plans change, tell us on or before {longDate(d.move)} and you can move your money to a later edition, once. After that you</>}
-    {!(today <= d.move && v.next.length > 0) && <>If your plans change, you</>} can give your seat to a friend, but we can't refund it because the food is booked.
-  </p>
-  <p className={s.body}>If you can't come{full ? '' : ", or can't pay the rest,"} and we don't hear from you, you forfeit what you've paid.</p></>
+  return <>
+    {!full && <p className={s.body}>Pay the rest as it suits you{today < d.half ? `; at least half on or before ${longDate(d.half)}, and all of it` : ','} on or before {longDate(d.full)}.</p>}
+    <p className={s.body}>{today <= d.move && v.next.length > 0
+      ? `If something comes up, reach out on or before ${longDate(d.move)} and you can move your money once, to a later edition, so you don't forfeit it. After that we can't refund it, but a friend can have your seat.`
+      : "If something comes up, reach out before the day so a friend can have your seat and you don't forfeit what you've paid. We can't refund it because the food is booked."}</p>
+  </>
 }
 
 const STARTS = [

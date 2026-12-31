@@ -73,9 +73,9 @@ function Bookings({ ed, data, people, run, today }) {
   const others = data.editions.filter(e => e.id !== ed.id && e.date > today && e.status !== 'closed')
   const sum = k => live.reduce((t, x) => t + k(x), 0)
   const canMove = b => others.length > 0 && !b.moved_from && today <= deadlines(ed.date, b).move
-  const noWord = b => (canMove(b)
-    ? `If you can't make it anymore, tell me on or before ${longDate(deadlines(ed.date, b).move)} and you can move what you've paid to a later edition`
-    : "If you can't make it anymore, let me know and you can give your seat to a friend") + "; if I don't hear from you, you'd forfeit what you've paid and I really don't want that."
+  const noWord = b => canMove(b)
+    ? `If something has come up, just reach out on or before ${longDate(deadlines(ed.date, b).move)} and you can move what you've paid to a later edition, so you don't forfeit it.`
+    : "If something has come up, just reach out before the day so a friend can have your seat and you don't forfeit what you've paid."
   const nudge = ({ b, p, now }) => `Hi ${first(p.name)}, trust you're doing great! Your seat for ${longDate(ed.date)} is still held for you; ${now.late ? `${naira(now.owes)} was due on or before ${dayMonth(now.due)}, so do sort it out as soon as you can so I can keep it for you.` : `${naira(now.owes)} is due on or before ${longDate(now.due)}.`} You can pay here: ${fill(LINK, p)}\n\n${noWord(b)}\n\nSam`
 
   return <>
