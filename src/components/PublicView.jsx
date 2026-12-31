@@ -96,7 +96,7 @@ export default function PublicView() {
           <div className={styles.aboutBody}>
             <p>Four times a year in Lagos, we fill a small room with good food, games and people you probably wouldn't have met on your own.</p>
             <p>Some of them run companies. Some are well on their way, and a few are simply the best company you'll have all month.</p>
-            <p>Come on your own if you like; we'll introduce you.</p>
+            <p>You may not know anyone when you walk in; by dinner, you will.</p>
           </div>
         </div>
       </section>
