@@ -44,7 +44,7 @@ export default function Nav() {
         <span className={styles.brandText}>NICE2<span>MEETYA!</span></span>
       </a>
       <div className={styles.right}>
-        <a className="btn btn-gold" style={{ padding: '8px 16px', textDecoration: 'none' }} href="/host">Host</a>
+        <a className="btn btn-gold" style={{ padding: '8px 16px', textDecoration: 'none' }} href="/join">Ask for a seat</a>
       </div>
     </nav>
   )

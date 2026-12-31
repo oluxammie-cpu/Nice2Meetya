@@ -45,11 +45,12 @@ export async function saveEdition(s: Store, org: string, e: Row) {
   const row: Row = {
     theme: text(e.theme, 80), about: text(e.about, 200), date: String(e.date || ''), doors: text(e.doors, 20), dinner: text(e.dinner, 20),
     venue: text(e.venue, 160), opens_members: e.opens_members || null, opens_waitlist: e.opens_waitlist || null,
-    status: ['draft', 'open', 'closed'].includes(e.status) ? e.status : 'draft',
+    status: ['draft', 'planned', 'open', 'closed'].includes(e.status) ? e.status : 'draft',
   }
   if (Array.isArray(e.mains)) row.mains = e.mains.map((m: Row) => ({ name: text(m?.name, 60), note: text(m?.note, 140) })).filter((m: Row) => m.name).slice(0, 8)
   // Nobody pays for a seat without knowing where it is
   if (row.status === 'open' && !row.venue) throw new Oops('Add the venue before you open this for booking. Guests need to know where it is before they pay.')
+  if (e.serving) row.serving = e.serving === 'choose' ? 'choose' : 'buffet'
   if (e.kit) row.kit = cleanKit(e.kit)
   if (e.run) row.run = cleanRun(e.run)
   if (!isDate(row.date)) throw new Oops('Choose the date.')
@@ -126,15 +127,17 @@ async function me(s: Store, token: string) {
 
 async function current(s: Store, p: Row, env: Env) {
   const w = { organiser_id: p.organiser_id, person_id: p.id }
-  const [eds, passes, bookings] = await Promise.all([s.all('editions', { organiser_id: p.organiser_id, status: 'open' }), s.all('passes', w), s.all('bookings', w)])
+  const [eds, planned, passes, bookings] = await Promise.all([s.all('editions', { organiser_id: p.organiser_id, status: 'open' }), s.all('editions', { organiser_id: p.organiser_id, status: 'planned' }), s.all('passes', w), s.all('bookings', w)])
   const coming = eds.filter(e => e.date >= env.today && e.stage !== 'done').sort((a, b) => a.date.localeCompare(b.date))
+  // Dates we've announced count as somewhere to go instead, though nobody can pay for them yet
+  const dates = [...coming, ...planned.filter(e => e.date > env.today)].sort((a, b) => a.date.localeCompare(b.date))
   const booking = (ed: Row) => bookings.find(b => b.edition_id === ed.id && b.status === 'reserved') || bookings.find(b => b.edition_id === ed.id && b.status === 'started') || null
   const pass = (ed: Row) => passes.find(x => x.edition_id === ed.id) || null
   // Their next seat first, then an invitation they haven't put off, then the next edition if they've been before
   const ed = coming.find(e => booking(e)?.status === 'reserved')
     || coming.find(e => pass(e) && !pass(e)!.answer)
     || (p.status === 'attended' ? coming.find(e => !pass(e)?.answer) : null) || null
-  return { ed, pass: ed ? pass(ed) : null, booking: ed ? booking(ed) : null, coming, passes }
+  return { ed, pass: ed ? pass(ed) : null, booking: ed ? booking(ed) : null, coming, dates, passes }
 }
 
 // No opening day set means seats aren't open yet, so showing an edition early never sells it by accident
@@ -144,10 +147,10 @@ const opensOn = (p: Row, pass: Row | null, ed: Row) => (p.status === 'attended' 
 
 export async function guestView(s: Store, token: string, env: Env) {
   const p = await me(s, token)
-  const { ed, pass, booking, coming } = await current(s, p, env)
-  const base = { first: first(p.name), member: p.status === 'attended', stopped: !!p.no_invites, tonight: await tonightFor(s, p, env), ...(await extrasFor(s, p, env)) }
+  const { ed, pass, booking, coming, dates } = await current(s, p, env)
+  const base = { card: { name: p.name, work: p.work }, first: first(p.name), member: p.status === 'attended', stopped: !!p.no_invites, tonight: await tonightFor(s, p, env), ...(await extrasFor(s, p, env)) }
   const list = (es: Row[]) => es.map(e => ({ id: e.id, theme: e.theme, date: e.date, venue: e.venue }))
-  if (!ed) return { ...base, edition: null, next: list(coming) }
+  if (!ed) return { ...base, edition: null, next: list(coming), dates: list(dates) }
 
   const from = pass?.invited_by ? await one(s, 'people', { id: pass.invited_by }) : null
   const reserved = booking?.status === 'reserved' ? booking : null
@@ -164,7 +167,7 @@ export async function guestView(s: Store, token: string, env: Env) {
   const dl = deadlines(ed.date, terms as any)
   return {
     ...base,
-    edition: { id: ed.id, theme: ed.theme, about: ed.about, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, guest_price: ed.price_kobo, mains: ed.mains || [], seats: ed.seats },
+    edition: { id: ed.id, theme: ed.theme, about: ed.about, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, guest_price: ed.price_kobo, mains: ed.mains || [], serving: ed.serving, seats: ed.seats },
     from: from ? { name: from.name, line: pass!.line } : null,
     opens: shut(opens, env.today) ? opens || 'soon' : null,
     full: !reserved && await seatsTaken(s, ed, env, p.id) >= ed.seats,
@@ -175,7 +178,7 @@ export async function guestView(s: Store, token: string, env: Env) {
       canMove: !reserved.moved_from && env.today <= dl.move && later.length > 0, main: reserved.main, diet: reserved.diet, canChoose: env.today <= dl.full, share: reserved.share, passLeft: Math.max(0, Math.max(ed.price_kobo, reserved.price_kobo) - paid), canGive: env.today <= ed.date && !reserved.arrived_at,
     } : null,
     give: p.status === 'attended' && !shut(opens, env.today) ? { left: Math.max(0, ed.guests_each - given.length), given: names } : null,
-    next: list(later),
+    next: list(later), dates: list(dates.filter(e => e.date > ed.date)),
   }
 }
 
@@ -247,13 +250,14 @@ export async function saveAnswers(s: Store, a: Row, env: Env) {
   const { p, b } = await mySeat(s, a.token, env)
   if (!['all', 'work', 'none'].includes(a.share)) throw new Oops('Choose what the people you sit with can see.')
   await s.set('people', { id: p.id }, { work: text(a.work) || p.work, help: text(a.help) || p.help, meet: text(a.meet) || p.meet })
-  await s.set('bookings', { id: b.id }, { share: a.share })
+  await s.set('bookings', { id: b.id }, { share: a.share, ...(a.diet != null ? { diet: text(a.diet, 200) } : {}) })
 }
 
 /** What they'd like for dinner. It closes when everything is due, so the kitchen has it in time. */
 export async function chooseMain(s: Store, a: Row, env: Env) {
   const { ed, b } = await mySeat(s, a.token, env)
   if (env.today > deadlines(ed.date, b as any).full) throw new Oops('The kitchen has the orders now. Send Sam a message and he will see what he can do.')
+  if (ed.serving !== 'choose') { await s.set('bookings', { id: b.id }, { diet: text(a.diet, 200) }); return } // a buffet: only what they don't eat
   if (!(ed.mains || []).some((m: Row) => m.name === a.main)) throw new Oops('Choose one from the menu.')
   await s.set('bookings', { id: b.id }, { main: a.main, diet: text(a.diet, 200) })
 }
@@ -266,11 +270,11 @@ export async function savePrepared(s: Store, a: Row, env: Env) {
 
 /** "Easter doesn't work for me": a later edition, not sure yet, or no more invitations. */
 export async function notThisTime(s: Store, a: Row, env: Env) {
-  const p = await me(s, a.token), { ed, pass, booking, coming } = await current(s, p, env)
-  if (booking?.status === 'reserved') throw new Oops('You have a seat reserved. Use "My plans have changed" instead.')
+  const p = await me(s, a.token), { ed, pass, booking, dates } = await current(s, p, env)
+  if (booking?.status === 'reserved') throw new Oops(`You have a seat reserved. Use "Something's come up" instead.`)
   if (a.answer === 'stop') { await s.set('people', { id: p.id }, { no_invites: true }); return }
   if (!ed) return
-  const later = coming.find(e => e.id === a.answer && e.date > ed.date)
+  const later = dates.find(e => e.id === a.answer && e.date > ed.date)
   const answer = later ? 'later' : 'unsure'
   if (pass) await s.set('passes', { id: pass.id }, { answer, later_id: later?.id || null })
   else await s.add('passes', { organiser_id: p.organiser_id, edition_id: ed.id, person_id: p.id, answer, later_id: later?.id || null })
@@ -284,10 +288,11 @@ export async function comeBack(s: Store, a: Row) {
 }
 
 export async function moveMine(s: Store, a: Row, env: Env) {
-  const { ed, b } = await mySeat(s, a.token, env)
+  const { ed, b, coming } = await mySeat(s, a.token, env)
   const d = deadlines(ed.date, b as any)
   if (b.moved_from) throw new Oops("You've moved your money once already. You can still give your seat to a friend.")
   if (env.today > d.move) throw new Oops(`The last day to move was ${longDate(d.move)}. You can still give your seat to a friend.`)
+  if (!coming.some(e => e.id === a.edition_id)) throw new Oops('Choose an edition that is still to come.')
   await moveTo(s, b, a.edition_id, env)
 }
 
@@ -349,7 +354,7 @@ async function askIn(s: Store, b: Row, env: Env) {
   if (all.filter(p => p.asked_at && Date.parse(p.asked_at) > hour).length >= 60) throw new Oops("We've had a lot of requests. Please try again in an hour.")
   const known = all.find(p => p.phone === phone)
   if (known) await s.set('people', { id: known.id }, { asked_at: env.now })
-  else await s.add('people', { organiser_id: org.id, name, phone, work: text(b.work), came_through: text(b.through, 120), status: 'waitlist', asked_at: env.now })
+  else await s.add('people', { organiser_id: org.id, name, phone, work: text(b.work), came_through: b.been ? 'Says they have been before' : text(b.through, 120), status: 'waitlist', asked_at: env.now })
   return { ok: true }
 }
 

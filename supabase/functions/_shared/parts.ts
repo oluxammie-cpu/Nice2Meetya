@@ -6,7 +6,7 @@ export const PARTS: Record<string, [string, number]> = {
   tables: ['First tables', 35],
   topics: ['Second tables', 25],
   pairs: ['This or That', 15],
-  dinner: ['Dinner at the long table', 60],
+  dinner: ['Dinner, all together', 60],
   stories: ['Whose story is this?', 30],
   fishbowl: ['Fishbowl', 30],
   toast: ['Raise a glass', 15],

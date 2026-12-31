@@ -5,7 +5,7 @@ import { longDate } from '../../supabase/functions/_shared/terms.ts'
 const EVENING = [
   { name: 'Arrive',        desc: 'The room is already chosen. You only have to walk in.' },
   { name: 'Rounds',        desc: 'Structured conversations with people you would not have met otherwise. We move you; you bring yourself.' },
-  { name: 'Dinner',        desc: 'Everyone together at one long table. Dinner comes with your seat.' },
+  { name: 'Dinner',        desc: 'Everybody eats together, and dinner comes with your seat.' },
   { name: 'The Afterroom', desc: "The conversation starts at the event. It doesn't end there." },
 ]
 import styles from './PublicView.module.css'
@@ -54,7 +54,7 @@ export default function PublicView() {
           NICE2<span>MEETYA!</span>
         </h1>
         <p className={`${styles.tagline} fade-up delay-2`}>
-          A curated encounter for people who have built something.
+          A curated evening for people worth meeting.
         </p>
         {next && <p className={styles.count}>{next.days > 0 ? <><b>{next.days}</b> {next.days === 1 ? 'day' : 'days'} to {next.theme || longDate(next.date)}</> : `${next.theme || 'We meet'} tonight`}</p>}
         <div className={`${styles.ctaRow} fade-up delay-3`}>
@@ -74,13 +74,12 @@ export default function PublicView() {
           <div>
             <p className="eyebrow">The Experience</p>
             <h2 className={styles.aboutHeadline}>
-              Not networking.<br />
-              Not a party.<br />
-              <em>Something better.</em>
+              A good evening out,<br />
+              <em>with people you'll want to see again.</em>
             </h2>
           </div>
           <div className={styles.aboutBody}>
-            <p>Nice2Meetya! is for people who have built something with their lives and are ready to be surprised by who else is in the room.</p>
+            <p>Some of our people run companies. Some are well on their way, and a few are simply the best company you'll have all month.</p>
             <p>Every detail is designed: who sits where, when you move, what you are asked. You do not have to work the room. You only have to show up.</p>
             <p>You leave having met people you will call again.</p>
           </div>
@@ -124,6 +123,7 @@ export default function PublicView() {
 
       <footer className={styles.footer}>
         <span className={styles.footerBrand}>Maison des Nobles</span>
+        <a className={styles.footerCopy} style={{ textDecoration: 'none', padding: '12px 0' }} href="/host">Host sign-in</a>
         <span className={styles.footerCopy}>Nice2Meetya! © {new Date().getFullYear()}</span>
       </footer>
     </div>

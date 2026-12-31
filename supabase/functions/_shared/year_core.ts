@@ -115,6 +115,7 @@ export async function yearHost(s: Store, org: string, b: Row, env: Env) {
 export async function yearGuest(s: Store, p: Row, a: Row, env: Env) {
   switch (a.action) {
     case 'suggest':
+      if (a.off) { await s.drop('topics', { person_id: p.id, words: text(a.words) }); return true } // changed their mind
       if (p.status !== 'attended') throw new Oops('Members suggest topics after their first evening.')
       if (!text(a.words)) throw new Oops('Tell us the topic.')
       if ((await s.all('topics', { person_id: p.id })).length >= 20) throw new Oops("You've sent plenty for now, thank you.")

@@ -17,7 +17,8 @@ export const deadlines = (date: string, r: Rules) => ({
   half: addDays(date, -r.half_days), move: addDays(date, -r.move_days), full: addDays(date, -r.full_days),
 })
 
-export const halfOf = (price: number) => Math.ceil(price / 200) * 100 // half, in whole naira
+// The first milestone: half, rounded up to the next ₦5,000 so nobody is asked for an odd amount (₦45,000 gives ₦25,000)
+export const halfOf = (price: number) => Math.min(price, Math.ceil(price / 1000000) * 500000)
 
 /** The least someone may pay now. Late bookings owe more, so nobody holds a seat on the reserve amount the day before. */
 export function leastNow(b: Rules & { price_kobo: number; deposit_kobo: number }, paid: number, date: string, today: string) {

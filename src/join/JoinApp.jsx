@@ -5,26 +5,31 @@ import s from '../me/Me.module.css'
 
 const Ask = ({ label, children }) => <label className={s.f}><span>{label}</span>{children}</label>
 export default function JoinApp() {
-  const [f, setF] = useState({ name: '', phone: '', work: '', through: '', website: '' }), [sent, setSent] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const [been, setBeen] = useState(null), [f, setF] = useState({ name: '', phone: '', work: '', through: '', website: '' }), [sent, setSent] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const up = k => e => setF({ ...f, [k]: e.target.value }), first = f.name.trim().split(/\s+/)[0]
   async function send(e) {
     e.preventDefault(); setBusy(true); setErr('')
-    try { await ask('ask_in', f); setSent(true); window.scrollTo(0, 0) } catch (x) { setErr(x.message) }
+    try { await ask('ask_in', { ...f, been }); setSent(true); window.scrollTo(0, 0) } catch (x) { setErr(x.message) }
     setBusy(false)
   }
   return <main className={s.page}><div className={s.col}>
     <p className={s.brand}>NICE2<span>MEETYA!</span></p>
-    {sent ? <><h1 className={s.h1}>Thank you, {first}.</h1><p className={s.body}>Sam will be in touch on WhatsApp. If you've been with us before, he'll send you your own page; if you're new, he'll give you a quick call first.</p></>
+    {sent ? <><h1 className={s.h1}>Thank you, {first}.</h1><p className={s.body}>{been ? 'Sam will send your page on WhatsApp.' : 'Sam will message you on WhatsApp to find a good time for a quick call.'}</p></>
       : <form onSubmit={send}>
-        <h1 className={s.h2}>Ask for a seat.</h1>
-        <p className={s.body}>We keep the room small, so Sam speaks to everyone before their first evening. Been before? Use the same number and he'll send your page.</p>
+        <h1 className={s.h2}>{been == null ? 'Been with us before?' : been ? 'Good to have you back.' : "Let's get you a seat."}</h1>
+        {been == null && <div className={s.two}>
+          <button type="button" onClick={() => setBeen(true)}><b>I've been before</b>Get your own page and seat.</button>
+          <button type="button" onClick={() => setBeen(false)}><b>It's my first time</b>We'd love to meet you.</button></div>}
+        {been != null && <>
+        <p className={s.body}>{been ? "Use the number you came with last time and Sam will send your page." : 'We keep the room small, so Sam, who hosts, speaks to everyone before their first evening.'}</p>
         <Ask label="Your name"><input className={s.input} autoComplete="name" value={f.name} onChange={up('name')} /></Ask>
         <Ask label="Your WhatsApp number"><input className={s.input} type="tel" autoComplete="tel" value={f.phone} onChange={up('phone')} /></Ask>
-        <Ask label="What do you do?"><input className={s.input} value={f.work} onChange={up('work')} /></Ask>
-        <Ask label="Who told you about us?"><input className={s.input} value={f.through} onChange={up('through')} /></Ask>
+        {!been && <><Ask label="What do you do?"><input className={s.input} value={f.work} onChange={up('work')} /></Ask>
+        <Ask label="How did you learn about Nice2Meetya!"><input className={s.input} value={f.through} onChange={up('through')} /></Ask></>}
         <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={up('website')} style={{ position: 'absolute', left: -9999 }} />
         {err && <p className={s.err} role="alert">{err}</p>}
         <button className={s.main} disabled={busy || !f.name.trim() || !f.phone.trim()}>Send</button>
+        <button type="button" className={s.plain} onClick={() => { setErr(''); setBeen(null) }}>Back</button></>}
       </form>}
   </div></main>
 }

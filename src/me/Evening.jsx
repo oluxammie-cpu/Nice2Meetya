@@ -78,7 +78,7 @@ export function Tonight({ v, act, pay, busy, token }) {
   if (t.stage === 'fishbowl') return <>{notice}<h1 className={s.h1}>Fishbowl</h1><p className={s.body}>Two teams, one phone passed round. Round one, describe it. Round two, one word only. Round three, act it out.</p></>
   if (t.stage === 'toast') return <>{notice}<h1 className={s.h1}>Raise a glass</h1><p className={s.body}>{t.say}</p></>
   if (t.stage === 'promise') return <>{notice}<Commitment v={v} act={act} token={token} writing={t.promise} /></>
-  if (t.stage === 'dinner') return <>{notice}<h1 className={s.h1}>Dinner is served.</h1><p className={s.body}>Everyone is at the long table. You can put your phone away now.</p>{spy}</>
+  if (t.stage === 'dinner') return <>{notice}<h1 className={s.h1}>Dinner is served.</h1><p className={s.body}>Come and eat. You can put your phone away now.</p>{spy}</>
   return <>
     {t.ask?.key !== 'story' && notice}
     <h1 className={s.h1}>You're in, {v.first}.</h1>
@@ -121,19 +121,22 @@ export function Coffee({ v, act }) {
 export const SHARE = [['all', 'My name, work and WhatsApp'], ['work', 'My name and work'], ['none', 'Nothing']]
 export function Sharing({ v, act, back }) {
   return <>
-    <h1 className={s.h2}>What people can see about you</h1>
-    <p className={s.body}>This is for the people you've sat with, and nobody else. Change it whenever you like; it applies to every evening you've been to.</p>
-    <label className={s.f}><span>They can see</span><select className={s.input} value={v.sharing} onChange={e => act('sharing', { share: e.target.value }, 'stay')}>{SHARE.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+    <h1 className={s.h2}>How people find you afterwards</h1>
+    <p className={s.body}>When an evening ends, everyone you shared a table with gets a list called “People you've met” on their own page. Nobody else can see it.</p>
+    <p className={s.label}>On their page, you look like this</p>
+    <div className={s.quoteBox}>{v.sharing === 'none' || !v.sharing ? <p className={s.body} style={{ margin: 0 }}>You're not on it.</p> : <div className={s.card}><b>{v.card.name}</b>{v.card.work && <span>{v.card.work}</span>}{v.sharing === 'all' && <em>Say hello on WhatsApp</em>}</div>}</div>
+    <label className={s.f}><span>Let them have</span><select className={s.input} value={v.sharing} onChange={e => act('sharing', { share: e.target.value }, 'stay')}>{SHARE.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
     <button className={s.plain} onClick={back}>Back to my page</button></>
 }
 
 export function Suggest({ v, act, back }) {
-  const [words, setWords] = useState('')
+  const [words, setWords] = useState(''), own = v.picked.filter(t => !TOPICS.includes(t))
   return <>
-    <h1 className={s.h2}>What should we talk about at a coming evening?</h1>
-    <p className={s.body}>Tap any that you'd come out for.</p>
-    <div className={s.room}>{TOPICS.map(t => { const on = v.picked.includes(t); return <button key={t} aria-pressed={on} onClick={() => !on && act('suggest', { words: t }, 'stay')}>{t}</button> })}</div>
-    <label className={s.f}><span>Or tell us yours</span><textarea className={s.input} rows={3} maxLength={300} value={words} onChange={e => setWords(e.target.value)} /></label>
-    <button className={s.main} disabled={!words.trim()} onClick={() => act('suggest', { words }, 'home', 'Thank you, Sam has it.')}>Send it</button>
+    <h1 className={s.h2}>What should we get into next?</h1>
+    <p className={s.body}>Pick all that interest you. The favourites go to a vote, and the winner becomes the theme for an evening.</p>
+    <div className={s.tiles}>{TOPICS.map(t => { const on = v.picked.includes(t); return <button key={t} aria-pressed={on} onClick={() => act('suggest', { words: t, off: on }, 'stay')}>{t}</button> })}</div>
+    <label className={s.f}><span>What did we miss? A whole theme or one small question, we'll take either.</span><textarea className={s.input} rows={3} maxLength={300} value={words} onChange={e => setWords(e.target.value)} /></label>
+    {own.length > 0 && <p className={s.body}>You've sent: {own.join('; ')}</p>}
+    <button className={words.trim() ? s.main : s.second} disabled={!words.trim()} onClick={() => act('suggest', { words }, 'home', 'Thank you, Sam has it.')}>Add mine</button>
     <button className={s.plain} onClick={back}>Back to my page</button></>
 }

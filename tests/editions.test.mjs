@@ -47,7 +47,7 @@ test('seats open to members on their day', async () => {
 })
 test('₦10,000 reserves a seat, and no less', async () => {
   await no(() => pay(bayo, 9999), /least/); await no(() => pay(bayo, 45001), /more than/); await no(() => pay(bayo, NaN), /least/); await no(() => pay(bayo, 10000, 'nope'), /email/)
-  const v = await pay(bayo, 10000); assert.equal(v.payment, 'paid'); assert.equal(v.booking.paid, 1000000); assert.equal(v.booking.left, 3500000); assert.equal(v.booking.due, '2027-03-14'); assert.equal(v.booking.owes, 1250000)
+  const v = await pay(bayo, 10000); assert.equal(v.payment, 'paid'); assert.equal(v.booking.paid, 1000000); assert.equal(v.booking.left, 3500000); assert.equal(v.booking.due, '2027-03-14'); assert.equal(v.booking.owes, 1500000)
 })
 test('a payment counts once, however often it is checked', async () => {
   const ref = Object.keys(paidAt)[0]; await Promise.all([1, 2, 3].map(() => C.settle(store, ref, env))); assert.equal((await go(bayo, 'load')).booking.paid, 1000000)
@@ -69,10 +69,10 @@ test('rules booked under are kept when the edition changes', async () => {
   await host({ action: 'save_edition', edition: { ...easter, status: 'open', seats: 3 } })
 })
 test('late bookings pay more to reserve', async () => {
-  env.today = '2027-03-13'; assert.equal((await go(tolu, 'load')).least, 1000000); env.today = '2027-03-14'; assert.equal((await go(tolu, 'load')).least, 2250000); env.today = '2027-03-21'; assert.equal((await go(tolu, 'load')).least, 4500000)
+  env.today = '2027-03-13'; assert.equal((await go(tolu, 'load')).least, 1000000); env.today = '2027-03-14'; assert.equal((await go(tolu, 'load')).least, 2500000); env.today = '2027-03-21'; assert.equal((await go(tolu, 'load')).least, 4500000)
 })
 test('someone behind is asked for the half they owe, then everything', async () => {
-  env.today = '2027-03-15'; let v = await go(bayo, 'load'); assert.equal(v.booking.late, true); assert.equal(v.least, 1250000); env.today = '2027-03-26'; v = await go(bayo, 'load'); assert.equal(v.least, 3500000); env.today = '2027-02-22'
+  env.today = '2027-03-15'; let v = await go(bayo, 'load'); assert.equal(v.booking.late, true); assert.equal(v.least, 1500000); env.today = '2027-03-26'; v = await go(bayo, 'load'); assert.equal(v.least, 3500000); env.today = '2027-02-22'
 })
 test('answers need a choice about what others can see', async () => {
   await no(() => go(bayo, 'answers', { work: 'Logistics' }), /Choose/); const v = await go(bayo, 'answers', { work: 'Logistics', help: 'Trucks', meet: 'Writers', share: 'work' }); assert.equal(v.booking.answered, true); assert.equal((await who('Bayo Martins')).meet, 'Writers')
@@ -81,7 +81,7 @@ test('answers need a choice about what others can see', async () => {
 test('not this time, then a change of mind', async () => {
   let v = await go(tolu, 'not_now', { answer: june.id }); assert.equal(v.edition, null); assert.equal((await store.all('passes', { person_id: tolu.id }))[0].later_id, june.id)
   v = await go(tolu, 'come_back'); assert.equal(v.edition.date, '2027-03-28'); v = await go(tolu, 'not_now', { answer: 'stop' }); assert.equal(v.stopped, true); await no(() => pay(tolu, 10000), /no seat/); await go(tolu, 'come_back')
-  await no(() => go(bayo, 'not_now', { answer: 'unsure' }), /plans have changed/)
+  await no(() => go(bayo, 'not_now', { answer: 'unsure' }), /come up/)
 })
 test('money moves once, before the last day', async () => {
   env.today = '2027-03-22'; await no(() => go(bayo, 'move', { edition_id: june.id }), /last day/); env.today = '2027-03-21'
@@ -241,11 +241,19 @@ test('an edition cannot open for booking without a venue', async () => {
 })
 test('guests choose a main until everything is due, and what they do not eat is not kept', async () => {
   env.today = '2028-05-01'; const p = room[3]; await store.set('editions', {}, { status: 'closed' })
-  await host({ action: 'save_edition', edition: { date: '2028-06-01', price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, half_days: 14, move_days: 7, full_days: 2, venue: 'The Sojourner', status: 'open', opens_members: '2028-01-01', mains: [{ name: 'Efo riro', note: 'x' }, { name: ' ' }, { name: 'Pasta' }] } })
+  await host({ action: 'save_edition', edition: { date: '2028-06-01', price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, half_days: 14, move_days: 7, full_days: 2, venue: 'The Sojourner', status: 'open', opens_members: '2028-01-01', serving: 'choose', mains: [{ name: 'Efo riro', note: 'x' }, { name: ' ' }, { name: 'Pasta' }] } })
   const e = (await store.all('editions', { status: 'open' }))[0]; assert.equal(e.mains.length, 2); await no(() => go(p, 'dinner', { main: 'Pasta' }), /seat reserved/); await pay(p, 10000)
   await no(() => go(p, 'dinner', { main: 'Lobster' }), /from the menu/); await go(p, 'dinner', { main: 'Pasta' }); let v = await go(p, 'dinner', { main: 'Efo riro', diet: 'Nuts' }); assert.equal(v.booking.main, 'Efo riro')
   env.today = '2028-05-30'; assert.equal((await load(p)).booking.canChoose, true); env.today = '2028-05-31'; await no(() => go(p, 'dinner', { main: 'Pasta' }), /kitchen has/)
   env.today = '2028-06-01'; await go(p, 'here'); await host({ action: 'end', edition_id: e.id }); const b = (await store.all('bookings', { edition_id: e.id }))[0]; assert.equal(b.diet, ''); assert.equal(b.main, 'Efo riro')
+})
+test('an announced date can be picked but not paid for or moved to, and a buffet only asks what you do not eat', async () => {
+  env.today = '2029-01-05'; const p = room[4], base = { price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, half_days: 14, move_days: 7, full_days: 2, opens_members: '2029-01-01' }
+  await host({ action: 'save_edition', edition: { ...base, date: '2029-03-01', venue: 'Here', status: 'open', mains: [{ name: 'Jollof' }] } }); await host({ action: 'save_edition', edition: { ...base, date: '2029-06-01', status: 'planned' } })
+  let v = await load(p); assert.equal(v.edition.date, '2029-03-01'); assert.equal(v.edition.serving, 'buffet'); assert.equal(v.edition.mains.length, 1); assert.equal(v.next.length, 0); assert.equal(v.dates.length, 1); const later = v.dates[0].id
+  v = await go(p, 'not_now', { answer: later }); assert.equal(v.edition, null); assert.equal((await store.all('passes', { person_id: p.id })).at(-1).later_id, later); await no(() => pay(p, 10000), /no seat/); await go(p, 'come_back')
+  await pay(p, 10000); await no(() => go(p, 'move', { edition_id: later }), /still to come/); v = await go(p, 'dinner', { diet: 'Pork' }); assert.equal(v.booking.diet, 'Pork'); assert.equal(v.booking.main, ''); assert.equal(v.booking.owes, 1500000)
+  await go(p, 'suggest', { words: 'Rest without guilt' }); v = await go(p, 'suggest', { words: 'Rest without guilt', off: true }); assert.ok(!v.picked.includes('Rest without guilt'))
 })
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0

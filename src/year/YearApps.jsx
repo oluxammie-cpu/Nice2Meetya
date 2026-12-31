@@ -138,7 +138,7 @@ function Topic({ t, headings, from, run }) {
 }
 const Votes = ({ g, run }) => { const [v, setV] = useState(g.votes ?? ''); return <Field label={g.name}><input className={s.input} inputMode="numeric" placeholder="Votes" value={v} onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={() => String(v) !== String(g.votes ?? '') && run('votes', { id: g.id, votes: v })} /></Field> }
 
-const asking = `Good evening, good people. I'm putting our next evening together and I'd rather we talk about what you actually care about.\n\nHere are a few to start us off: ${TOPICS.slice(0, 5).map(t => t[0].toLowerCase() + t.slice(1)).join('; ').replace('japa', 'Japa').replace('children in lagos', 'children in Lagos')}.\n\nWhich of these would you come out for, and what's missing? You can tell me here or tap it on your own page.`
+const asking = `Good evening, good people. I'm putting our next evening together and I'd rather we talk about what you actually care about.\n\nHere are a few to start us off: ${TOPICS.slice(0, 5).map(t => t[0].toLowerCase() + t.slice(1)).join('; ').replace('japa', 'Japa').replace('children in lagos', 'children in Lagos')}.\n\nWhich of these should we get into, and what did I miss? You can tell me here or tap it on your own page.`
 function Topics({ data, people, run, today }) {
   const [message, setMessage] = useState(asking), [words, setWords] = useState(''), [copied, setCopied] = useState(''), [edition, setEdition] = useState('')
   const who = id => people.find(p => p.id === id)?.name, size = g => data.topics.filter(t => t.heading_id === g.id).length

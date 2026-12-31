@@ -15,7 +15,8 @@ create table if not exists editions (
   venue           text not null default '',
   price_kobo      int  not null default 4500000 check (price_kobo > 0),
   deposit_kobo    int  not null default 1000000 check (deposit_kobo > 0 and deposit_kobo <= price_kobo),
-  mains           jsonb not null default '[]',                  -- [{ name, note }]; empty: one dinner for everyone
+  mains           jsonb not null default '[]',                  -- [{ name, note }]; the menu, shown before anyone pays
+  serving         text not null default 'buffet' check (serving in ('buffet','choose')), -- help yourself, or choose a main ahead
   member_price_kobo int check (member_price_kobo > 0),           -- empty: members pay the same as everyone
   seats           int  not null default 20 check (seats > 0),
   guests_each     int  not null default 1 check (guests_each >= 0),
@@ -24,7 +25,7 @@ create table if not exists editions (
   half_days       int  not null default 14,
   move_days       int  not null default 7,
   full_days       int  not null default 2,
-  status          text not null default 'draft' check (status in ('draft','open','closed')),
+  status          text not null default 'draft' check (status in ('draft','planned','open','closed')),
   created_at      timestamptz not null default now(),
   check (half_days >= move_days and move_days >= full_days and full_days >= 0)
 );

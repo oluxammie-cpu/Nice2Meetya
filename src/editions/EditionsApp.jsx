@@ -10,12 +10,12 @@ import { editions as call } from './api.js'
 import { THEMES, kitFor } from '../library/themes.js'
 import { Part } from './Prepare.jsx'
 import { Evening, After } from './Evening.jsx'
-import { deadlines, standing, longDate, dayMonth, naira, lagosToday, nameOf } from '../../supabase/functions/_shared/terms.ts'
+import { deadlines, halfOf, standing, longDate, dayMonth, naira, lagosToday, nameOf } from '../../supabase/functions/_shared/terms.ts'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
 
 const LABEL = { draft: 'Draft', open: 'Shown', closed: 'Closed' }
-const BLANK = { theme: '', about: '', date: '', doors: '4pm', dinner: '7pm', venue: '', price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, opens_members: '', opens_waitlist: '', half_days: 14, move_days: 7, full_days: 2, status: 'draft' }
+const BLANK = { theme: '', about: '', date: '', doors: '4pm', dinner: '7pm', serving: 'buffet', venue: '', price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, opens_members: '', opens_waitlist: '', half_days: 14, move_days: 7, full_days: 2, status: 'draft' }
 
 /* ─────────── The date, the price and the rules ─────────── */
 const Num = ({ value, set, money }) => <input className={s.input} inputMode="numeric" value={money && value !== '' ? Number(value).toLocaleString('en-NG') : value} onChange={e => set(e.target.value.replace(/\D/g, '').slice(0, 9))} />
@@ -47,21 +47,22 @@ function Details({ ed, run, saved }) {
       <Field label="People each member can invite"><Num value={f.guests_each} set={put('guests_each')} /></Field>
     </div>
     <h3 className={s.sec}>Dinner</h3>
-    <Field label="Mains to choose from, one on each line. Add a / and a few words to describe it"><textarea className={s.input} rows={6} placeholder={'Efo riro / Spinach stew with pounded yam and goat meat'} value={f.mains} onChange={up('mains')} /></Field>
+    <Field label="Dinner is"><select className={s.input} value={f.serving} onChange={up('serving')}><option value="buffet">A buffet; guests serve themselves</option><option value="choose">Served; guests choose a main ahead</option></select></Field>
+    <Field label="What's on the menu, one on each line. Add a / to describe it. Guests see this before they pay"><textarea className={s.input} rows={6} placeholder={'Efo riro / Spinach stew with pounded yam'} value={f.mains} onChange={up('mains')} /></Field>
     <h3 className={s.sec}>Price</h3>
     <div className={s.two}>
       <Field label="Price, ₦"><Num money value={f.price} set={put('price')} /></Field>
       <Field label="Reserves a seat, ₦"><Num money value={f.deposit} set={put('deposit')} /></Field>
     </div>
     <Field label="Members pay, ₦ (leave empty if it's the same)"><Num money value={f.member} set={put('member')} /></Field>
-    {rule('At least half paid', 'half_days', d.half)}
+    {rule(`At least ${naira(halfOf((Number(f.price) || 0) * 100))} paid`, 'half_days', d.half)}
     {rule('Last day to move their money', 'move_days', d.move)}
     {rule('Everything paid', 'full_days', d.full)}
     <h3 className={s.sec}>Opening</h3>
     <Field label="Seats open to members"><input className={s.input} type="date" value={f.opens_members} onChange={up('opens_members')} /></Field>
     <Field label="Seats open to the waitlist"><input className={s.input} type="date" value={f.opens_waitlist} onChange={up('opens_waitlist')} /></Field>
     <Field label="This edition is"><select className={s.input} value={f.status} onChange={up('status')}>
-      <option value="draft">A draft; guests can't see it</option><option value="open">Shown to guests</option><option value="closed">Closed</option>
+      <option value="draft">A draft; guests can't see it</option><option value="planned">Date announced; nobody can book yet</option><option value="open">Shown to guests</option><option value="closed">Closed</option>
     </select></Field>
     <button className={s.main} onClick={save}>Save</button>
   </>
@@ -69,6 +70,13 @@ function Details({ ed, run, saved }) {
 
 /* ─────────── What the kitchen needs ─────────── */
 function Dinner({ ed, live }) {
+  if (ed.serving !== 'choose') {
+    const no = live.filter(x => x.b.diet), say = `Dinner for ${longDate(ed.date)}, ${ed.dinner}: ${live.length} people.${no.length ? `\n\nPlease note\n${no.map(x => `${x.p.name}: ${x.b.diet}`).join('\n')}` : ''}`
+    return <Part title="For the kitchen" state={some(live.length, 'person', 'people')}>
+      {no.length > 0 && <dl className={s.facts} style={{ marginTop: 0 }}>{no.map(x => <div key={x.b.id}><dt>{x.p.name} doesn't eat</dt><dd>{x.b.diet}</dd></div>)}</dl>}
+      <button className={s.main} onClick={() => openWhatsApp(say, '')}>WhatsApp this to the venue</button>
+    </Part>
+  }
   const chosen = live.filter(x => x.b.main), waiting = live.filter(x => !x.b.main), counts = ed.mains.map(m => [m.name, chosen.filter(x => x.b.main === m.name)]).filter(x => x[1].length)
   const diets = live.filter(x => x.b.diet), words = `Dinner for ${longDate(ed.date)}, ${ed.dinner}\n\n${counts.map(([n, xs]) => `${xs.length} x ${n}: ${xs.map(x => x.p.name).join(', ')}`).join('\n')}${diets.length ? `\n\nPlease note\n${diets.map(x => `${x.p.name}: ${x.b.diet}`).join('\n')}` : ''}`
   return <Part title="Dinner orders" state={`${chosen.length} of ${live.length} in`}>
@@ -100,7 +108,7 @@ function Bookings({ ed, data, people, run, today }) {
     {live.length > 0 && <p className={s.lead}>{naira(sum(x => x.b.paid))} paid, {naira(sum(x => x.now.left))} to come</p>}
     {live.length > 0 && <p className={s.lead} style={{ marginTop: -14 }}>{live.filter(x => x.p.status === 'attended').length} have been before, {live.filter(x => x.p.status !== 'attended').length} new</p>}
     {said && <p className={s.ok} role="status">{said}</p>}
-    {ed.mains?.length > 0 && live.length > 0 && <Dinner ed={ed} live={live} />}
+    {(ed.serving !== 'choose' || ed.mains?.length > 0) && live.length > 0 && <Dinner ed={ed} live={live} />}
     <ul className={s.list}>
       {rows.map(x => {
         const { b, p, now } = x, gone = b.status === 'released'
@@ -159,7 +167,7 @@ function Invitations({ ed, data, people, run }) {
   const say = x => booked.has(x.person_id) ? 'Reserved' : x.answer === 'later' ? `Prefers ${later(x.later_id)}`
     : x.answer === 'unsure' ? 'Not sure yet' : person(x.person_id).no_invites ? 'Asked us to stop' : x.sent_at ? 'Sent' : 'Not sent'
   return <>
-    {ed.status !== 'open' && <p className={s.note}>This edition is {ed.status === 'draft' ? 'still a draft' : 'closed'}, so the links won't show it yet. Set it to Shown to guests under Details first.</p>}
+    {ed.status !== 'open' && <p className={s.note}>This edition is {ed.status === 'closed' ? 'closed' : ed.status === 'planned' ? 'announced, not open' : 'still a draft'}, so the links won't show it yet. Set it to Shown to guests under Details first.</p>}
     <button className={waiting.length ? s.second : s.main} onClick={() => setAdding(true)}>Invite people</button>
     {waiting.length > 0 && <div style={{ marginTop: 22 }}>
       <Field label="Your invitation"><textarea className={s.input} rows={8} value={body} onChange={e => setBody(e.target.value)} /></Field>
@@ -224,7 +232,7 @@ export default function EditionsApp({ nav, openScreen, today = lagosToday(), sta
       : !ed ? <>
         <ul className={s.list}>{data.editions.map(e => {
           const taken = data.bookings.filter(b => b.edition_id === e.id && b.status === 'reserved').length
-          return <li key={e.id}><button className={s.row} onClick={() => go(e.id, e.status === 'draft' ? 'details' : e.stage === 'done' ? 'after' : e.stage || e.date === today ? 'evening' : 'bookings')}>
+          return <li key={e.id}><button className={s.row} onClick={() => go(e.id, ['draft', 'planned'].includes(e.status) ? 'details' : e.stage === 'done' ? 'after' : e.stage || e.date === today ? 'evening' : 'bookings')}>
             <span className={s.who}><span className={s.name}>{e.theme || longDate(e.date)}</span><span className={s.meta}>{e.theme ? longDate(e.date) : 'Theme not chosen yet'}</span></span>
             <span className={e.status === 'open' ? s.gold : s.meta}>{e.status === 'open' ? `${taken} of ${e.seats}` : LABEL[e.status]}</span></button></li>
         })}</ul>

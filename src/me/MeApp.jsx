@@ -8,18 +8,17 @@ import { Tonight, Met, Coffee, Suggest, Sharing, Commitment } from './Evening.js
 import { longDate, dayMonth, naira, cardFee, halfOf, lagosToday } from '../../supabase/functions/_shared/terms.ts'
 import s from './Me.module.css'
 
-const WORDS = { 12: 'Twelve', 15: 'Fifteen', 16: 'Sixteen', 18: 'Eighteen', 20: 'Twenty', 24: 'Twenty-four', 25: 'Twenty-five', 28: 'Twenty-eight', 30: 'Thirty' }
 const Chair = () => <svg className={s.chair} viewBox="75 0 192 176" role="img" aria-label="A single gold chair"><ellipse cx="171" cy="164" rx="96" ry="9" fill="#C9A84C" opacity=".13" /><path d="M139 98 L134 163 M203 98 L208 163" stroke="#8F7433" strokeWidth="6" strokeLinecap="round" /><path d="M150 112 L148 152 M192 112 L194 152" stroke="#5E4C22" strokeWidth="5" strokeLinecap="round" /><path d="M139 92 C134 60 133 34 141 18 C146 8 196 8 201 18 C209 34 208 60 203 92 Z" fill="#C9A84C" /><path d="M150 88 C146 62 145 40 151 27 C155 20 187 20 191 27 C197 40 196 62 192 88 Z" fill="#B3933F" /><path d="M129 97 C129 86 137 83 147 83 L195 83 C205 83 213 86 213 97 C213 109 206 112 196 112 L146 112 C136 112 129 109 129 97 Z" fill="#E0C06A" /></svg>
 const Facts = ({ rows }) => <dl className={s.facts}>{rows.filter(r => r[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 const Ask = ({ label, children }) => <label className={s.f}><span>{label}</span>{children}</label>
 
 // How much to pay now. Used for the first payment and every one after it.
 function Amount({ v, pay, busy }) {
-  const paid = v.booking?.paid || 0, left = v.edition.price - paid, half = halfOf(v.edition.price) - paid
+  const paid = v.booking?.paid || 0, left = v.edition.price - paid, half = halfOf(v.edition.price) - paid // the first milestone
   const choices = [...new Set([v.least, half, left].filter(x => x >= v.least && x <= left))].sort((a, b) => a - b)
   const [pick, setPick] = useState(String(choices[0])), [other, setOther] = useState(''), [email, setEmail] = useState('')
   const amount = pick === 'other' ? Number(other) * 100 : Number(pick)
-  const name = x => (x === left ? `${naira(x)}, ${paid ? "all that's left" : 'everything'}` : x === half ? `${naira(x)}, ${paid ? 'which makes half' : 'half'}` : naira(x))
+  const name = x => (x === left ? `${naira(x)}, ${paid ? "all that's left" : 'everything'}` : x === half ? `${naira(x)}, ${paid ? 'which covers you' : 'then nothing'} until ${longDate(v.deadlines.full)}` : naira(x))
   return <>
     <Ask label="Pay now"><select className={s.input} value={pick} onChange={e => setPick(e.target.value)}>
       {choices.map(x => <option key={x} value={x}>{name(x)}</option>)}{v.least < left && <option value="other">Another amount</option>}
@@ -34,7 +33,7 @@ function Amount({ v, pay, busy }) {
 function Rules({ v, today }) {
   const d = v.deadlines, full = v.least >= v.edition.price
   return <>
-    {!full && <p className={s.body}>Pay the rest as it suits you{today < d.half ? `; at least half on or before ${longDate(d.half)}, and all of it` : ','} on or before {longDate(d.full)}.</p>}
+    {!full && <p className={s.body}>Pay the rest as it suits you{today < d.half ? `; ${naira(halfOf(v.edition.price))} of it on or before ${longDate(d.half)}, and all of it` : ','} on or before {longDate(d.full)}.</p>}
     <p className={s.body}>{today <= d.move && v.next.length > 0
       ? `If something comes up, reach out on or before ${longDate(d.move)} and you can move your money once, to a later edition, so you don't forfeit it. After that we can't refund it, but a friend can have your seat.`
       : "If something comes up, reach out before the day so a friend can have your seat and you don't forfeit what you've paid. We can't refund it because the food is booked."}</p>
@@ -76,21 +75,29 @@ function Gave({ g, passed, back }) {
   </>
 }
 
-function Questions({ act, back }) {
-  const [f, setF] = useState({ work: '', help: '', meet: '', share: '' }), up = k => e => setF({ ...f, [k]: e.target.value })
+function Questions({ v, act, back }) {
+  const buffet = v.edition.serving !== 'choose', [f, setF] = useState({ work: v.card.work || '', help: '', meet: '', share: '', ...(buffet ? { diet: v.booking.diet } : {}) }), up = k => e => setF({ ...f, [k]: e.target.value })
   return <>
     <h1 className={s.h2}>Your seat is held. Help us place you well.</h1>
     <Ask label="What do you do?"><input className={s.input} value={f.work} onChange={up('work')} /></Ask>
     <Ask label="What do people come to you for?"><input className={s.input} value={f.help} onChange={up('help')} /></Ask>
     <Ask label="Who would you like to meet?"><input className={s.input} value={f.meet} onChange={up('meet')} /></Ask>
-    <Ask label="After the evening, the people you sat with can see"><select className={s.input} value={f.share} onChange={up('share')}><option value="">Choose one</option><option value="all">My name, work and WhatsApp</option><option value="work">My name and work</option><option value="none">Nothing</option></select></Ask>
+    {buffet && <Ask label="Anything you don't eat? We'll tell the kitchen."><input className={s.input} maxLength={200} value={f.diet} onChange={up('diet')} /></Ask>}
+    <Ask label="Afterwards, everyone you shared a table with can find you on their own page. What should it show?"><select className={s.input} value={f.share} onChange={up('share')}><option value="">Choose one</option><option value="all">My name, work and WhatsApp</option><option value="work">My name and work</option><option value="none">Nothing</option></select></Ask>
     <button className={s.main} disabled={!f.share} onClick={() => act('answers', f)}>Done</button>
     <button className={s.plain} onClick={back}>Later</button>
   </>
 }
 
+const Menu = ({ mains }) => <ul className={s.dishes}>{mains.map(m => <li key={m.name}><b>{m.name}</b>{m.note && <span>{m.note}</span>}</li>)}</ul>
 function Dinner({ v, act, back }) {
   const [main, setMain] = useState(v.booking.main), [diet, setDiet] = useState(v.booking.diet)
+  if (v.edition.serving !== 'choose') return <>
+    <h1 className={s.h2}>What's for dinner</h1>
+    <p className={s.body}>It's a buffet, so take what you like and go back for more.</p><Menu mains={v.edition.mains} />
+    {v.booking.canChoose ? <><Ask label="Anything you don't eat? We'll tell the kitchen."><input className={s.input} maxLength={200} value={diet} onChange={e => setDiet(e.target.value)} /></Ask>
+      <button className={s.main} disabled={diet === v.booking.diet} onClick={() => act('dinner', { diet })}>Save</button></> : diet && <p className={s.body}>The kitchen knows you don't eat: {diet}</p>}
+    <button className={s.plain} onClick={back}>Back</button></>
   if (!v.booking.canChoose) return <><h1 className={s.h2}>Your dinner</h1><p className={s.body}>{main ? `${main}. The kitchen has the orders now.` : 'The kitchen has the orders now, so Sam will choose something good for you.'}</p><button className={s.plain} onClick={back}>Back</button></>
   return <>
     <h1 className={s.h2}>What would you like for dinner?</h1>
@@ -117,7 +124,7 @@ function Prepare({ v, act, back }) {
 function Change({ v, act, back }) {
   const [to, setTo] = useState(''), [name, setName] = useState(''), [phone, setPhone] = useState('')
   return <>
-    <h1 className={s.h2}>These things happen, {v.first}.</h1>
+    <h1 className={s.h2}>Life happens, {v.first}.</h1>
     {v.booking.canMove && <>
       <p className={s.body}>You can move the {naira(v.booking.paid)} you've paid to a later edition. You can do this once, on or before {longDate(v.deadlines.move)}.</p>
       <Ask label="Move it to"><select className={s.input} value={to} onChange={e => setTo(e.target.value)}><option value="">Choose a date</option>{v.next.map(e => <option key={e.id} value={e.id}>{longDate(e.date)}{e.venue ? `, ${e.venue}` : ''}</option>)}</select></Ask>
@@ -171,7 +178,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
   }
   const back = () => show('home')
 
-  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.promise && ['Your commitment', 'promise'], v.sharing && ['What people can see about you', 'sharing'], v.member && ['Suggest something to talk about', 'suggest']].filter(Boolean)
+  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.promise && ['Your commitment', 'promise'], v.sharing && ['How people find you afterwards', 'sharing'], v.member && ['Choose what we talk about next', 'suggest']].filter(Boolean)
   const More = () => links.length > 0 && <div className={s.dates}>{links.map(([t, to, n]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{n || '→'}</span></button>)}</div>
   const live = v?.tonight?.here && v.tonight.stage !== 'done'
   // Tables and the closing question appear without anyone having to reload
@@ -192,10 +199,11 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
     if (v.tonight && view !== 'pay') return <Tonight v={v} act={act} pay={() => show('pay')} busy={busy} token={token} />
     if (v.stopped) return <><h1 className={s.h1}>Understood, {v.first}.</h1><p className={s.body}>We won't send you any more invitations. If you change your mind, this page is still yours.</p><button className={s.plain} onClick={() => act('come_back')}>I've changed my mind</button></>
     if (!v.edition) return <><Coffee v={v} act={act} /><h1 className={s.h1}>We'll be in touch, {v.first}.</h1>
-      <p className={s.body}>{v.next.length ? "You'll hear from us before seats open for the next one. These are the dates we have so far." : "You'll hear from us when the next date is set."}</p>
-      <Facts rows={v.next.map(e => [longDate(e.date), e.theme || 'Theme to come'])} />
+      <p className={s.body}>{v.dates.length ? "You'll hear from us before seats open. These are the dates we have so far." : "You'll hear from us when the next date is set."}</p>
+      <Facts rows={v.dates.map(e => [longDate(e.date), e.theme || 'Theme to come'])} />
       <More />
-      {v.next.length > 0 && <button className={s.plain} onClick={() => act('come_back')}>Show me my invitation again</button>}</>
+      {v.next.length > 0 && <button className={s.plain} onClick={() => act('come_back')}>Show me my invitation again</button>}
+      <button className={s.quiet} onClick={() => act('not_now', { answer: 'stop' })}>Please don't send me invitations</button></>
 
     const e = v.edition, b = v.booking
     if (view === 'give' && v.give?.left) return <Give v={v} act={act} back={back} />
@@ -204,49 +212,46 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
         <h1 className={s.h2}>Reserve your seat, {v.first}.</h1>
         <p className={s.body}>{longDate(e.date)}, {naira(e.price)} with dinner included.</p>
         <Rules v={v} today={today} /><Amount v={v} pay={pay} busy={busy} /><button className={s.plain} onClick={back}>Back</button></>
-      if (view === 'later') return <>
-        <h1 className={s.h1}>We'd still love to have you, {v.first}.</h1>
-        <p className={s.body}>{v.next.length ? "Pick the one that suits you better and you'll hear from us before those seats open." : "We'll let you know when the next one is set."}</p>
-        <div className={s.dates}>{v.next.map(x => <button key={x.id} onClick={() => act('not_now', { answer: x.id }, 'home', `Thank you, ${longDate(x.date)} it is.`)}>{longDate(x.date)}<span aria-hidden="true">→</span></button>)}<button onClick={() => act('not_now', { answer: 'unsure' })}>I'm not sure yet<span aria-hidden="true">→</span></button></div>
-        <button className={s.main} onClick={back}>Go back to my seat</button>
-        <button className={s.quiet} onClick={() => act('not_now', { answer: 'stop' })}>Please don't send me invitations</button></>
       const soon = v.coffee && v.coffee.answer !== 'no' && v.coffee.date < e.date
       return <>
         <Coffee v={v} act={act} />
         {!soon && !v.opens && <Chair />}
-        <h1 className={soon || v.opens ? s.h2 : s.h1}>{v.opens ? `${v.first}, our next evening is on ${longDate(e.date)}.` : `${v.first}, we kept a seat for you.`}</h1>
+        <h1 className={soon || v.opens ? s.h2 : s.h1}>{v.opens ? `${v.first}, our next evening is on ${longDate(e.date)}.` : v.member ? `${v.first}, your seat has missed you.` : `${v.first}, I kept a seat for you.`}</h1>
         {v.from?.line && <><p className={s.quote}>“{v.from.line}”</p><p className={s.by}>{v.from.name}</p></>}
         {e.theme && <div className={s.theme}><h2>{e.theme}</h2>{e.about && <p>{e.about}</p>}</div>}
-        <p className={s.body}>{WORDS[e.seats] || e.seats} people who have built something with their lives, round one long dinner table. Hosted by Samuel Olarinde.</p>
+        <p className={s.body}>{v.member ? 'You know how it goes: good food, new faces, and a few people you should have called by now.' : 'Good food, games and proper conversation, in a small room full of people worth meeting. Hosted by Sam.'}</p>
         <Facts rows={[['When', `${longDate(e.date)}, ${e.doors}`], ['Where', e.venue || 'We’ll tell you soon'], ['Price', `${naira(e.price)}, dinner included`]]} />
-        {v.full ? <p className={s.body}>Every seat for this one is taken. Pick another date below and you'll hear from us first.</p>
+        {e.mains.length > 0 && <details className={s.fold}><summary>See what's for dinner</summary><p className={s.body}>{e.serving === 'choose' ? 'Choose one when you reserve. You can change your mind later.' : 'A buffet, so take what you like and go back for more.'}</p><Menu mains={e.mains} /></details>}
+        {v.full ? <p className={s.body}>Every seat for this one is taken. Pick another date and you'll hear from us first.</p>
           : v.opens ? <p className={s.body}>{v.opens === 'soon' ? "Seats aren't open yet; we'll tell you as soon as they are." : `Seats open on ${longDate(v.opens)}. Come back to this page then; it's yours.`}</p>
           : <><button className={s.main} onClick={() => show('reserve')}>Reserve my seat</button>
             <p className={s.small}>{v.least >= e.price ? `${naira(e.price)} now, since we're so close to the day` : `${naira(v.least)} now, the rest on or before ${longDate(v.deadlines.full)}`}</p></>}
-        <button className={s.quiet} onClick={() => show('later')}>{dayMonth(e.date)} doesn't work for me</button>
-        {v.give && v.give.left > 0 && !v.full && <button className={s.second} onClick={() => show('give')}>I know just the person</button>}
+        {v.give && v.give.left > 0 && !v.full && <section className={s.block}><h2 className={s.h3}>Know someone who'd fit right in?</h2><p className={s.body}>You can invite {v.give.left === 1 ? 'one person' : `${v.give.left} people`}. Tell us who, add a line on why, and send them the link.</p><button className={s.second} onClick={() => show('give')}>Invite someone</button></section>}
         {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
+        <section className={s.block}><h2 className={s.h3}>{v.full ? 'Come to another one.' : `${dayMonth(e.date)} already spoken for?`}</h2>
+          <p className={s.body}>{v.dates.length ? "We'll forgive it once. Pick another date and we'll write to you before those seats open." : "We'll forgive it once, and write to you when the next date is set."}</p>
+          <div className={s.dates}>{v.dates.map(x => <button key={x.id} onClick={() => act('not_now', { answer: x.id }, 'home', `Thank you, ${longDate(x.date)} it is.`)}>{longDate(x.date)}<span>{x.theme || 'Pick this one'}</span></button>)}<button onClick={() => act('not_now', { answer: 'unsure' })}>I'll wait and see<span aria-hidden="true">→</span></button></div></section>
         <More />
       </>
     }
 
     if (view === 'pay' && b.left > 0) return <><h1 className={s.h2}>{naira(b.left)} left to pay</h1><Amount v={v} pay={pay} busy={busy} /><button className={s.plain} onClick={back}>Back</button></>
-    if (view === 'questions') return <Questions act={act} back={back} />
+    if (view === 'questions') return <Questions v={v} act={act} back={back} />
     if (view === 'dinner') return <Dinner v={v} act={act} back={back} />
     if (view === 'prepare') return <Prepare v={v} act={act} back={back} />
     if (view === 'change') return <Change v={v} act={act} back={back} />
-    const next = !b.answered ? ['Help us place you well', 'questions'] : e.mains.length > 0 && !b.main && b.canChoose && !b.late ? ['Choose your dinner', 'dinner'] : b.left > 0 ? [`Pay ${b.late ? `the ${naira(b.owes)} due` : 'some more'}`, 'pay'] : !b.prepared ? ['Two things before the evening', 'prepare'] : null
-    const also = [b.left > 0 && ['Pay some more', 'pay'], e.mains.length > 0 && ['Your dinner', 'dinner', b.main], ['Two things before the evening', 'prepare', b.prepared], v.give?.left > 0 && ['I know just the person', 'give']].filter(x => x && x[1] !== next?.[1])
+    const next = !b.answered ? ['Help us place you well', 'questions'] : e.serving === 'choose' && e.mains.length > 0 && !b.main && b.canChoose && !b.late ? ['Choose your dinner', 'dinner'] : b.left > 0 ? [`Pay ${b.late ? `the ${naira(b.owes)} due` : 'some more'}`, 'pay'] : !b.prepared ? ['Two things before the evening', 'prepare'] : null
+    const also = [b.left > 0 && ['Pay some more', 'pay'], e.mains.length > 0 && (e.serving === 'choose' ? ['Your dinner', 'dinner', b.main] : ["What's for dinner", 'dinner']), ['Two things before the evening', 'prepare', b.prepared], v.give?.left > 0 && [`Invite someone, ${v.give.left} left`, 'give']].filter(x => x && x[1] !== next?.[1])
     return <>
       <Coffee v={v} act={act} />
       <h1 className={s.h1}>See you on {longDate(e.date)}, {v.first}.</h1>
-      <Facts rows={[['Doors', e.doors], ['Dinner', `${e.dinner}, at one long table`], ['Where', e.venue || 'We’ll tell you soon'], ['Theme', e.theme], ['Paid', b.left ? `${naira(b.paid)} of ${naira(e.price)}` : `${naira(b.paid)}, all of it`],
-        [b.late ? 'Was due' : 'Next', b.left > 0 && `${naira(b.owes)} on or before ${longDate(b.due)}`]]} />
+      <Facts rows={[['Doors', e.doors], ['Dinner', e.dinner], ['Where', e.venue || 'We’ll tell you soon'], ['Theme', e.theme], ['Paid', b.left ? `${naira(b.paid)} of ${naira(e.price)}` : `${naira(b.paid)}, all of it`],
+        [b.late ? 'Was due' : 'Next', b.left > 0 && `${naira(b.owes)}, ${b.late ? '' : 'by '}${longDate(b.due)}`], ['Then', b.left > b.owes && `${naira(b.left - b.owes)}, by ${longDate(v.deadlines.full)}`]]} />
       {next && <button className={s.main} onClick={() => show(next[1])}>{next[0]}</button>}
       <div className={s.dates}>{also.map(([t, to, done]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden={done ? undefined : true}>{typeof done === 'string' && done ? done : done ? 'Done' : '→'}</span></button>)}</div>
       {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
       <More />
-      {b.canGive && <button className={s.quiet} onClick={() => show('change')}>My plans have changed</button>}
+      {b.canGive && <button className={s.quiet} onClick={() => show('change')}>Something's come up</button>}
     </>
   }
   return <main className={s.page}><div className={s.col}>
