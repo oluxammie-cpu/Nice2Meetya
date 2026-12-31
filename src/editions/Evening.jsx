@@ -4,6 +4,7 @@ import { Field, Sure, SendQueue, some, openWhatsApp } from '../host/ui.jsx'
 import { people as peopleCall } from '../people/api.js'
 import { first, NAME, LINK, fill } from '../people/lib.js'
 import { standing, longDate, dayMonth, naira, nameOf } from '../../supabase/functions/_shared/terms.ts'
+import { myName } from '../host/session.js'
 import { PRACTICE } from '../lib/backend.js'
 import { PARTS } from '../../supabase/functions/_shared/parts.ts'
 import { Prepare, Part } from './Prepare.jsx'
@@ -146,7 +147,7 @@ function Group({ c, no, cups, others, person, run, write }) {
 
 export function After({ ed, data, people, run }) {
   const [queue, setQueue] = useState(null), [thanks, setThanks] = useState(false)
-  const [body, setBody] = useState(`Hi ${NAME}, thank you for coming; the evening was better for having you there. The people you sat with are on your page now, so do say hello to one or two of them this week: ${LINK}\n\nSam`)
+  const [body, setBody] = useState(`Hi ${NAME}, thank you for coming; the evening was better for having you there. The people you sat with are on your page now, so do say hello to one or two of them this week: ${LINK}\n\n${myName()}`)
   const person = id => people.find(p => p.id === id)
   const booked = data.bookings.filter(b => b.edition_id === ed.id && b.status === 'reserved'), came = booked.filter(b => b.arrived_at).map(b => person(b.person_id)).filter(Boolean), missed = booked.filter(b => !b.arrived_at).map(b => person(b.person_id)).filter(Boolean)
   const owing = booked.filter(b => b.arrived_at && b.price_kobo > b.paid)
@@ -157,7 +158,7 @@ export function After({ ed, data, people, run }) {
 
   const write = (c, cups) => {
     const all = cups.filter(x => x.answer !== 'no').map(x => person(x.person_id)).filter(Boolean)
-    setQueue({ people: all, title: `${nameOf(ed)} coffee`, words: p => fill(`Hi ${NAME}, I think you and ${list(all.filter(o => o.id !== p.id).map(o => first(o.name)))} would enjoy a proper conversation, so I've put you together for coffee on ${longDate(c.date)}${c.at_time && `, ${c.at_time}`} at ${c.place}. Everyone sorts out their own bill. Do let us know on your page if you can make it: ${LINK}\n\nSam`, p) })
+    setQueue({ people: all, title: `${nameOf(ed)} coffee`, words: p => fill(`Hi ${NAME}, I think you and ${list(all.filter(o => o.id !== p.id).map(o => first(o.name)))} would enjoy a proper conversation, so I've put you together for coffee on ${longDate(c.date)}${c.at_time && `, ${c.at_time}`} at ${c.place}. Everyone sorts out their own bill. Do let us know on your page if you can make it: ${LINK}\n\n${myName()}`, p) })
   }
   return <>
     <p className={s.count}><span className={s.big}>{came.length}</span> came</p>

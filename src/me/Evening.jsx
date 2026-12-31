@@ -34,7 +34,7 @@ export function Commitment({ v, act, token, writing, back }) {
   }
   if (writing && !v.tonight.written) return <><h1 className={s.h2}>{writing.lead || 'I will…'}</h1>
     <textarea className={s.input} aria-label="Finish the sentence" rows={5} maxLength={1500} value={words} onChange={e => setWords(e.target.value)} />
-    <p className={s.body} style={{ marginTop: 14 }}>Only you can read this. It's locked on this phone before it's saved, so not Sam, not anyone else, can open it.</p>{err && <p className={s.err}>{err}</p>}
+    <p className={s.body} style={{ marginTop: 14 }}>Only you can read this. It's locked on this phone before it's saved, so nobody else can open it, and that includes us.</p>{err && <p className={s.err}>{err}</p>}
     <button className={s.main} disabled={words.trim().length < 3} onClick={write}>Lock it in</button></>
   if (!fresh) return null
   return <><h1 className={s.h2}>{p.lead || 'Your commitment'}</h1>
@@ -100,7 +100,7 @@ export function Met({ v, act, back }) {
         {open === p.id && <div className={s.metOpen}>
           {p.phone && <a className={s.main} href={PRACTICE ? undefined : waLink(`Hi ${p.name.split(' ')[0]}, it's ${v.first} from Nice2Meetya!`, p.phone)} target="_blank" rel="noreferrer">Say hello on WhatsApp</a>}
           <label className={s.f}><span>What has come of it?</span><select className={s.input} value={p.what} onChange={e => act('came_of_it', { other_id: p.id, what: e.target.value }, 'stay')}>{WHAT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-          <p className={s.body}>Only you can see this. Sam sees totals, never names.</p></div>}
+          <p className={s.body}>Only you can see this. We see totals, never names.</p></div>}
       </div>)}</section>)}
     <button className={s.plain} onClick={back}>Back to my page</button>
   </>
@@ -135,6 +135,6 @@ export function Suggest({ v, act, back }) {
     <p className={s.body}>Every evening has a theme; Loyalty, Luck and The Cost are some of ours. If there's one you'd love us to do, tell us here.</p>
     <label className={s.f}><span>Your theme, or a question you'd want us to talk about</span><textarea className={s.input} rows={3} maxLength={300} value={words} onChange={e => setWords(e.target.value)} /></label>
     {v.picked.length > 0 && <p className={s.body}>You've sent: {v.picked.join('; ')}</p>}
-    <button className={s.main} disabled={!words.trim()} onClick={() => act('suggest', { words }, 'home', 'Thank you, Sam has it.')}>Send</button>
+    <button className={s.main} disabled={!words.trim()} onClick={() => act('suggest', { words }, 'home', 'Thank you, we have it.')}>Send</button>
     <button className={s.plain} onClick={back}>Back to my page</button></>
 }

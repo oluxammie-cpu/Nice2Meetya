@@ -4,7 +4,7 @@ import { Login, readPeople, readVcf, canPickContacts } from '../reg/HostReg.jsx'
 import { Field, Sure, SendQueue, HostNav, some } from '../host/ui.jsx'
 import { people as call } from './api.js'
 import { useSignedIn, recall, keep } from '../host/session.js'
-import { READY } from '../library/messages.js'
+import { ready as ready_ } from '../library/messages.js'
 import { first, prettyPhone, STATUS, AREAS, NAME, LINK, fill, shortDate, groups, record } from './lib.js'
 import h from '../reg/Host.module.css'
 import s from './People.module.css'
@@ -148,7 +148,7 @@ function Person({ p, data, run, write, close }) {
 
 /* ─────────── Saved messages ─────────── */
 function Saved({ data, open }) {
-  const mine = new Set(data.messages.map(m => m.title.toLowerCase())), ready = READY.filter(m => !mine.has(m.title.toLowerCase()))
+  const mine = new Set(data.messages.map(m => m.title.toLowerCase())), ready = ready_(data.me?.name || 'Nice2Meetya!').filter(m => !mine.has(m.title.toLowerCase()))
   const row = m => <li key={m.id || m.title}><button className={s.row} onClick={() => open(m)}><span className={s.who}><span className={s.name}>{m.title}</span><span className={`${s.meta} ${s.clip}`}>{m.body}</span></span></button></li>
   return <>
     <button className={s.main} onClick={() => open(null)}>Write a message</button>

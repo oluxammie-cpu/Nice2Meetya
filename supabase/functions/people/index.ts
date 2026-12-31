@@ -3,6 +3,7 @@
 import { cors, json, fail, db, normPhone, firstName, validEmail, sendEmail } from '../_shared/common.ts'
 import { hostFrom } from '../_shared/host.ts'
 
+const SITE = 'https://maisondeslesnobles.com'
 const STATUS = ['waitlist', 'invited', 'attended']
 const AREAS = ['', 'Mainland', 'Island', 'Outside Lagos']
 const text = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max)
@@ -113,12 +114,12 @@ Deno.serve(async req => {
         const subject = text(b.subject, 150), body = text(b.body, 4000)
         const ids = (Array.isArray(b.person_ids) ? b.person_ids : []).slice(0, 20)
         if (!subject || !body) return fail('An email needs a subject and some words.')
-        const people = must(await db.from('people').select('id, name, email').eq('organiser_id', me.org).eq('no_invites', false).neq('email', '').in('id', ids)) as any[]
+        const people = must(await db.from('people').select('id, name, email, token').eq('organiser_id', me.org).eq('no_invites', false).neq('email', '').in('id', ids)) as any[]
         const sent: string[] = [], failed: string[] = []
         for (const p of people) {
-          const words = body.split('{first name}').join(firstName(p.name))
+          const words = body.split('{first name}').join(firstName(p.name)).split('{their link}').join(`${SITE}/me/${p.token}`)
           try {
-            await sendEmail(p.email, subject.split('{first name}').join(firstName(p.name)), asEmail(words), words)
+            await sendEmail(p.email, subject.split('{first name}').join(firstName(p.name)), asEmail(words), words, me.name)
             sent.push(p.id)
             await db.from('message_sends').insert({ organiser_id: me.org, person_id: p.id, title: subject, body: words, channel: 'email', sent_by: me.name })
           } catch (e) { console.error('email', p.id, (e as Error).message); failed.push(p.id) }

@@ -71,7 +71,7 @@ function Gave({ g, passed, back }) {
     {g.token ? <>
       <p className={s.body}>Send {g.name} the link yourself; it means more coming from you.</p>
       <a className={s.main} href={PRACTICE ? undefined : waLink(words, g.phone)} target="_blank" rel="noreferrer">Send on WhatsApp</a>
-    </> : <p className={s.body}>{g.name} is already on our list, so Sam will send the link.</p>}
+    </> : <p className={s.body}>{g.name} is already on our list, so we'll send them the link.</p>}
     <button className={s.plain} onClick={back}>Back to my page</button>
   </>
 }
@@ -99,7 +99,7 @@ function Dinner({ v, act, back }) {
     {v.booking.canChoose ? <><Ask label="Anything you don't eat? We'll tell the kitchen."><input className={s.input} maxLength={200} value={diet} onChange={e => setDiet(e.target.value)} /></Ask>
       <button className={s.main} disabled={diet === v.booking.diet} onClick={() => act('dinner', { diet })}>Save</button></> : diet && <p className={s.body}>The kitchen knows you don't eat: {diet}</p>}
     <button className={s.plain} onClick={back}>Back</button></>
-  if (!v.booking.canChoose) return <><h1 className={s.h2}>Your dinner</h1><p className={s.body}>{main ? `${main}. The kitchen has the orders now.` : 'The kitchen has the orders now, so Sam will choose something good for you.'}</p><button className={s.plain} onClick={back}>Back</button></>
+  if (!v.booking.canChoose) return <><h1 className={s.h2}>Your dinner</h1><p className={s.body}>{main ? `${main}. The kitchen has the orders now.` : "The kitchen has the orders now, so we'll choose something good for you."}</p><button className={s.plain} onClick={back}>Back</button></>
   return <>
     <h1 className={s.h2}>What would you like for dinner?</h1>
     <p className={s.body}>You can change your mind until {longDate(v.deadlines.full)}.</p>
@@ -116,7 +116,7 @@ function Prepare({ v, act, back }) {
     <h1 className={s.h2}>Two things before the evening, {v.first}.</h1>
     <Ask label="What would you love to talk about with good people?"><textarea className={s.input} rows={3} value={topic} onChange={e => setTopic(e.target.value)} /></Ask>
     <Ask label="Is there anything someone in the room could help you with?"><textarea className={s.input} rows={3} value={ask} onChange={e => setAsk(e.target.value)} /></Ask>
-    <p className={s.body}>A contact, some advice, a second opinion; anything but money. Sam reads a few out at dinner, with your name, so the right person can find you. If nothing comes to mind, leave it empty.</p>
+    <p className={s.body}>A contact, some advice, a second opinion; anything but money. We read a few out at dinner, with your name, so the right person can find you. If nothing comes to mind, leave it empty.</p>
     <button className={s.main} onClick={() => act('prepare', { topic, ask })}>Done</button>
     <button className={s.plain} onClick={back}>Back</button>
   </>
@@ -157,7 +157,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
       setV(r)
       if (r.payment === 'paid') setNote('Thank you, your payment is in.')
       if (r.payment === 'pending') setNote("Your payment hasn't come through. If your bank says it has gone, give it a few minutes and open this page again.")
-      if (r.payment === 'mismatch') setNote("Something about that payment doesn't match. Please send Sam a message so we can look into it.")
+      if (r.payment === 'mismatch') setNote("Something about that payment doesn't match. Please send us a message so we can look into it.")
     }).catch(e => setErr(e.message))
   }, [token, today])
 

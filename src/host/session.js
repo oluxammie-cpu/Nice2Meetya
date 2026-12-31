@@ -9,6 +9,9 @@ const kept = {}
 export const recall = k => (PRACTICE ? null : kept[k] || null)
 export const keep = (k, v) => { if (!PRACTICE) kept[k] = v; return v }
 
+// Whoever is signed in signs their own messages
+export const myName = () => (PRACTICE ? 'Sam' : kept.people?.me?.name || 'Nice2Meetya!')
+
 export function useSignedIn() {
   const [authed, setAuthed] = useState(known), [checking, setChecking] = useState(!known)
   useEffect(() => {

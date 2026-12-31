@@ -5,7 +5,7 @@ import { Field, Sure, SendQueue, HostNav, some, openWhatsApp } from '../host/ui.
 import { people as peopleCall } from '../people/api.js'
 import { first, groups, NAME, LINK, fill } from '../people/lib.js'
 import { editions as call } from './hostApi.js'
-import { useSignedIn, recall, keep } from '../host/session.js'
+import { useSignedIn, recall, keep, myName } from '../host/session.js'
 import { THEMES, kitFor } from '../library/themes.js'
 import { Part } from './Prepare.jsx'
 import { Evening, After } from './Evening.jsx'
@@ -100,7 +100,7 @@ function Bookings({ ed, data, people, run, today }) {
   const noWord = b => canMove(b)
     ? `If something has come up, just reach out on or before ${longDate(deadlines(ed.date, b).move)} and you can move what you've paid to a later edition, so you don't forfeit it.`
     : "If something has come up, just reach out before the day so a friend can have your seat and you don't forfeit what you've paid."
-  const nudge = ({ b, p, now }) => `Hi ${first(p.name)}, trust you're doing great! Your seat for ${longDate(ed.date)} is still held for you; ${now.late ? `${naira(now.owes)} was due on or before ${dayMonth(now.due)}, so do sort it out as soon as you can so I can keep it for you.` : `${naira(now.owes)} is due on or before ${longDate(now.due)}.`} You can pay here: ${fill(LINK, p)}\n\n${noWord(b)}\n\nSam`
+  const nudge = ({ b, p, now }) => `Hi ${first(p.name)}, trust you're doing great! Your seat for ${longDate(ed.date)} is still being held for you; ${now.late ? `${naira(now.owes)} was due on or before ${dayMonth(now.due)}, so do sort it out as soon as you can so we can keep it for you.` : `${naira(now.owes)} is due on or before ${longDate(now.due)}.`} You can pay here: ${fill(LINK, p)}\n\n${noWord(b)}\n\nNice2Meetya!`
 
   return <>
     <p className={s.count}><span className={s.big}>{live.length}</span> of {ed.seats} seats reserved</p>
@@ -133,7 +133,7 @@ function Bookings({ ed, data, people, run, today }) {
 }
 
 /* ─────────── Invitations ─────────── */
-const opening = ed => `Hi ${NAME}, trust you're doing great!\n\nNice2Meetya! is back on ${ed.date ? longDate(ed.date) : ''}${ed.theme ? `; the theme is ${ed.theme}` : ''}, and I'd really love to have you at the table. I've kept a seat for you here: ${LINK}\n\nSam`
+const opening = ed => `Hi ${NAME}, trust you're doing great!\n\nNice2Meetya! is back on ${ed.date ? longDate(ed.date) : ''}${ed.theme ? `; the theme is ${ed.theme}` : ''}, and I'd really love to have you at the table. I've kept a seat for you here: ${LINK}\n\n${myName()}`
 function Invitations({ ed, data, people, run }) {
   const [group, setGroup] = useState('attended')
   const [picked, setPicked] = useState(null) // null: everyone in the group
@@ -185,7 +185,7 @@ function Invitations({ ed, data, people, run }) {
 
 /* ─────────── Tell everyone the date has moved ─────────── */
 function Tell({ ed, data, people, done }) {
-  const [body, setBody] = useState(`Hi ${NAME}, trust you're doing great!\n\nWe've had to move Nice2Meetya!${ed.theme && `: ${ed.theme}`}; it now holds on ${longDate(ed.date)}. Your seat and everything you've paid move with it, and your page has the new dates: ${LINK}\n\nIf the new date doesn't work for you, let me know and we'll sort it out.\n\nSam`)
+  const [body, setBody] = useState(`Hi ${NAME}, trust you're doing great!\n\nWe've had to move Nice2Meetya!${ed.theme && `: ${ed.theme}`}; it now holds on ${longDate(ed.date)}. Your seat and everything you've paid move with it, and your page has the new dates: ${LINK}\n\nIf the new date doesn't work for you, let us know and we'll sort it out.\n\nNice2Meetya!`)
   const [go, setGo] = useState(false)
   const booked = data.bookings.filter(b => b.edition_id === ed.id && b.status === 'reserved').map(b => people.find(p => p.id === b.person_id)).filter(Boolean)
   if (go) return <SendQueue people={booked} words={p => fill(body, p)} sent={(p, words) => peopleCall('log_whatsapp', { person_id: p.id, title: `${nameOf(ed)} new date`, body: words }).catch(() => {})} done={done} />
