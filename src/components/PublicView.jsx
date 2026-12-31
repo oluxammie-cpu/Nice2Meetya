@@ -17,11 +17,6 @@ const ASKED = [
   'What would your second act look like if no one had an opinion about it?',
   'When did you last feel like you had everything you needed?',
 ]
-// Guests' own words, exactly as they wrote them; add only with their permission
-const SAID = [
-  { words: 'It was sooo refreshing, thanks for having me.', name: 'Abiola', work: 'Consultant Radiologist' },
-  { words: 'It was so refreshing; thanks for having me.', name: 'Evelyn', work: 'Performance Products Sales' },
-]
 // In their own words; only shortened, never reworded
 const SAID = [
   ['I really did enjoy myself. Had a swell time, been ages I had this quality fun and experience.', 'Anaze', 'HR Manager'],
@@ -133,11 +128,6 @@ export default function PublicView() {
         <h2 className={styles.flowHeading}>What you could go home with</h2>
         <ul>{HOME.map(x => <li key={x}>{x}</li>)}</ul>
         <a className="btn btn-gold" style={{ textDecoration: 'none' }} href="/join">Ask for a seat</a>
-      </section>
-
-      <section className={styles.said}>
-        <h2 className={styles.flowHeading}>From people who came</h2>
-        <div>{SAID.map(x => <figure key={x.name}><blockquote>“{x.words}”</blockquote><figcaption><b>{x.name}</b>{x.work}</figcaption></figure>)}</div>
       </section>
 
       <section className={styles.section}>
