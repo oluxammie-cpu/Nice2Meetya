@@ -132,10 +132,10 @@ export function Sharing({ v, act, back }) {
 export function Suggest({ v, act, back }) {
   const [words, setWords] = useState(''), own = v.picked.filter(t => !TOPICS.includes(t))
   return <>
-    <h1 className={s.h2}>What should we get into next?</h1>
+    <h1 className={s.h2}>What should we talk about next?</h1>
     <p className={s.body}>Pick all that interest you. The favourites go to a vote, and the winner becomes the theme for an evening.</p>
     <div className={s.tiles}>{TOPICS.map(t => { const on = v.picked.includes(t); return <button key={t} aria-pressed={on} onClick={() => act('suggest', { words: t, off: on }, 'stay')}>{t}</button> })}</div>
-    <label className={s.f}><span>What did we miss? A whole theme or one small question, we'll take either.</span><textarea className={s.input} rows={3} maxLength={300} value={words} onChange={e => setWords(e.target.value)} /></label>
+    <label className={s.f}><span>Is there something we left out? It can be a theme or just one question.</span><textarea className={s.input} rows={3} maxLength={300} value={words} onChange={e => setWords(e.target.value)} /></label>
     {own.length > 0 && <p className={s.body}>You've sent: {own.join('; ')}</p>}
     <button className={words.trim() ? s.main : s.second} disabled={!words.trim()} onClick={() => act('suggest', { words }, 'home', 'Thank you, Sam has it.')}>Add mine</button>
     <button className={s.plain} onClick={back}>Back to my page</button></>

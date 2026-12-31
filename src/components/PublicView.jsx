@@ -3,10 +3,10 @@ import { ask } from '../editions/api.js'
 import { longDate } from '../../supabase/functions/_shared/terms.ts'
 
 const EVENING = [
-  { name: 'Come in and play', desc: "The games start with the first arrival, so there's no standing by the wall holding a drink." },
-  { name: 'Sit with new people', desc: 'Small tables and one good question. Later you change tables and meet a few more.' },
-  { name: 'Eat together', desc: 'Dinner comes with your seat, and you can stay as long as you like after it.' },
-  { name: 'Keep in touch', desc: 'You get a list of the people you sat with who said yes to it, and our WhatsApp group keeps the conversation going till the next one.' },
+  { name: 'Come in and play', desc: "Games start as soon as the first person gets in, so you won't be standing around holding a drink." },
+  { name: 'Sit with new people', desc: 'We start you off at a small table with a question to talk about. After a while you move to another table and meet more people.' },
+  { name: 'Eat together', desc: 'Dinner is included in your seat, and nobody will chase you out afterwards.' },
+  { name: 'Keep in touch', desc: "You'll find the people you sat with on your own page, as long as they're happy to be found, and we keep talking on WhatsApp till the next one." },
 ]
 // From Sam's own themes
 const ASKED = [
@@ -22,13 +22,6 @@ const SAID = [
   ['I really did enjoy myself. Had a swell time, been ages I had this quality fun and experience.', 'Anaze', 'HR Manager'],
   ['It was sooo refreshing, thanks for having me.', 'Abiola', 'Consultant Radiologist'],
   ['It was very relaxing for me.', 'Evelyn', 'Performance Products Sales'],
-]
-const HOME = [
-  "A friend you'd never have met at work",
-  'A second opinion you can trust',
-  'Someone who knows just the person you need',
-  'Your next client, or the one after',
-  "A question you'll still be thinking about on Tuesday",
 ]
 import styles from './PublicView.module.css'
 
@@ -96,7 +89,7 @@ export default function PublicView() {
           <div className={styles.aboutBody}>
             <p>Four times a year in Lagos, we fill a small room with good food, games and people you probably wouldn't have met on your own.</p>
             <p>Some of them run companies. Some are well on their way, and a few are simply the best company you'll have all month.</p>
-            <p>You may not know anyone when you walk in; by dinner, you will.</p>
+            <p>Don't worry if you don't know anybody; we'll make sure you do before dinner.</p>
           </div>
         </div>
       </section>
@@ -106,7 +99,7 @@ export default function PublicView() {
       </section>
 
       <section className={styles.taste}>
-        <p className={styles.small}>A question from our tables</p>
+        <p className={styles.small}>Something we might ask you</p>
         <p key={q} className={styles.asked} aria-live="polite">{ASKED[q]}</p>
         <button className="btn btn-ghost" onClick={() => setQ((q + 1) % ASKED.length)}>Ask me another</button>
       </section>
@@ -125,24 +118,25 @@ export default function PublicView() {
       </section>
 
       <section className={styles.home}>
-        <h2 className={styles.flowHeading}>What you could go home with</h2>
-        <ul>{HOME.map(x => <li key={x}>{x}</li>)}</ul>
+        <h2 className={styles.flowHeading}>What's in it for you</h2>
+        <p>You'll meet people outside your usual circle and you never know where it goes. It could be a client, someone to advise you on that thing you've been putting off, or the contact you've been looking for since last year.</p>
+        <p>And if all you get is a good time with good people, that's fine too.</p>
         <a className="btn btn-gold" style={{ textDecoration: 'none' }} href="/join">Ask for a seat</a>
       </section>
 
       <section className={styles.section}>
         <h2 className={styles.flowHeading}>Good to know</h2>
         <dl className={styles.know}>
-          <div><dt>Getting in</dt><dd>Someone who has been before can invite you, or you can ask us for a seat. If it's your first time, Sam calls you for a quick chat.</dd></div>
-          <div><dt>The next evening</dt><dd>{next ? `${longDate(next.date)}${next.theme ? `. The theme is ${next.theme}` : ''}.` : "Ask for a seat and you'll hear from us before seats open."}</dd></div>
-          <div><dt>Dinner</dt><dd>It's included, and you see the menu before you pay.</dd></div>
-          <div><dt>The price</dt><dd>It's on your invitation, and you can pay bit by bit.</dd></div>
+          <div><dt>Getting in</dt><dd>If you know someone who has been, ask them to invite you. If you don't, ask us for a seat and Sam will call you for a quick chat.</dd></div>
+          <div><dt>The next evening</dt><dd>{next ? `${longDate(next.date)}${next.theme ? `. The theme is ${next.theme}` : ''}.` : "Ask for a seat and we'll let you know before seats open."}</dd></div>
+          <div><dt>Dinner</dt><dd>It's included, and you'll see the menu before you pay.</dd></div>
+          <div><dt>The price</dt><dd>It's on your invitation, and you don't have to pay it all at once.</dd></div>
         </dl>
       </section>
 
       <div className={styles.communityBand}>
-        <h2 className={styles.communityHeadline}>COME AND<br /><span>MEET THEM</span></h2>
-        <p className={styles.communitySub}>Four evenings in 2027, each with its own theme.</p>
+        <h2 className={styles.communityHeadline}>COME AND SEE<br /><span>FOR YOURSELF</span></h2>
+        <p className={styles.communitySub}>We have four evenings in 2027, each with its own theme.</p>
         <a className="btn btn-gold" style={{ textDecoration: 'none' }} href="/join">Ask for a seat</a>
       </div>
 
