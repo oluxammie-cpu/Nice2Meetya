@@ -15,8 +15,9 @@ function Practice() {
   setToday(day)
   return <>
     <div className={s.bar}>
-      <label><span>You are</span><select value={who} onChange={e => setWho(e.target.value)}>{WHO.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-      <label><span>Today is</span><select value={day} onChange={e => setDay(e.target.value)}>{DAYS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+      <p>For testing only. Guests never see this strip.</p>
+      <label><span>See the site as</span><select value={who} onChange={e => setWho(e.target.value)}>{WHO.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+      <label><span>Pretend today is</span><select value={day} onChange={e => setDay(e.target.value)}>{DAYS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
     </div>
     {who !== 'host' ? <MeApp key={who} token={`practice-page-${who}`} today={day} />
       : place === 'people' ? <PeopleApp nav={setPlace} /> : <EditionsApp key={day} nav={setPlace} today={day} />}

@@ -9,7 +9,7 @@
 .by { color: var(--gold); font-size: 15px; margin: 6px 0 18px; }
 .quoteBox { background: #17150f; border-radius: 10px; padding: 16px 18px; margin-bottom: 20px; }
 .body { font-size: 16px; line-height: 1.55; color: #d6d6d6; margin-bottom: 20px; }
-.small { font-size: 15px; color: #d6d6d6; text-align: center; margin: 0 0 12px; }
+.small { font-size: 15px; color: #d6d6d6; text-align: center; text-wrap: balance; line-height: 1.45; margin: 0 0 12px; }
 .label { font-size: 15px; color: #a8a8a8; margin: 20px 0 8px; }
 .facts { margin: 0 0 22px; border-bottom: 1px solid #242424; }
 .facts div { display: flex; justify-content: space-between; gap: 18px; border-top: 1px solid #242424; padding: 13px 0; font-size: 16px; line-height: 1.4; }

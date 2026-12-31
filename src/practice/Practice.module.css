@@ -1,3 +1,4 @@
 .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; background: #f2ead6; color: #1a1710; padding: 10px 16px 12px; font-family: 'DM Sans', sans-serif; }
+.bar p { grid-column: 1 / -1; font-size: 15px; font-weight: 500; }
 .bar span { display: block; font-size: 14px; margin-bottom: 4px; }
 .bar select { width: 100%; font: inherit; font-size: 16px; color: #1a1710; background: #fff; border: 1px solid #b9ab86; border-radius: 6px; padding: 10px 6px; }

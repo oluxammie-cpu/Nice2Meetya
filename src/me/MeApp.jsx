@@ -34,7 +34,7 @@ function Amount({ v, pay, busy }) {
 function Rules({ v, today }) {
   const d = v.deadlines, full = v.least >= v.edition.price
   return <p className={s.body}>
-    {!full && <>Pay the rest as it suits you, by {longDate(d.full)}{today < d.half ? `, with at least half in by ${longDate(d.half)}` : ''}. </>}
+    {!full && <>Pay the rest as it suits you, on or before {longDate(d.full)}{today < d.half ? `, with at least half in on or before ${longDate(d.half)}` : ''}. </>}
     {today <= d.move && v.next.length > 0 && <>If your plans change, you can move your money to a later edition until {longDate(d.move)}. After that you</>}
     {!(today <= d.move && v.next.length > 0) && <>If your plans change, you</>} can give your seat to a friend, but we can't refund it because the food is booked.
   </p>
@@ -187,7 +187,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
         {v.full ? <p className={s.body}>Every seat for this one is taken. Pick another date below and you'll hear from us first.</p>
           : v.opens ? <p className={s.body}>{v.opens === 'soon' ? "Seats aren't open yet; we'll tell you as soon as they are." : `Seats open on ${longDate(v.opens)}. Come back to this page then; it's yours.`}</p>
           : <><button className={s.main} onClick={() => show('reserve')}>Reserve my seat</button>
-            <p className={s.small}>{v.least >= e.price ? `${naira(e.price)} now, since we're so close to the day` : `${naira(v.least)} now, the rest by ${longDate(v.deadlines.full)}`}</p></>}
+            <p className={s.small}>{v.least >= e.price ? `${naira(e.price)} now, since we're so close to the day` : `${naira(v.least)} now, the rest on or before ${longDate(v.deadlines.full)}`}</p></>}
         <button className={s.quiet} onClick={() => show('later')}>{short(e.title)} doesn't work for me</button>
         {v.give && v.give.left > 0 && !v.full && <button className={s.second} onClick={() => show('give')}>Give someone a seat</button>}
         {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
@@ -203,7 +203,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
     return <>
       <h1 className={s.h1}>See you on {longDate(e.date)}, {v.first}.</h1>
       <Facts rows={[['Doors', e.doors], ['Dinner', `${e.dinner}, at one long table`], ['Where', e.venue || 'We’ll tell you soon'], ['Theme', e.theme], ['Paid', b.left ? `${naira(b.paid)} of ${naira(e.price)}` : `${naira(b.paid)}, all of it`],
-        [b.late ? 'Was due' : 'Next', b.left > 0 && `${naira(b.owes)} by ${longDate(b.due)}`]]} />
+        [b.late ? 'Was due' : 'Next', b.left > 0 && `${naira(b.owes)} on or before ${longDate(b.due)}`]]} />
       {next && <button className={s.main} onClick={() => show(next[1])}>{next[0]}</button>}
       <div className={s.dates}>{also.map(([t, to, done]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{done ? 'Done' : '→'}</span></button>)}</div>
       {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}

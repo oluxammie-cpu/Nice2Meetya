@@ -72,7 +72,7 @@ function Bookings({ ed, data, people, run, today }) {
   const live = rows.filter(x => x.b.status === 'reserved')
   const others = data.editions.filter(e => e.id !== ed.id && e.date > today && e.status !== 'closed')
   const sum = k => live.reduce((t, x) => t + k(x), 0)
-  const nudge = ({ p, now }) => `Hi ${first(p.name)}, trust you're doing great! Your seat for ${longDate(ed.date)} is still held for you; ${now.late ? `${naira(now.owes)} was due by ${dayMonth(now.due)}, so do sort it out as soon as you can so I can keep it for you.` : `${naira(now.owes)} is due by ${longDate(now.due)}.`} You can pay here: ${fill(LINK, p)}\n\nSam`
+  const nudge = ({ p, now }) => `Hi ${first(p.name)}, trust you're doing great! Your seat for ${longDate(ed.date)} is still held for you; ${now.late ? `${naira(now.owes)} was due by ${dayMonth(now.due)}, so do sort it out as soon as you can so I can keep it for you.` : `${naira(now.owes)} is due on or before ${longDate(now.due)}.`} You can pay here: ${fill(LINK, p)}\n\nSam`
 
   return <>
     <p className={s.count}><span className={s.big}>{live.length}</span> of {ed.seats} seats reserved</p>
