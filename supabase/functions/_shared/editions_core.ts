@@ -1,6 +1,6 @@
 // Everything editions and bookings do, kept apart from where the data lives.
 // The server gives it the real database and Paystack; the practice copy gives it memory and pretend payments.
-import { addDays, deadlines, leastNow, standing, cardFee, longDate } from './terms.ts'
+import { addDays, daysBetween, deadlines, leastNow, standing, cardFee, longDate } from './terms.ts'
 import { eveningHost, eveningGuest, tonightFor, extrasFor, cleanKit, cleanRun, screenView, liveTally } from './evening_core.ts'
 import { yearHost, yearGuest, noteTopic } from './year_core.ts'
 import { Oops, text, one, isDate, type Row, type Store, type Env } from './core.ts'
@@ -37,7 +37,7 @@ export async function hostOverview(s: Store, org: string) {
 
 const LIMITS: Record<string, [number, number, string]> = {
   price_kobo: [100000, 100000000, 'the price'], deposit_kobo: [100000, 100000000, 'the amount that reserves a seat'],
-  seats: [1, 500, 'the number of seats'], guests_each: [0, 10, 'the seats each member can give'],
+  seats: [1, 500, 'the number of seats'], guests_each: [0, 10, 'the number each member can invite'],
   half_days: [0, 120, 'the days before for half'], move_days: [0, 120, 'the days before for moving'], full_days: [0, 120, 'the days before for everything'],
 }
 
@@ -291,14 +291,14 @@ async function named(s: Store, by: Row, a: Row, env: Env) {
 /** A member gives a seat to someone new, in their own words. */
 export async function giveSeat(s: Store, a: Row, env: Env) {
   const p = await me(s, a.token), { ed, pass } = await current(s, p, env)
-  if (!ed || p.status !== 'attended') throw new Oops("You don't have a seat to give just now.")
+  if (!ed || p.status !== 'attended') throw new Oops("You can't invite anyone just now.")
   const opens = opensOn(p, pass, ed)
   if (shut(opens, env.today)) throw new Oops(whenOpen(opens))
   const line = text(a.line, 220)
   if (!line) throw new Oops('Tell them why you thought of them.')
-  if ((await s.all('passes', { edition_id: ed.id, invited_by: p.id })).length >= ed.guests_each) throw new Oops("You've given all your seats for this one.")
+  if ((await s.all('passes', { edition_id: ed.id, invited_by: p.id })).length >= ed.guests_each) throw new Oops("You've invited everyone you can for this one.")
   const { who, isNew } = await named(s, p, a, env)
-  if (who.no_invites || await one(s, 'passes', { edition_id: ed.id, person_id: who.id }) || who.status === 'attended') throw new Oops('They already know about this one, so keep your seat for someone new.')
+  if (who.no_invites || await one(s, 'passes', { edition_id: ed.id, person_id: who.id }) || who.status === 'attended') throw new Oops('They already know about this one, so invite someone new.')
   await s.add('passes', { organiser_id: p.organiser_id, edition_id: ed.id, person_id: who.id, invited_by: p.id, line, sent_at: isNew ? env.now : null })
   return { name: first(who.name), phone: who.phone, token: isNew ? who.token : null, line, from: first(p.name) }
 }
@@ -343,6 +343,10 @@ export async function guestAction(s: Store, b: Row, env: Env) {
   let extra: Row = {}
   switch (b.action) {
     case 'load': break
+    case 'next': { // the front page: a theme and a date, only once the host has shown them
+      const org = await one(s, 'organisers', { name: 'Nice2Meetya!' }), e = org && (await s.all('editions', { organiser_id: org.id, status: 'open' })).filter(x => x.date >= env.today && x.stage !== 'done').sort((a, c) => a.date.localeCompare(c.date))[0]
+      return { next: e ? { theme: e.theme, date: e.date, days: daysBetween(env.today, e.date) } : null }
+    }
     case 'ask_in': return await askIn(s, b, env)
     case 'screen': return await screenView(s, b.key, env) // the room's screen; opens nothing but that evening
     case 'pay': return await startPayment(s, b, env)

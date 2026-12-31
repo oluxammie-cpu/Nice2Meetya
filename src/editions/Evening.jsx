@@ -11,7 +11,7 @@ import s from '../people/People.module.css'
 
 const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-export function Evening({ ed, data, people, run, openScreen }) {
+export function Evening({ ed, data, people, run, openScreen, done }) {
   const [now, setNow] = useState(Date.now()), [tick, setTick] = useState(Date.now()), [line, setLine] = useState(''), [ask, setAsk] = useState({ q: '', options: '' })
   const person = id => people.find(p => p.id === id)
   const booked = data.bookings.filter(b => b.edition_id === ed.id && b.status === 'reserved' && person(b.person_id)).sort((a, b) => !!a.arrived_at - !!b.arrived_at || person(a.person_id).name.localeCompare(person(b.person_id).name))
@@ -39,7 +39,7 @@ export function Evening({ ed, data, people, run, openScreen }) {
     <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => act('stage', { stage: 'doors' })}>Open the doors</Sure>
     {!booked.length && <p className={s.empty}>No one has reserved yet.</p>}
   </>
-  if (ed.stage === 'done') return <><p className={s.count}><span className={s.big}>{here.length}</span> came</p><p className={s.note}>The evening has ended. Everyone who came is now a member, and can see the people they sat with.</p></>
+  if (ed.stage === 'done') return <><p className={s.count}><span className={s.big}>{here.length}</span> came</p><p className={s.note}>That's a wrap. Everyone who came is now a member, and can see the people they sat with.</p>{done && <button className={s.main} onClick={done}>Thank them</button>}</>
 
   // One button moves the evening on. It skips anything that was never filled in.
   const seated = n => data.seats.some(x => x.edition_id === ed.id && x.round === n)
@@ -55,6 +55,8 @@ export function Evening({ ed, data, people, run, openScreen }) {
   const Words = () => <p className={s.note}>{live.words?.length ? live.words.map(([w, n]) => (n > 1 ? `${w} (${n})` : w)).join(', ') : 'Waiting for the first word'}</p>
   const more = ['pairs', 'moments', 'stories'].includes(ed.stage) && i < items.length - 1
   const Step = () => <>{more && <button className={s.main} style={{ marginTop: 16 }} onClick={() => act('item', { no: i + 1 })}>Next one</button>}{i > 0 && <button className={s.plain} onClick={() => act('item', { no: i - 1 })}>Previous one</button>}</>
+
+  const Wrap = ({ className }) => <Sure className={className} ask={ed.stage === 'closing' ? 'Close the evening? Everyone who came sees the people they sat with, and your thank-you is ready to send.' : `Close the evening now? You haven't asked the closing question, which shapes the coffee groups.`} yes="That's a wrap" onYes={() => act('end')}>That's a wrap</Sure>
 
   return <>
     <h3 className={s.sec} style={{ marginTop: 0 }}>{part}</h3>
@@ -78,7 +80,7 @@ export function Evening({ ed, data, people, run, openScreen }) {
     {next && <button className={more ? s.second : s.main} style={{ margin: '14px 0 10px' }} disabled={few} onClick={() => move(next)}>Next: {PARTS[next][0].toLowerCase()}</button>}
     {few && <p className={s.note}>Tables can be drawn once four people are in.</p>}
     {ed.stage === 'doors' && next !== after && after && <Sure className={s.plain} ask="Skip the small tables and keep everyone at one table tonight?" yes="Yes, one table" onYes={() => move(after)}>Keep everyone at one table</Sure>}
-    {ed.stage === 'closing' && <Sure className={s.main} ask="End the evening? Everyone who came becomes a member and sees the people they sat with." yes="End the evening" onYes={() => act('end')}>End the evening</Sure>}
+    {ed.stage === 'closing' && <Wrap className={s.main} />}
 
     {ed.stage === 'dinner' && <>{spies.length > 0 && <><h3 className={s.sec}>Spies, reveal yourselves</h3><p className={s.note}>They share what they found, never who.</p>{spies.map(b => <div key={b.id} className={s.row} style={{ cursor: 'default' }}><span className={s.who}><span>{person(b.person_id).name}</span><span className={s.meta}>{kit.spies[b.mission].title}</span></span></div>)}</>}
       {asks.length > 0 && <><h3 className={s.sec}>Asks to read out</h3>
@@ -105,6 +107,7 @@ export function Evening({ ed, data, people, run, openScreen }) {
       : <Part title="Say something" state="Phones and TV"><Field label="One line"><input className={s.input} value={line} maxLength={160} onChange={e => setLine(e.target.value)} /></Field><button className={s.main} disabled={!line.trim()} onClick={async () => { if (await act('notice', { notice: line })) setLine('') }}>Show it</button></Part>}
     <Part title="Send someone their link" state="WhatsApp"><Field label="Who can't find it?"><select className={s.input} value="" onChange={e => { const p = person(e.target.value); openWhatsApp(fill(`Hi ${NAME}, here's your page for tonight: ${LINK}`, p), p.phone) }}><option value="" disabled>Choose a person</option>{booked.map(b => <option key={b.id} value={b.person_id}>{person(b.person_id).name}</option>)}</select></Field></Part>
     {back && <div style={{ marginTop: 16 }}><Sure className={s.plain} ask={`Go back to ${PARTS[back][0].toLowerCase()}?`} yes="Go back" onYes={() => act('stage', { stage: back })}>Back a step</Sure></div>}
+    {ed.stage !== 'closing' && here.length > 0 && <Wrap className={s.plain} />}
   </>
 }
 

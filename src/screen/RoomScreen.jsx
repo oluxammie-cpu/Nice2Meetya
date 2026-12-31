@@ -54,7 +54,7 @@ export default function RoomScreen({ roomKey = window.location.pathname.split('/
     if (v.stage === 'stories') return <><p className={s.question} key={v.no}>{v.reading ? `“${v.reading}”` : 'Whose story is this?'}</p><p className={s.sub}>Guess first; the owner owns up after</p></>
     if (v.stage === 'toast') return <><h1 className={s.big}>Raise a glass</h1>{v.say && <p className={s.question}>{v.say}</p>}</>
     if (v.stage === 'promise') return <><h1 className={s.big}>{v.lead || 'I will…'}</h1><p className={s.sub}>Finish it on your phone. It's locked before it leaves you, so nobody else can read it.</p></>
-    if (v.stage === 'done') return <><h1 className={s.big}>Thank you for coming</h1>{v.next && <p className={s.sub}>The next one is on {v.next}</p>}{v.afterroom && <><QR link={v.afterroom} /><p className={s.sub}>Scan to join the after-room on WhatsApp</p></>}</>
+    if (v.stage === 'done') return <><h1 className={s.big}>That's a wrap</h1><p className={s.question}>Thank you for coming</p>{v.next && <p className={s.sub}>The next one is on {v.next}</p>}{v.afterroom && <><QR link={v.afterroom} /><p className={s.sub}>Scan to join the after-room on WhatsApp</p></>}</>
     if (WORDS[v.stage]) return <><h1 className={s.big}>{WORDS[v.stage][0]}</h1><p className={s.sub}>{WORDS[v.stage][1]}</p></>
     return <><h1 className={s.big}>{v.name}</h1>{v.about && <p className={s.question}>{v.about}</p>}<p className={s.sub}>Open your page and tap “I'm here”, then join a game</p></>
   }

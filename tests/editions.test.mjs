@@ -60,7 +60,7 @@ test('a failed or wrong-sized payment reserves nothing', async () => {
 test('a member gives one seat, in their own words', async () => {
   await no(() => go(bayo, 'give', { name: 'Tolu', phone: '08020000001', line: ' ' }), /why/); await no(() => go(bayo, 'give', { name: 'Me', phone: '08010000001', line: 'x' }), /own number/); await no(() => go(bayo, 'give', { name: 'Kemi', phone: '08010000002', line: 'x' }), /already know/)
   const g = (await go(bayo, 'give', { name: 'Tolu Bankole', phone: '08020000001', line: 'I thought of you because you ask good questions.' })).gave; tolu = await who('Tolu Bankole'); assert.equal(g.token, tolu.token)
-  await no(() => go(bayo, 'give', { name: 'Z', phone: '08020000002', line: 'x' }), /all your seats/)
+  await no(() => go(bayo, 'give', { name: 'Z', phone: '08020000002', line: 'x' }), /invited everyone/)
   const v = await go(tolu, 'load'); assert.equal(v.from.name, 'Bayo Martins'); assert.equal(v.give, null); assert.equal(v.member, false)
 })
 test('rules booked under are kept when the edition changes', async () => {

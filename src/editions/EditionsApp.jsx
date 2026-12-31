@@ -43,7 +43,7 @@ function Details({ ed, run, saved }) {
     <Field label="Venue"><input className={s.input} value={f.venue} onChange={up('venue')} /></Field>
     <div className={s.two}>
       <Field label="Seats"><Num value={f.seats} set={put('seats')} /></Field>
-      <Field label="Seats each member can give"><Num value={f.guests_each} set={put('guests_each')} /></Field>
+      <Field label="People each member can invite"><Num value={f.guests_each} set={put('guests_each')} /></Field>
     </div>
     <h3 className={s.sec}>Price</h3>
     <div className={s.two}>
@@ -200,9 +200,8 @@ export default function EditionsApp({ nav, openScreen, today = lagosToday(), sta
   if (!authed) return <div className={h.page}><Login redirect="/host/editions" /></div>
   const ed = id === 'new' ? BLANK : data?.editions.find(e => e.id === id)
   return <div className={h.page}><div className={h.col}>
-    <header className={s.head}>
-      {!id ? <><h1 className={s.title}>Editions</h1><HostNav at="editions" nav={nav} /></> : <button className={s.back} onClick={() => go('')}>← Editions</button>}
-    </header>
+    <HostNav at="editions" nav={nav} />
+    {id && <button className={s.back} onClick={() => go('')}>← All editions</button>}
     {err && <p className={s.err} role="alert">{err}</p>}
     {said && <p className={s.ok} role="status">{said}</p>}
     {!data || !people ? !err && <p className={s.empty}>One moment</p>
@@ -221,7 +220,7 @@ export default function EditionsApp({ nav, openScreen, today = lagosToday(), sta
         {id !== 'new' && <nav className={s.tabs}>{[['invitations', 'Invites'], ['bookings', 'Seats'], ['evening', 'Evening'], ['after', 'After'], ['details', 'Details']].map(([k, label]) => <button key={k} className={tab === k ? s.on : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(id, k)}>{label}</button>)}</nav>}
         {tab === 'bookings' && <Bookings ed={ed} data={data} people={people} run={run} today={today} />}
         {tab === 'invitations' && <Invitations key={ed.id + ed.date} ed={ed} data={data} people={people} run={run} />}
-        {tab === 'evening' && <Evening key={ed.id} ed={ed} data={data} people={people} run={run} openScreen={openScreen} />}
+        {tab === 'evening' && <Evening key={ed.id} ed={ed} data={data} people={people} run={run} openScreen={openScreen} done={() => go(id, 'after')} />}
         {tab === 'after' && <After key={ed.id} ed={ed} data={data} people={people} run={run} />}
         {tab === 'details' && <Details key={ed.id} ed={ed} run={run} saved={r => (r.moved ? go(id, 'tell', `Saved. ${some(r.moved, 'person has', 'people have')} already booked, so let them know the new date.`) : id === 'new' ? go('', '', 'Added.') : go(id, 'details', 'Saved.'))} />}
       </>}

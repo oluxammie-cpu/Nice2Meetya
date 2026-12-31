@@ -12,7 +12,7 @@ import { THEMES } from '../library/themes.js'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
 
-function Shell({ title, at, nav, children }) {
+function Shell({ at, nav, children }) {
   const [authed, setAuthed] = useState(PRACTICE), [checking, setChecking] = useState(!PRACTICE)
   const [data, setData] = useState(null), [people, setPeople] = useState(null), [err, setErr] = useState('')
   useEffect(() => {
@@ -30,7 +30,7 @@ function Shell({ title, at, nav, children }) {
   if (checking) return null
   if (!authed) return <div className={h.page}><Login redirect={`/host/${at}`} /></div>
   return <div className={h.page}><div className={h.col}>
-    <header className={s.head}><h1 className={s.title}>{title}</h1><HostNav at={at} nav={nav} /></header>
+    <HostNav at={at} nav={nav} />
     {err && <p className={s.err} role="alert">{err}</p>}
     {!data || !people ? !err && <p className={s.empty}>One moment</p> : children({ data, people, run })}
   </div></div>
@@ -88,7 +88,7 @@ function Calendar({ data, run, nav, today }) {
     <button className={s.second} style={{ marginTop: 20 }} onClick={() => { setDate(day || today); setAdding(true) }}>Add something</button>
   </>
 }
-export const CalendarApp = ({ nav, today = lagosToday() }) => <Shell title="Calendar" at="calendar" nav={nav}>{p => <Calendar {...p} nav={nav} today={today} />}</Shell>
+export const CalendarApp = ({ nav, today = lagosToday() }) => <Shell at="calendar" nav={nav}>{p => <Calendar {...p} nav={nav} today={today} />}</Shell>
 
 /* ─────────── The after-room ─────────── */
 const KIND = { question: 'A question', member: 'Meet a member', help: 'Who can help?', together: 'Something to do together' }
@@ -122,7 +122,7 @@ function AfterRoom({ data, people, run, today }) {
     {past.length > 0 && <><h3 className={s.sec}>Before</h3><ul className={s.list}>{past.map(p => <Post key={p.id} p={p} people={people} run={run} today={today} />)}</ul></>}
   </>
 }
-export const AfterRoomApp = ({ nav, today = lagosToday() }) => <Shell title="After-room" at="afterroom" nav={nav}>{p => <AfterRoom {...p} today={today} />}</Shell>
+export const AfterRoomApp = ({ nav, today = lagosToday() }) => <Shell at="afterroom" nav={nav}>{p => <AfterRoom {...p} today={today} />}</Shell>
 
 /* ─────────── Topics ─────────── */
 function Topic({ t, headings, from, run }) {
@@ -158,4 +158,4 @@ function Topics({ data, people, run, today }) {
         <Sure className={s.main} ask={`Make "${won.name}" the theme for ${dayMonth(coming.find(e => e.id === target).date)}? The others each get a table at the second sitting.`} yes="Make it the theme" onYes={() => run('use_theme', { id: won.id, edition_id: target })}>Make "{won.name}" the theme</Sure></>}</>}
   </>
 }
-export const TopicsApp = ({ nav, today = lagosToday() }) => <Shell title="Topics" at="topics" nav={nav}>{p => <Topics {...p} today={today} />}</Shell>
+export const TopicsApp = ({ nav, today = lagosToday() }) => <Shell at="topics" nav={nav}>{p => <Topics {...p} today={today} />}</Shell>

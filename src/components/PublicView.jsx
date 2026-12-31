@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ask } from '../editions/api.js'
+import { longDate } from '../../supabase/functions/_shared/terms.ts'
 
 const EVENING = [
   { name: 'Arrive',        desc: 'The room is already chosen. You only have to walk in.' },
@@ -9,7 +11,8 @@ const EVENING = [
 import styles from './PublicView.module.css'
 
 export default function PublicView() {
-  const bokehRef = useRef(null)
+  const bokehRef = useRef(null), [next, setNext] = useState(null)
+  useEffect(() => { ask('next').then(r => setNext(r.next)).catch(() => {}) }, []) // nothing to show is fine
 
   useEffect(() => {
     const c = bokehRef.current
@@ -53,6 +56,7 @@ export default function PublicView() {
         <p className={`${styles.tagline} fade-up delay-2`}>
           A curated encounter for people who have built something.
         </p>
+        {next && <p className={styles.count}>{next.days > 0 ? <><b>{next.days}</b> {next.days === 1 ? 'day' : 'days'} to {next.theme || longDate(next.date)}</> : `${next.theme || 'We meet'} tonight`}</p>}
         <div className={`${styles.ctaRow} fade-up delay-3`}>
           <a className="btn btn-gold" style={{ textDecoration: 'none' }} href="/join">Ask for a seat</a>
           <button className="btn btn-ghost" onClick={() => {

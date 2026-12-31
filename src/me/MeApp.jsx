@@ -51,14 +51,15 @@ function Give({ v, act, back }) {
   const [name, setName] = useState(''), [phone, setPhone] = useState(''), [start, setStart] = useState(0), [rest, setRest] = useState('')
   const line = `${STARTS[start][0]} ${rest.trim()}`, who = name.trim().split(/\s+/)[0]
   return <>
-    <h1 className={s.h2}>{v.first}, you have {v.give.left === 1 ? 'one seat' : `${v.give.left} seats`} to give.</h1>
-    <Ask label="Who is it for?"><input className={s.input} value={name} onChange={e => setName(e.target.value)} /></Ask>
+    <h1 className={s.h2}>Who fits the room, {v.first}?</h1>
+    <p className={s.body}>{v.give.left === 1 ? 'You can invite one person, so make it someone the rest of us should meet.' : `You can invite ${v.give.left} people, so make it those the rest of us should meet.`}</p>
+    <Ask label="Their name"><input className={s.input} value={name} onChange={e => setName(e.target.value)} /></Ask>
     <Ask label="Their WhatsApp number"><input className={s.input} type="tel" value={phone} onChange={e => setPhone(e.target.value)} /></Ask>
     <p className={s.body}>The seat is {naira(v.edition.price)}, dinner included. Do mention it to {who || 'them'}.</p>
     <Ask label={`Tell ${who || 'them'} why. Start with one of these`}><select className={s.input} value={start} onChange={e => setStart(Number(e.target.value))}>{STARTS.map(([t], i) => <option key={t} value={i}>{t}</option>)}</select></Ask>
     <textarea className={s.input} aria-label="Finish the line in your own words" rows={3} maxLength={140} placeholder={STARTS[start][1]} value={rest} onChange={e => setRest(e.target.value)} />
     {rest.trim() && <><p className={s.label}>{who || 'They'} will see</p><div className={s.quoteBox}><p className={s.quote}>“{line}”</p></div></>}
-    <button className={s.main} disabled={!who || !phone.trim() || !rest.trim()} onClick={() => act('give', { name, phone, line })}>Give {who || 'them'} the seat</button>
+    <button className={s.main} disabled={!who || !phone.trim() || !rest.trim()} onClick={() => act('give', { name, phone, line })}>Invite {who || 'them'}</button>
     <button className={s.plain} onClick={back}>Back</button>
   </>
 }
@@ -208,7 +209,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
           : <><button className={s.main} onClick={() => show('reserve')}>Reserve my seat</button>
             <p className={s.small}>{v.least >= e.price ? `${naira(e.price)} now, since we're so close to the day` : `${naira(v.least)} now, the rest on or before ${longDate(v.deadlines.full)}`}</p></>}
         <button className={s.quiet} onClick={() => show('later')}>{dayMonth(e.date)} doesn't work for me</button>
-        {v.give && v.give.left > 0 && !v.full && <button className={s.second} onClick={() => show('give')}>Give someone a seat</button>}
+        {v.give && v.give.left > 0 && !v.full && <button className={s.second} onClick={() => show('give')}>I know just the person</button>}
         {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
         <More />
       </>
@@ -219,7 +220,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
     if (view === 'prepare') return <Prepare v={v} act={act} back={back} />
     if (view === 'change') return <Change v={v} act={act} back={back} />
     const next = !b.answered ? ['Help us place you well', 'questions'] : b.left > 0 ? [`Pay ${b.late ? `the ${naira(b.owes)} due` : 'some more'}`, 'pay'] : !b.prepared ? ['Two things before the evening', 'prepare'] : null
-    const also = [b.left > 0 && ['Pay some more', 'pay'], ['Two things before the evening', 'prepare', b.prepared], v.give?.left > 0 && ['Give someone a seat', 'give']].filter(x => x && x[1] !== next?.[1])
+    const also = [b.left > 0 && ['Pay some more', 'pay'], ['Two things before the evening', 'prepare', b.prepared], v.give?.left > 0 && ['I know just the person', 'give']].filter(x => x && x[1] !== next?.[1])
     return <>
       <Coffee v={v} act={act} />
       <h1 className={s.h1}>See you on {longDate(e.date)}, {v.first}.</h1>

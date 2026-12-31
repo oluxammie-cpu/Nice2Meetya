@@ -249,10 +249,8 @@ export default function PeopleApp({ nav }) {
   const back = view.back || { name: view.name === 'compose' ? 'saved' : 'list' }
   return (
     <div className={h.page}><div className={h.col}>
-      <header className={s.head}>
-        {top ? <><h1 className={s.title}>People</h1><HostNav at="people" nav={nav} /></>
-          : <button className={s.back} onClick={() => go(back)}>← {back.name === 'saved' ? 'Messages' : back.name === 'person' ? 'Back' : 'People'}</button>}
-      </header>
+      <HostNav at="people" nav={nav} />
+      {!top && <button className={s.back} onClick={() => go(back)}>← {back.name === 'saved' ? 'Messages' : back.name === 'person' ? 'Back' : 'Everyone'}</button>}
       {top && <nav className={s.tabs}>
         {[['list', 'Everyone'], ['saved', 'Messages']].map(([k, label]) => <button key={k} className={view.name === k ? s.on : ''} aria-current={view.name === k ? 'page' : undefined} onClick={() => go({ name: k })}>{label}</button>)}
       </nav>}
