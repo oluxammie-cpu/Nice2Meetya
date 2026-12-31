@@ -1,9 +1,12 @@
+import { PRACTICE } from '../lib/backend.js'
 export const first = n => String(n || '').trim().split(/\s+/)[0]
 export const prettyPhone = p => (p?.startsWith('234') ? '0' + p.slice(3) : p || '')
 export const STATUS = { waitlist: 'Waitlist', invited: 'Invited', attended: 'Attended' }
 export const AREAS = ['Mainland', 'Island', 'Outside Lagos']
 export const NAME = '{first name}'
-export const fill = (body, person) => body.split(NAME).join(first(person.name))
+export const LINK = '{their link}'
+export const pageLink = token => `${PRACTICE ? 'https://maisondeslesnobles.com' : window.location.origin}/me/${token}`
+export const fill = (body, person) => body.split(NAME).join(first(person.name)).split(LINK).join(pageLink(person.token))
 export const shortDate = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })
 
 // The most recent edition anyone on the list came to

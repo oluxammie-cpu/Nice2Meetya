@@ -2,25 +2,11 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { Login, readPeople, readVcf, canPickContacts } from '../reg/HostReg.jsx'
-import { waLink } from '../reg/api.js'
+import { Field, Sure, SendQueue, HostNav, some } from '../host/ui.jsx'
 import { people as call, MOCK } from './api.js'
-import { first, prettyPhone, STATUS, AREAS, NAME, fill, shortDate, groups } from './lib.js'
+import { first, prettyPhone, STATUS, AREAS, NAME, LINK, fill, shortDate, groups } from './lib.js'
 import h from '../reg/Host.module.css'
 import s from './People.module.css'
-
-const Field = ({ label, children }) => <label className={s.f}><span>{label}</span>{children}</label>
-const some = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
-
-// A button that asks once more, in place, before doing something that can't be undone
-function Sure({ className, children, ask, yes, onYes, disabled }) {
-  const [asking, setAsking] = useState(false)
-  if (!asking) return <button className={className} disabled={disabled} onClick={() => setAsking(true)}>{children}</button>
-  return <div className={s.sure} role="group" aria-label={ask}>
-    <p>{ask}</p>
-    <button className={s.main} autoFocus onClick={() => { setAsking(false); onYes() }}>{yes}</button>
-    <button className={s.plain} onClick={() => setAsking(false)}>No, go back</button>
-  </div>
-}
 
 /* ─────────── Everyone ─────────── */
 function List({ data, group, setGroup, open, openAdd }) {
@@ -158,7 +144,6 @@ function Compose({ data, message, person, run, close, reload }) {
   const [by, setBy] = useState('whatsapp')
   const [again, setAgain] = useState('no')
   const [queue, setQueue] = useState(null) // the ids to go through, fixed when you start
-  const [at, setAt] = useState(0)
   const [busy, setBusy] = useState('')
   const [result, setResult] = useState('')
   const [savedNow, setSavedNow] = useState(false)
@@ -173,11 +158,11 @@ function Compose({ data, message, person, run, close, reload }) {
   const sample = ready[0] || open[0]
   const text = body.trim()
 
-  // {first name} goes in where the cursor is
-  function addName() {
+  // {first name} or {their link} goes in where the cursor is
+  function add(what) {
     const el = document.getElementById('message-body'), i = el?.selectionStart ?? body.length, j = el?.selectionEnd ?? i
-    setBody(body.slice(0, i) + NAME + body.slice(j)); setSavedNow(false)
-    setTimeout(() => { el?.focus(); el?.setSelectionRange(i + NAME.length, i + NAME.length) }, 0)
+    setBody(body.slice(0, i) + what + body.slice(j)); setSavedNow(false)
+    setTimeout(() => { el?.focus(); el?.setSelectionRange(i + what.length, i + what.length) }, 0)
   }
   async function keep() {
     if (await run('save_message', { id: message?.id, title, body: text })) setSavedNow(true)
@@ -195,25 +180,9 @@ function Compose({ data, message, person, run, close, reload }) {
     setBusy(''); setAgain('no'); reload()
   }
 
-  // Going through WhatsApp, one person at a time
-  if (queue) {
-    const p = data.people.find(x => x.id === queue[at])
-    const next = () => (at + 1 < queue.length ? setAt(at + 1) : (setQueue(null), setAgain('no'), setResult("That's everyone.")))
-    if (!p) return <button className={s.main} onClick={next}>Next</button>
-    const words = fill(text, p)
-    return <>
-      <p className={s.lead}>{at + 1} of {queue.length}</p>
-      <h2 className={s.h}>{p.name}</h2>
-      <div className={s.bubble}>{words}</div>
-      <button className={s.main} onClick={() => {
-        if (!MOCK) window.open(waLink(words, p.phone), '_blank', 'noopener') // practice people have no real numbers
-        run('log_whatsapp', { person_id: p.id, title: title.trim(), body: words })
-        setTimeout(next, 400)
-      }}>Open WhatsApp</button>
-      <button className={s.plain} onClick={next}>Skip {first(p.name)}</button>
-      <button className={s.plain} onClick={() => { setQueue(null); setResult('Stopped. You can carry on from where you left off.') }}>Stop here</button>
-    </>
-  }
+  if (queue) return <SendQueue people={queue.map(id => data.people.find(p => p.id === id)).filter(Boolean)} words={p => fill(text, p)}
+    sent={(p, words) => run('log_whatsapp', { person_id: p.id, title: title.trim(), body: words })}
+    done={all => { setQueue(null); setAgain('no'); setResult(all ? "That's everyone." : 'Stopped. You can carry on from where you left off.') }} />
 
   const who = ready.length === 1 ? first(ready[0].name) : `${ready.length} people`
   const missing = by === 'email' ? fresh.length - ready.length : 0
@@ -229,7 +198,7 @@ function Compose({ data, message, person, run, close, reload }) {
     </Field>
     <Field label={by === 'email' ? 'Subject' : 'Name this message, so you can find it again'}><input className={s.input} value={title} maxLength={80} onChange={change(setTitle)} /></Field>
     <Field label="Your message"><textarea id="message-body" className={s.input} rows={8} value={body} onChange={change(setBody)} /></Field>
-    <div className={s.actions}><button className={s.line} onClick={addName}>Add first name</button></div>
+    <div className={s.actions}><button className={s.line} onClick={() => add(NAME)}>Add first name</button><button className={s.line} onClick={() => add(LINK)}>Add their link</button></div>
     {text && sample && <><p className={s.label}>How {first(sample.name)} will see it</p><div className={s.bubble}>{fill(text, sample)}</div></>}
     {before > 0 && <Field label={`${before} of them already had this`}>
       <select className={s.input} value={again} onChange={e => setAgain(e.target.value)}><option value="no">Leave them out</option><option value="yes">Send it to them again</option></select>
@@ -239,7 +208,7 @@ function Compose({ data, message, person, run, close, reload }) {
     {by === 'email'
       ? <Sure className={s.main} disabled={!text || !ready.length || !!busy || !title.trim()} ask={`This goes to ${some(ready.length, 'person', 'people')} straight away.`} yes="Send it" onYes={email}>
           {busy || (ready.length ? `Email ${who}` : 'No one left to send to')}</Sure>
-      : <button className={s.main} disabled={!text || !ready.length} onClick={() => { setQueue(ready.map(p => p.id)); setAt(0); setResult('') }}>
+      : <button className={s.main} disabled={!text || !ready.length} onClick={() => { setQueue(ready.map(p => p.id)); setResult('') }}>
           {ready.length ? `WhatsApp ${who}` : 'No one left to send to'}</button>}
     <button className={s.plain} disabled={!text || !title.trim() || savedNow} onClick={keep}>{savedNow ? 'Saved' : 'Save for next time'}</button>
     {message && <Sure className={s.danger} ask={`Delete "${message.title}"?`} yes="Delete it" onYes={async () => { if (await run('remove_message', { id: message.id })) close('Deleted.') }}>Delete this message</Sure>}
@@ -247,7 +216,7 @@ function Compose({ data, message, person, run, close, reload }) {
 }
 
 /* ─────────── Shell ─────────── */
-export default function PeopleApp() {
+export default function PeopleApp({ nav }) {
   const [authed, setAuthed] = useState(MOCK)
   const [checking, setChecking] = useState(!MOCK)
   const [data, setData] = useState(null)
@@ -281,7 +250,7 @@ export default function PeopleApp() {
   return (
     <div className={h.page}><div className={h.col}>
       <header className={s.head}>
-        {top ? <><h1 className={s.title}>People</h1>{!MOCK && <a className={s.home} href="/host">All events</a>}</>
+        {top ? <><h1 className={s.title}>People</h1><HostNav at="people" nav={nav} /></>
           : <button className={s.back} onClick={() => go(back)}>← {back.name === 'saved' ? 'Messages' : back.name === 'person' ? 'Back' : 'People'}</button>}
       </header>
       {top && <nav className={s.tabs}>

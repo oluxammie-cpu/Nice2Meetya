@@ -71,6 +71,12 @@ export default function HostHome() {
               </a>
             </li>
             <li>
+              <a className={h.event} href="/host/editions">
+                <span className={h.title}>Editions</span>
+                <span className={h.what}>Dates, prices, invitations and who has paid</span>
+              </a>
+            </li>
+            <li>
               <a className={h.event} href="/host/ix">
                 <span className={h.title}>{reunion ? `${reunion.title} · ${reunion.theme}` : 'The Reunion'}</span>
                 <span className={h.what}>Invites, guest list and food orders</span>

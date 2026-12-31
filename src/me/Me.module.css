@@ -1,0 +1,32 @@
+.page { min-height: 100vh; display: flex; justify-content: center; padding: 26px 24px 60px; color: #fff; font-family: 'DM Sans', sans-serif; }
+.col { width: 100%; max-width: 440px; }
+.brand { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: .05em; margin-bottom: 20px; }
+.brand span { color: var(--gold); }
+.chair { display: block; width: 140px; height: 128px; margin: 0 auto 16px; }
+.h1, .h2 { font-family: 'Cormorant Garamond', serif; font-weight: 600; line-height: 1.08; margin: 0 0 16px; overflow-wrap: anywhere; }
+.h1 { font-size: 40px; } .h2 { font-size: 36px; margin-bottom: 20px; }
+.quote { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 24px; line-height: 1.28; overflow-wrap: anywhere; }
+.by { color: var(--gold); font-size: 15px; margin: 6px 0 18px; }
+.quoteBox { background: #17150f; border-radius: 10px; padding: 16px 18px; margin-bottom: 20px; }
+.body { font-size: 16px; line-height: 1.55; color: #d6d6d6; margin-bottom: 20px; }
+.small { font-size: 15px; color: #d6d6d6; text-align: center; margin: 0 0 12px; }
+.label { font-size: 15px; color: #a8a8a8; margin: 20px 0 8px; }
+.facts { margin: 0 0 22px; border-bottom: 1px solid #242424; }
+.facts div { display: flex; justify-content: space-between; gap: 18px; border-top: 1px solid #242424; padding: 13px 0; font-size: 16px; line-height: 1.4; }
+.facts dt { color: #a8a8a8; flex-shrink: 0; max-width: 55%; } .facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.f { display: block; margin-bottom: 20px; } .f > span { display: block; font-size: 16px; line-height: 1.4; margin-bottom: 8px; }
+.input { width: 100%; background: #151515; color: #fff; border: 1px solid #333; border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 16px; line-height: 1.5; padding: 13px; outline: none; }
+.input:focus { border-color: var(--gold); } .input::placeholder { color: #7d7d7d; } textarea.input { resize: vertical; margin-bottom: 0; }
+.main, .second, .plain, .quiet { display: flex; align-items: center; justify-content: center; width: 100%; font-family: 'DM Sans', sans-serif; font-size: 17px; min-height: 54px; border-radius: 6px; cursor: pointer; text-decoration: none; text-align: center; }
+.main { background: var(--gold); color: var(--noir); border: none; font-weight: 500; margin: 4px 0 10px; }
+textarea + .main, .quoteBox + .main { margin-top: 20px; }
+.main:disabled { background: #2a2618; color: #a29a80; cursor: default; }
+.second { background: none; color: var(--gold); border: 1px solid #5a4c25; margin: 6px 0; } .second:disabled { color: #a29a80; border-color: #333; cursor: default; }
+.plain { background: none; color: #fff; border: none; font-size: 16px; }
+.quiet { background: none; color: #a8a8a8; border: none; font-size: 15px; min-height: 48px; }
+.or { text-align: center; color: #a8a8a8; font-size: 15px; margin: 22px 0 16px; }
+.dates { margin-bottom: 18px; }
+.dates button { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: none; border-top: 1px solid #242424; color: #fff; font: inherit; font-size: 18px; text-align: left; padding: 18px 0; cursor: pointer; }
+.dates button span { color: #a8a8a8; font-size: 15px; }
+.err { color: #ff9d8f; font-size: 16px; line-height: 1.5; margin-bottom: 18px; } .ok { color: var(--gold); font-size: 16px; line-height: 1.5; margin-bottom: 18px; }
+.page :focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }

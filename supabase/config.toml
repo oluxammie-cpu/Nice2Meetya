@@ -11,3 +11,9 @@ verify_jwt = false   # Paystack signs requests with HMAC instead
 
 [functions.people]
 verify_jwt = false   # checked inside the function against the hosts table
+
+[functions.editions]
+verify_jwt = false   # checked inside the function against the hosts table
+
+[functions.me]
+verify_jwt = false   # guests have no login; their private link is the key

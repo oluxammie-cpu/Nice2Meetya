@@ -1,22 +1,12 @@
 // Host-only: the list of people and the messages sent to them.
 // The signed-in host's organiser decides which rows they can see or change.
-import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cors, json, fail, db, normPhone, firstName, validEmail, sendEmail } from '../_shared/common.ts'
+import { hostFrom } from '../_shared/host.ts'
 
 const STATUS = ['waitlist', 'invited', 'attended']
 const AREAS = ['', 'Mainland', 'Island', 'Outside Lagos']
 const text = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max)
 
-async function hostFrom(req: Request) {
-  const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
-  if (!jwt) return null
-  const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!)
-  const { data } = await client.auth.getUser(jwt)
-  const email = data.user?.email?.toLowerCase()
-  if (!email) return null
-  const { data: row } = await db.from('hosts').select('name, organiser_id').eq('email', email).maybeSingle()
-  return row?.organiser_id ? { email, name: row.name, org: row.organiser_id as string } : null
-}
 type Me = NonNullable<Awaited<ReturnType<typeof hostFrom>>>
 
 function must<T>(r: { data: T; error: { message: string; code?: string } | null }) {
@@ -76,9 +66,12 @@ Deno.serve(async req => {
         return await overview(me)
       }
 
-      case 'remove_person':
-        must(await db.from('people').delete().eq('id', b.id).eq('organiser_id', me.org))
+      case 'remove_person': {
+        const gone = await db.from('people').delete().eq('id', b.id).eq('organiser_id', me.org)
+        if (gone.error?.code === '23503') return fail("They have a booking or a payment on record, so they can't be removed.")
+        must(gone)
         return await overview(me)
+      }
 
       case 'save_message': {
         const row = { title: text(b.title, 80), body: text(b.body, 4000), updated_at: new Date().toISOString() }
