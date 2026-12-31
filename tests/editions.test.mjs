@@ -10,7 +10,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table hosts(email text primary key, name text not null, created_at timestamptz default now()); insert into hosts values ('sam@x','Sam');`)
 await db.exec(mig('20261104000000_edition_registration.sql'))
 await db.exec(`insert into alumni(name,phone) values ('Bayo Martins','2348010000001'),('Kemi Lawal','2348010000002')`)
-for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql']) await db.exec(mig(f))
+for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql']) await db.exec(mig(f))
 
 const fix = r => { for (const k in r) if (r[k] instanceof Date) r[k] = k === 'date' || k.startsWith('opens_') ? r[k].toISOString().slice(0, 10) : r[k].toISOString(); return r }
 const cond = (w, n = 0) => Object.keys(w).map((k, i) => `"${k}"=$${i + 1 + n}`).join(' and ') || 'true'
@@ -259,6 +259,12 @@ test("a guest's story is kept, and the host's summary of it stays", async () => 
   env.today = '2029-01-06'; const p = room[4], me = async () => (await store.all('people', { id: p.id }))[0], say = work => go(p, 'answers', { work, share: 'all' })
   await store.set('people', { id: p.id }, { work: '', story: '' }); await say('A long story'); assert.equal((await me()).work, 'A long story'); await say('A longer story'); assert.equal((await me()).work, 'A longer story')
   await store.set('people', { id: p.id }, { work: 'Architect' }); const v = await say('The longest story'); assert.equal((await me()).work, 'Architect'); assert.equal((await me()).story, 'The longest story'); assert.equal(v.card.work, 'Architect')
+})
+test('personal links are short, start with the first name and never repeat', async () => {
+  const { rows } = await db.query("select n, short_token(n) t from unnest(array['Anaze Omanayi','Jo B','Ọláìtán Bello','X','','Oluwaseunfunmilayo A']) n, generate_series(1, 300)")
+  for (const r of rows) assert.match(r.t, /^[a-z]{2,16}-[a-km-np-z2-9]{10,13}$/), assert.ok(r.t.length >= 16 && r.t.length <= 27, r.t)
+  assert.equal(new Set(rows.map(r => r.t)).size, rows.length); assert.ok(rows.find(r => r.n.startsWith('Anaze')).t.startsWith('anaze-')); assert.ok(rows.find(r => r.n.startsWith('Ọl')).t.startsWith('olaitan-'))
+  const p = await store.add('people', { organiser_id: org, name: 'Ngozi Test', phone: '2348099990001', status: 'attended' }); assert.match(p.token, /^ngozi-/); assert.equal((await go(p, 'load')).first, 'Ngozi')
 })
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0
