@@ -261,9 +261,9 @@ test("a guest's story is kept, and the host's summary of it stays", async () => 
   await store.set('people', { id: p.id }, { work: 'Architect' }); const v = await say('The longest story'); assert.equal((await me()).work, 'Architect'); assert.equal((await me()).story, 'The longest story'); assert.equal(v.card.work, 'Architect')
 })
 test('personal links are short, start with the first name and never repeat', async () => {
-  const { rows } = await db.query("select n, short_token(n) t from unnest(array['Anaze Omanayi','Jo B','Ọláìtán Bello','X','','Oluwaseunfunmilayo A']) n, generate_series(1, 300)")
+  const { rows } = await db.query("select n, short_token(n) t from unnest(array['Kamsi Obika','Jo B','Ọláìtán Bello','X','','Oluwaseunfunmilayo A']) n, generate_series(1, 300)")
   for (const r of rows) assert.match(r.t, /^[a-z]{2,16}-[a-km-np-z2-9]{10,13}$/), assert.ok(r.t.length >= 16 && r.t.length <= 27, r.t)
-  assert.equal(new Set(rows.map(r => r.t)).size, rows.length); assert.ok(rows.find(r => r.n.startsWith('Anaze')).t.startsWith('anaze-')); assert.ok(rows.find(r => r.n.startsWith('Ọl')).t.startsWith('olaitan-'))
+  assert.equal(new Set(rows.map(r => r.t)).size, rows.length); assert.ok(rows.find(r => r.n.startsWith('Kamsi')).t.startsWith('kamsi-')); assert.ok(rows.find(r => r.n.startsWith('Ọl')).t.startsWith('olaitan-'))
   const p = await store.add('people', { organiser_id: org, name: 'Ngozi Test', phone: '2348099990001', status: 'attended' }); assert.match(p.token, /^ngozi-/); assert.equal((await go(p, 'load')).first, 'Ngozi')
 })
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })

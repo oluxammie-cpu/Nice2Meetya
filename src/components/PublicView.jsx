@@ -17,11 +17,11 @@ const ASKED = [
   'What would your second act look like if no one had an opinion about it?',
   'When did you last feel like you had everything you needed?',
 ]
-// In their own words; only shortened, never reworded
+// In their own words; only shortened, never reworded. No names until each person has agreed.
 const SAID = [
-  ['I really did enjoy myself. Had a swell time, been ages I had this quality fun and experience.', 'Anaze', 'HR Manager'],
-  ['It was sooo refreshing, thanks for having me.', 'Abiola', 'Consultant Radiologist'],
-  ['It was very relaxing for me.', 'Evelyn', 'Performance Products Sales'],
+  ['I really did enjoy myself. Had a swell time, been ages I had this quality fun and experience.', 'An HR manager'],
+  ['It was sooo refreshing, thanks for having me.', 'A doctor'],
+  ['It was very relaxing for me.', 'Works in sales'],
 ]
 import styles from './PublicView.module.css'
 
@@ -87,7 +87,7 @@ export default function PublicView() {
         <div className={styles.aboutGrid}>
           <h2 className={styles.aboutHeadline}>A great evening out, <em>with people you'll want to see again.</em></h2>
           <div className={styles.aboutBody}>
-            <p>Four times a year in Lagos, we fill a small room with good food, games and people you probably wouldn't have met on your own.</p>
+            <p>Since June 2022, we've been filling a small room in Lagos with good food, games and people you probably wouldn't have met on your own.</p>
             <p>Some of them run companies. Some are well on their way, and a few are simply the best company you'll have all month.</p>
             <p>Don't worry if you don't know anybody; we'll make sure you do before dinner.</p>
           </div>
@@ -95,7 +95,7 @@ export default function PublicView() {
       </section>
 
       <section className={styles.said} aria-label="From people who came">
-        {SAID.map(([words, name, work]) => <figure key={name}><blockquote>“{words}”</blockquote><figcaption><b>{name}</b>{work}</figcaption></figure>)}
+        {SAID.map(([words, who]) => <figure key={who}><blockquote>“{words}”</blockquote><figcaption>{who}</figcaption></figure>)}
       </section>
 
       <section className={styles.taste}>
