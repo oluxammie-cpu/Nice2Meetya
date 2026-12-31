@@ -89,7 +89,7 @@ export default function PublicView() {
           <div className={styles.aboutBody}>
             <p>Since June 2022, we've been filling a small room in Lagos with good food, games and people you probably wouldn't have met on your own.</p>
             <p>Some of them run companies. Some are well on their way, and a few are simply the best company you'll have all month.</p>
-            <p>Don't worry if you don't know anybody; we'll make sure you do before dinner.</p>
+            <p>The room fills up mostly through referrals, because great people often know other great people. But don't worry if you don't know any of our regulars yet; by dinner you'll be talking like old friends.</p>
           </div>
         </div>
       </section>
