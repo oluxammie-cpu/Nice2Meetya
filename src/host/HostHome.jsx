@@ -1,4 +1,4 @@
-// One door for every host task on the site. Email sign-in; the hosts table decides who gets in.
+// The door for hosts. Email sign-in; the hosts table decides who gets in, then it's straight to the calendar.
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { host, MOCK } from '../reg/api.js'
@@ -8,7 +8,6 @@ import h from './HostHome.module.css'
 
 export default function HostHome() {
   const [state, setState] = useState('checking') // checking · out · denied · in
-  const [me, setMe] = useState(null)
 
   async function check() {
     if (!MOCK) {
@@ -16,9 +15,8 @@ export default function HostHome() {
       if (!data.session) return setState('out')
     }
     try {
-      const o = await host('whoami')
-      setMe(o.me || null)
-      setState('in')
+      await host('whoami')
+      window.location.replace('/host/calendar')
     } catch {
       setState('denied')
     }
@@ -51,48 +49,7 @@ export default function HostHome() {
         {state === 'denied' ? <>
           <p className={h.lead}>This email doesn't have host access.</p>
           <button className={h.link} onClick={signOut}>Sign in with another email</button>
-        </> : <>
-          {me?.name && <p className={h.lead}>Welcome, {me.name}.</p>}
-          <ul className={h.events}>
-            <li>
-              <a className={h.event} href="/host/calendar">
-                <span className={h.title}>Calendar</span>
-                <span className={h.what}>What is coming up and what to do about it</span>
-              </a>
-            </li>
-            <li>
-              <a className={h.event} href="/host/editions">
-                <span className={h.title}>Editions</span>
-                <span className={h.what}>Invitations, seats, the evening itself and what follows</span>
-              </a>
-            </li>
-            <li>
-              <a className={h.event} href="/host/people">
-                <span className={h.title}>People</span>
-                <span className={h.what}>Your waitlist, your regulars and the messages you send them</span>
-              </a>
-            </li>
-            <li>
-              <a className={h.event} href="/host/afterroom">
-                <span className={h.title}>After-room</span>
-                <span className={h.what}>Every Thursday's post, ready before the day</span>
-              </a>
-            </li>
-            <li>
-              <a className={h.event} href="/host/topics">
-                <span className={h.title}>Topics</span>
-                <span className={h.what}>What members want to talk about, and the poll</span>
-              </a>
-            </li>
-            <li>
-              <a className={h.event} href="/host/ix">
-                <span className={h.title}>The 2026 Reunion</span>
-                <span className={h.what}>The record: who came, what they ordered and what was paid</span>
-              </a>
-            </li>
-          </ul>
-          <button className={h.link} onClick={signOut}>Sign out</button>
-        </>}
+        </> : null}
       </div>
     </div>
   )

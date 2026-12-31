@@ -88,3 +88,4 @@ textarea.input { resize: vertical; }
 .split p { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; font-size: 17px; border-bottom: 1px solid #1f1f1f; padding: 8px 0; } .split b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 34px; line-height: 1; color: var(--gold); }
 .order { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #1f1f1f; min-height: 54px; } .order > span { flex: 1; font-size: 17px; }
 .order button { background: none; border: none; color: var(--gold); font-size: 20px; width: 44px; height: 44px; cursor: pointer; } .order button:disabled { color: #4a4a4a; cursor: default; }
+.foot { display: flex; justify-content: space-between; margin-top: 44px; } .foot a, .foot button { background: none; border: none; color: #a8a8a8; font: inherit; font-size: 15px; text-decoration: none; padding: 12px 0; cursor: pointer; }

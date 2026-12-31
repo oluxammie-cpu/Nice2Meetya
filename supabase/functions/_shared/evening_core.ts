@@ -206,6 +206,7 @@ export async function eveningHost(s: Store, org: string, b: Row, env: Env) {
         const p = await one(s, 'people', { id: bk.person_id }), been = p?.attended || []
         if (p && !been.some((a: Row) => a.date === ed.date)) await s.set('people', { id: p.id }, { status: 'attended', attended: [...been, { label, date: ed.date }] })
       }
+      await s.set('bookings', { edition_id: ed.id }, { diet: '' }) // no reason to keep it
       await to(ed, 'done'); return true
     }
   }

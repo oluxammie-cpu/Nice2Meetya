@@ -15,6 +15,7 @@ create table if not exists editions (
   venue           text not null default '',
   price_kobo      int  not null default 4500000 check (price_kobo > 0),
   deposit_kobo    int  not null default 1000000 check (deposit_kobo > 0 and deposit_kobo <= price_kobo),
+  mains           jsonb not null default '[]',                  -- [{ name, note }]; empty: one dinner for everyone
   member_price_kobo int check (member_price_kobo > 0),           -- empty: members pay the same as everyone
   seats           int  not null default 20 check (seats > 0),
   guests_each     int  not null default 1 check (guests_each >= 0),
@@ -54,6 +55,8 @@ create table if not exists bookings (
   topic         text not null default '',
   ask           text not null default '',
   prepared      boolean not null default false,
+  main          text not null default '',          -- what they chose for dinner
+  diet          text not null default '',          -- what they don't eat; cleared once the evening ends
   moved_from    uuid references bookings(id),
   started_at    timestamptz not null default now(),
   created_at    timestamptz not null default now()

@@ -235,6 +235,14 @@ test('who really sat where decides who they met, and sharing can change any time
 test('a tapped topic counts once for each person and sorts itself', async () => {
   const t = 'Rest without guilt'; await go(room[0], 'suggest', { words: t }); await go(room[0], 'suggest', { words: t }); await go(room[1], 'suggest', { words: t }); const o = await host({ action: 'overview' }), h = o.headings.filter(x => x.name === t); assert.equal(h.length, 1); assert.equal(o.topics.filter(x => x.heading_id === h[0].id).length, 2)
 })
+test('guests choose a main until everything is due, and what they do not eat is not kept', async () => {
+  env.today = '2028-05-01'; const p = room[3]; await store.set('editions', {}, { status: 'closed' })
+  await host({ action: 'save_edition', edition: { date: '2028-06-01', price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, half_days: 14, move_days: 7, full_days: 2, status: 'open', opens_members: '2028-01-01', mains: [{ name: 'Efo riro', note: 'x' }, { name: ' ' }, { name: 'Pasta' }] } })
+  const e = (await store.all('editions', { status: 'open' }))[0]; assert.equal(e.mains.length, 2); await no(() => go(p, 'dinner', { main: 'Pasta' }), /seat reserved/); await pay(p, 10000)
+  await no(() => go(p, 'dinner', { main: 'Lobster' }), /from the menu/); await go(p, 'dinner', { main: 'Pasta' }); let v = await go(p, 'dinner', { main: 'Efo riro', diet: 'Nuts' }); assert.equal(v.booking.main, 'Efo riro')
+  env.today = '2028-05-30'; assert.equal((await load(p)).booking.canChoose, true); env.today = '2028-05-31'; await no(() => go(p, 'dinner', { main: 'Pasta' }), /kitchen has/)
+  env.today = '2028-06-01'; await go(p, 'here'); await host({ action: 'end', edition_id: e.id }); const b = (await store.all('bookings', { edition_id: e.id }))[0]; assert.equal(b.diet, ''); assert.equal(b.main, 'Efo riro')
+})
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }

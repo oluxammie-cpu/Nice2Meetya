@@ -8,6 +8,7 @@ import { people as peopleCall } from '../people/api.js'
 import { first, groups, NAME, LINK, fill } from '../people/lib.js'
 import { editions as call } from './api.js'
 import { THEMES, kitFor } from '../library/themes.js'
+import { Part } from './Prepare.jsx'
 import { Evening, After } from './Evening.jsx'
 import { deadlines, standing, longDate, dayMonth, naira, lagosToday, nameOf } from '../../supabase/functions/_shared/terms.ts'
 import h from '../reg/Host.module.css'
@@ -18,7 +19,7 @@ const BLANK = { theme: '', about: '', date: '', doors: '4pm', dinner: '7pm', ven
 
 /* ─────────── The date, the price and the rules ─────────── */
 const Num = ({ value, set, money }) => <input className={s.input} inputMode="numeric" value={money && value !== '' ? Number(value).toLocaleString('en-NG') : value} onChange={e => set(e.target.value.replace(/\D/g, '').slice(0, 9))} />
-const toForm = e => ({ ...e, price: String(e.price_kobo / 100), deposit: String(e.deposit_kobo / 100), member: e.member_price_kobo ? String(e.member_price_kobo / 100) : '', opens_members: e.opens_members || '', opens_waitlist: e.opens_waitlist || '' })
+const toForm = e => ({ ...e, mains: (e.mains || []).map(m => (m.note ? `${m.name} / ${m.note}` : m.name)).join('\n'), price: String(e.price_kobo / 100), deposit: String(e.deposit_kobo / 100), member: e.member_price_kobo ? String(e.member_price_kobo / 100) : '', opens_members: e.opens_members || '', opens_waitlist: e.opens_waitlist || '' })
 
 function Details({ ed, run, saved }) {
   const [f, setF] = useState(toForm(ed)), [own, setOwn] = useState(!!ed.theme && !THEMES.some(t => t.word === ed.theme))
@@ -27,8 +28,8 @@ function Details({ ed, run, saved }) {
   const d = ok ? deadlines(f.date, { half_days: +f.half_days, move_days: +f.move_days, full_days: +f.full_days }) : {}
   const rule = (label, k, date) => <Field label={`${label}, days before${date ? ` (${dayMonth(date)})` : ''}`}><Num value={f[k]} set={put(k)} /></Field>
   async function save() {
-    const { price, deposit, member, ...rest } = f
-    const r = await run('save_edition', { edition: { ...rest, price_kobo: price * 100, deposit_kobo: deposit * 100, member_price_kobo: member ? member * 100 : null } })
+    const { price, deposit, member, mains, ...rest } = f
+    const r = await run('save_edition', { edition: { ...rest, mains: mains.split('\n').map(l => { const [name, ...note] = l.split('/'); return { name: name.trim(), note: note.join('/').trim() } }), price_kobo: price * 100, deposit_kobo: deposit * 100, member_price_kobo: member ? member * 100 : null } })
     if (r) saved(r)
   }
   return <>
@@ -45,6 +46,8 @@ function Details({ ed, run, saved }) {
       <Field label="Seats"><Num value={f.seats} set={put('seats')} /></Field>
       <Field label="People each member can invite"><Num value={f.guests_each} set={put('guests_each')} /></Field>
     </div>
+    <h3 className={s.sec}>Dinner</h3>
+    <Field label="Mains to choose from, one on each line. Add a / and a few words to describe it"><textarea className={s.input} rows={6} placeholder={'Efo riro / Spinach stew with pounded yam and goat meat'} value={f.mains} onChange={up('mains')} /></Field>
     <h3 className={s.sec}>Price</h3>
     <div className={s.two}>
       <Field label="Price, ₦"><Num money value={f.price} set={put('price')} /></Field>
@@ -62,6 +65,16 @@ function Details({ ed, run, saved }) {
     </select></Field>
     <button className={s.main} onClick={save}>Save</button>
   </>
+}
+
+/* ─────────── What the kitchen needs ─────────── */
+function Dinner({ ed, live }) {
+  const chosen = live.filter(x => x.b.main), waiting = live.filter(x => !x.b.main), counts = ed.mains.map(m => [m.name, chosen.filter(x => x.b.main === m.name)]).filter(x => x[1].length)
+  const diets = live.filter(x => x.b.diet), words = `Dinner for ${longDate(ed.date)}, ${ed.dinner}\n\n${counts.map(([n, xs]) => `${xs.length} x ${n}: ${xs.map(x => x.p.name).join(', ')}`).join('\n')}${diets.length ? `\n\nPlease note\n${diets.map(x => `${x.p.name}: ${x.b.diet}`).join('\n')}` : ''}`
+  return <Part title="Dinner orders" state={`${chosen.length} of ${live.length} in`}>
+    <dl className={s.facts} style={{ marginTop: 0 }}>{counts.map(([n, xs]) => <div key={n}><dt>{xs.length} x {n}</dt><dd>{xs.map(x => x.p.name).join(', ')}</dd></div>)}{diets.map(x => <div key={x.b.id}><dt>{x.p.name} doesn't eat</dt><dd>{x.b.diet}</dd></div>)}{waiting.length > 0 && <div><dt>Yet to choose</dt><dd>{waiting.map(x => x.p.name).join(', ')}</dd></div>}</dl>
+    <button className={s.main} disabled={!chosen.length} onClick={() => openWhatsApp(words, '')}>WhatsApp this to the venue</button>
+  </Part>
 }
 
 /* ─────────── Bookings ─────────── */
@@ -87,6 +100,7 @@ function Bookings({ ed, data, people, run, today }) {
     {live.length > 0 && <p className={s.lead}>{naira(sum(x => x.b.paid))} paid, {naira(sum(x => x.now.left))} to come</p>}
     {live.length > 0 && <p className={s.lead} style={{ marginTop: -14 }}>{live.filter(x => x.p.status === 'attended').length} have been before, {live.filter(x => x.p.status !== 'attended').length} new</p>}
     {said && <p className={s.ok} role="status">{said}</p>}
+    {ed.mains?.length > 0 && live.length > 0 && <Dinner ed={ed} live={live} />}
     <ul className={s.list}>
       {rows.map(x => {
         const { b, p, now } = x, gone = b.status === 'released'
@@ -219,7 +233,7 @@ export default function EditionsApp({ nav, openScreen, today = lagosToday(), sta
       : <>
         <h2 className={s.h}>{ed.theme || (ed.date ? longDate(ed.date) : 'New edition')}</h2>
         {ed.date && <p className={s.lead}>{ed.theme ? longDate(ed.date) : 'Theme not chosen yet'}</p>}
-        {id !== 'new' && <nav className={s.tabs}>{[['invitations', 'Invites'], ['bookings', 'Seats'], ['evening', 'Evening'], ['after', 'After'], ['details', 'Details']].map(([k, label]) => <button key={k} className={tab === k ? s.on : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(id, k)}>{label}</button>)}</nav>}
+        {id !== 'new' && <nav className={s.tabs}>{[['details', 'Details'], ['invitations', 'Invites'], ['bookings', 'Seats'], ['evening', 'Evening'], ['after', 'After']].map(([k, label]) => <button key={k} className={tab === k ? s.on : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(id, k)}>{label}</button>)}</nav>}
         {tab === 'bookings' && <Bookings ed={ed} data={data} people={people} run={run} today={today} />}
         {tab === 'invitations' && <Invitations key={ed.id + ed.date} ed={ed} data={data} people={people} run={run} />}
         {tab === 'evening' && <Evening key={ed.id} ed={ed} data={data} people={people} run={run} openScreen={openScreen} done={() => go(id, 'after')} />}

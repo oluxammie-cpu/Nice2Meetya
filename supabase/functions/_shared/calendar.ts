@@ -22,6 +22,7 @@ export function calendar(d: Row) {
     add('nudge2', addDays(dl.move, -3), `Remind those still owing about the last day to move: ${n}`)
     add('move', dl.move, `Last day to move money: ${n}`, 'bookings', 'date')
     add('full', dl.full, `Everything is due: ${n}`, 'bookings', 'date')
+    if (e.mains?.length) add('orders', addDays(dl.full, 1), `Send the dinner orders to the kitchen: ${n}`)
     add('evening', e.date, e.theme || 'The evening', 'evening', 'evening')
     add('thanks', addDays(e.date, 1), `Thank everyone who came: ${n}`, 'after')
     add('coffee', addDays(e.date, 5), `Set up the coffee groups: ${n}`, 'after')

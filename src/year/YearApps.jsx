@@ -87,6 +87,7 @@ function Calendar({ data, run, nav, today }) {
     <h3 className={s.sec}>{day ? longDate(day) : month === today.slice(0, 7) ? 'Coming up' : monthName(month)}</h3>
     {shown.length ? items(shown) : <p className={s.empty}>Nothing here.</p>}
     <button className={s.second} style={{ marginTop: 20 }} onClick={() => { setDate(day || today); setAdding(true) }}>Add something</button>
+    {!nav && <p className={s.foot}><a href="/host/ix">The 2026 Reunion</a><button onClick={() => supabase.auth.signOut().then(() => window.location.assign('/host'))}>Sign out</button></p>}
   </>
 }
 export const CalendarApp = ({ nav, today = lagosToday() }) => <Shell at="calendar" nav={nav}>{p => <Calendar {...p} nav={nav} today={today} />}</Shell>

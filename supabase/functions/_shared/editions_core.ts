@@ -47,6 +47,7 @@ export async function saveEdition(s: Store, org: string, e: Row) {
     venue: text(e.venue, 160), opens_members: e.opens_members || null, opens_waitlist: e.opens_waitlist || null,
     status: ['draft', 'open', 'closed'].includes(e.status) ? e.status : 'draft',
   }
+  if (Array.isArray(e.mains)) row.mains = e.mains.map((m: Row) => ({ name: text(m?.name, 60), note: text(m?.note, 140) })).filter((m: Row) => m.name).slice(0, 8)
   if (e.kit) row.kit = cleanKit(e.kit)
   if (e.run) row.run = cleanRun(e.run)
   if (!isDate(row.date)) throw new Oops('Choose the date.')
@@ -161,7 +162,7 @@ export async function guestView(s: Store, token: string, env: Env) {
   const dl = deadlines(ed.date, terms as any)
   return {
     ...base,
-    edition: { id: ed.id, theme: ed.theme, about: ed.about, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, guest_price: ed.price_kobo, seats: ed.seats },
+    edition: { id: ed.id, theme: ed.theme, about: ed.about, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, guest_price: ed.price_kobo, mains: ed.mains || [], seats: ed.seats },
     from: from ? { name: from.name, line: pass!.line } : null,
     opens: shut(opens, env.today) ? opens || 'soon' : null,
     full: !reserved && await seatsTaken(s, ed, env, p.id) >= ed.seats,
@@ -169,7 +170,7 @@ export async function guestView(s: Store, token: string, env: Env) {
     booking: reserved ? {
       paid, ...standing(reserved as any, paid, ed.date, env.today), answered: !!reserved.share, prepared: !!(reserved.topic || reserved.ask || reserved.prepared),
       topic: reserved.topic, ask: reserved.ask,
-      canMove: !reserved.moved_from && env.today <= dl.move && later.length > 0, share: reserved.share, passLeft: Math.max(0, Math.max(ed.price_kobo, reserved.price_kobo) - paid), canGive: env.today <= ed.date && !reserved.arrived_at,
+      canMove: !reserved.moved_from && env.today <= dl.move && later.length > 0, main: reserved.main, diet: reserved.diet, canChoose: env.today <= dl.full, share: reserved.share, passLeft: Math.max(0, Math.max(ed.price_kobo, reserved.price_kobo) - paid), canGive: env.today <= ed.date && !reserved.arrived_at,
     } : null,
     give: p.status === 'attended' && !shut(opens, env.today) ? { left: Math.max(0, ed.guests_each - given.length), given: names } : null,
     next: list(later),
@@ -247,6 +248,14 @@ export async function saveAnswers(s: Store, a: Row, env: Env) {
   await s.set('bookings', { id: b.id }, { share: a.share })
 }
 
+/** What they'd like for dinner. It closes when everything is due, so the kitchen has it in time. */
+export async function chooseMain(s: Store, a: Row, env: Env) {
+  const { ed, b } = await mySeat(s, a.token, env)
+  if (env.today > deadlines(ed.date, b as any).full) throw new Oops('The kitchen has the orders now. Send Sam a message and he will see what he can do.')
+  if (!(ed.mains || []).some((m: Row) => m.name === a.main)) throw new Oops('Choose one from the menu.')
+  await s.set('bookings', { id: b.id }, { main: a.main, diet: text(a.diet, 200) })
+}
+
 export async function savePrepared(s: Store, a: Row, env: Env) {
   const { p, b } = await mySeat(s, a.token, env)
   await s.set('bookings', { id: b.id }, { topic: text(a.topic), ask: text(a.ask), prepared: true })
@@ -315,7 +324,7 @@ export async function passOn(s: Store, a: Row, env: Env) {
   if (theirs?.status === 'reserved') throw new Oops('They already have a seat for this one.')
   if (who.no_invites) throw new Oops("We can't write to that person. Try someone else.")
   if (theirs) await s.set('bookings', { id: theirs.id }, { status: 'released' })
-  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, ...(who.status !== 'attended' && b.price_kobo < ed.price_kobo ? { price_kobo: ed.price_kobo } : {}), share: '', topic: '', ask: '', prepared: false, later_topic: '', mission: null })
+  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, ...(who.status !== 'attended' && b.price_kobo < ed.price_kobo ? { price_kobo: ed.price_kobo } : {}), share: '', topic: '', ask: '', prepared: false, later_topic: '', mission: null, main: '', diet: '' })
   if (!done.length) throw new Oops('That seat has already been passed on.')
   const pass = await one(s, 'passes', { edition_id: ed.id, person_id: who.id })
   if (pass) await s.set('passes', { id: pass.id }, { answer: '', later_id: null })
@@ -360,6 +369,7 @@ export async function guestAction(s: Store, b: Row, env: Env) {
       break
     }
     case 'answers': await saveAnswers(s, b, env); break
+    case 'dinner': await chooseMain(s, b, env); break
     case 'prepare': await savePrepared(s, b, env); break
     case 'not_now': await notThisTime(s, b, env); break
     case 'come_back': await comeBack(s, b); break
