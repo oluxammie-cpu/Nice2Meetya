@@ -12,7 +12,7 @@ export type Pay = {
   start(p: { email: string; amount: number; reference: string; token: string }): Promise<string>
   check(reference: string): Promise<{ ok: boolean; amount: number }>
 }
-export type Env = { today: string; now: string; pay: Pay; phone(v: unknown): string | null; code(n: number): string }
+export type Env = { today: string; now: string; clock?: string; pay: Pay; phone(v: unknown): string | null; code(n: number): string }
 
 export const text = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max)
 export const one = async (s: Store, t: string, w: Row) => (await s.all(t, w))[0] || null

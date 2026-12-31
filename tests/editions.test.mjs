@@ -182,6 +182,15 @@ test('questions, pairs, missions and the screen all follow the one console', asy
   v = JSON.stringify(await shown()); assert.ok(!/token|phone|mission|@/.test(v)); for (const key of ['', undefined, 'x'.repeat(32)]) await no(() => C.guestAction(store, { action: 'screen', key }, env), /one of ours/)
   await store.drop('seats', { edition_id: e.id }); await act('stage', { stage: 'dinner' }); await act('end'); assert.equal((await store.all('seats', { edition_id: e.id })).length, 6); assert.match((await shown()).stage, /done/)
 })
+test('playlist, Mentimeter, countdown and after-room reach the right places', async () => {
+  env.today = '2027-12-04'; const e = await store.add('editions', { organiser_id: org, date: '2027-12-04', status: 'open' }), p = room[0], act = (action, x = {}) => host({ action, edition_id: e.id, ...x }), shown = () => C.guestAction(store, { action: 'screen', key: e.screen_key }, env)
+  await store.add('bookings', { organiser_id: org, edition_id: e.id, person_id: p.id, status: 'reserved', price_kobo: 100, deposit_kobo: 100, half_days: 14, move_days: 7, full_days: 2, share: 'all' }); await go(p, 'here')
+  await no(() => act('menti', { on: true }), /voting link first/); for (const bad of ['javascript:alert(1)', 'http://x.com', 'https://x.com/"><b>', 'my playlist']) await no(() => act('links', { links: { playlist: bad } }), /doesn't look right/)
+  await act('links', { links: { menti: 'menti.com/abc', afterroom: 'https://chat.whatsapp.com/x', playlist: 'https://p.com', other: 'https://no.com' } }); await act('menti', { on: true })
+  assert.equal((await load(p)).tonight.menti, 'https://menti.com/abc'); let v = await shown(); assert.equal(v.menti, 'https://menti.com/abc'); assert.ok(!JSON.stringify(v).includes('p.com'))
+  await act('timer', { minutes: 10 }); assert.equal(new Date((await shown()).ends).toISOString(), '2027-12-04T10:10:00.000Z'); await act('kit', { kit: { notes: { doors: 'Low music', bad: 'x' } } })
+  let o = await act('stage', { stage: 'closing' }); assert.deepEqual(o.editions.find(x => x.id === e.id).kit.notes, { doors: 'Low music' }); v = await load(p); assert.equal(v.tonight.menti, null); assert.equal(v.tonight.afterroom, 'https://chat.whatsapp.com/x'); assert.equal((await shown()).ends, null); assert.ok(!JSON.stringify(v).includes('Low music'))
+})
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }

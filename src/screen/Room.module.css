@@ -15,3 +15,7 @@
 .pair p { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(34px, 6vw, 116px); line-height: 1.05; display: flex; align-items: center; justify-content: center; min-height: 42vh; padding: 0 2vw; overflow-wrap: break-word; min-width: 0; }
 .pair p + p { border-left: 1px solid #5a4c25; color: var(--gold); }
 .notice { background: var(--gold); color: #0A0A0A; font-weight: 500; font-size: clamp(20px, 2.4vw, 44px); text-align: center; border-radius: 12px; padding: 2vh 3vw; }
+.top { display: flex; justify-content: space-between; align-items: center; min-height: clamp(48px, 6vw, 110px); }
+.clock, .last { font-family: 'Bebas Neue', sans-serif; font-size: clamp(48px, 6vw, 110px); line-height: 1; color: var(--gold-light); } .last { color: #ff9c7d; }
+.qr { background: #fff; border-radius: 16px; padding: 14px; width: min(34vh, 60vw); } .qr svg { display: block; width: 100%; height: auto; }
+.embed { width: 100%; flex: 1; min-height: 70vh; border: 0; border-radius: 14px; background: #fff; }

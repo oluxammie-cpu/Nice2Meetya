@@ -1,6 +1,6 @@
 // The evening itself, run from the host's phone, and what follows it
 import { useEffect, useState } from 'react'
-import { Field, Sure, SendQueue, some } from '../host/ui.jsx'
+import { Field, Sure, SendQueue, some, openWhatsApp } from '../host/ui.jsx'
 import { people as peopleCall } from '../people/api.js'
 import { first, NAME, LINK, fill } from '../people/lib.js'
 import { standing, longDate, dayMonth, naira, nameOf } from '../../supabase/functions/_shared/terms.ts'
@@ -19,15 +19,16 @@ const toPairs = v => v.split('\n').map(l => l.split('/').map(x => x.trim())).fil
 const Part = ({ title, state, children }) => <details className={s.part}><summary className={s.row}><span className={s.name}>{title}</span><span className={state ? s.gold : s.meta}>{state || 'To add'}</span></summary><div className={s.open}>{children}</div></details>
 
 // The questions, pairs, missions and topics. Filled from a theme, then changed as the host likes.
-function Prepare({ ed, act }) {
-  const start = k => ({ first: k.first || '', second: k.second || '', pairs: toLines(k.pairs), spies: k.spies || [] })
-  const [f, setF] = useState(start(ed.kit || {})), [topics, setTopics] = useState([0, 1, 2, 3].map(i => ed.table_topics[i] || '')), [from, setFrom] = useState(THEMES.some(t => t.word === ed.theme) ? ed.theme : ''), [saved, setSaved] = useState(true)
+const LINKS = [['playlist', 'Playlist'], ['menti', 'Mentimeter, where people vote'], ['menti_present', 'Mentimeter, your presenter page'], ['menti_embed', 'Mentimeter results, to show on the TV'], ['afterroom', 'After-room on WhatsApp']]
+function Prepare({ ed, act, last }) {
+  const start = k => ({ first: k.first || '', second: k.second || '', pairs: toLines(k.pairs), spies: k.spies || [], notes: k.notes || {} })
+  const [f, setF] = useState(start(ed.kit || {})), [topics, setTopics] = useState([0, 1, 2, 3].map(i => ed.table_topics[i] || '')), [from, setFrom] = useState(THEMES.some(t => t.word === ed.theme) ? ed.theme : ''), [saved, setSaved] = useState(true), [links, setLinks] = useState(Object.keys(ed.links || {}).length ? ed.links : last)
   const put = patch => { setF(x => ({ ...x, ...patch })); setSaved(false) }, theme = THEMES.find(t => t.word === from), pairs = toPairs(f.pairs), named = topics.filter(t => t.trim())
   const spy = (i, patch) => put({ spies: f.spies.map((m, j) => (j === i ? { ...m, ...patch } : m)) })
   const Ask = ({ k }) => theme && <Field label={`Or take one from ${theme.word}`}><select className={s.input} value="" onChange={e => put({ [k]: e.target.value })}><option value="" disabled>Choose a question</option>{Object.entries(KINDS).map(([g, label]) => <optgroup key={g} label={label}>{theme.prompts[g].map(q => <option key={q}>{q}</option>)}</optgroup>)}</select></Field>
-  const save = async () => { if (await act('kit', { kit: { ...f, pairs } }) && await act('table_topics', { topics })) setSaved(true) }
+  const save = async () => { if (await act('kit', { kit: { ...f, pairs } }) && await act('table_topics', { topics }) && await act('links', { links })) setSaved(true) }
   return <>
-    <Field label="Start from one of your themes"><select className={s.input} value={from} onChange={e => { setFrom(e.target.value); put(start(kitFor(e.target.value))) }}><option value="" disabled>Choose a theme</option>{THEMES.map(t => <option key={t.word} value={t.word}>{t.word}{t.word === 'Enough' ? ' (June 2026)' : ''}</option>)}</select></Field>
+    <Field label="Start from one of your themes"><select className={s.input} value={from} onChange={e => { setFrom(e.target.value); put({ ...start(kitFor(e.target.value)), notes: f.notes }) }}><option value="" disabled>Choose a theme</option>{THEMES.map(t => <option key={t.word} value={t.word}>{t.word}{t.word === 'Enough' ? ' (June 2026)' : ''}</option>)}</select></Field>
     <Part title="Questions" state={f.first && 'Ready'}>
       <Field label="At the first table"><textarea className={s.input} rows={3} maxLength={300} value={f.first} onChange={e => put({ first: e.target.value })} /></Field>{Ask({ k: 'first' })}
       <Field label="At the second table, if there are no topics"><textarea className={s.input} rows={3} maxLength={300} value={f.second} onChange={e => put({ second: e.target.value })} /></Field>{Ask({ k: 'second' })}
@@ -43,12 +44,19 @@ function Prepare({ ed, act }) {
       {f.spies.map((m, i) => <div key={i} style={{ marginBottom: 20 }}><Field label={`Mission ${i + 1}`}><input className={s.input} value={m.title} maxLength={60} placeholder="Its name" onChange={e => spy(i, { title: e.target.value })} /></Field><textarea className={s.input} aria-label={`What mission ${i + 1} asks`} rows={5} maxLength={500} value={m.brief} onChange={e => spy(i, { brief: e.target.value })} /><button className={s.plain} onClick={() => put({ spies: f.spies.filter((_, j) => j !== i) })}>Remove this mission</button></div>)}
       {f.spies.length < 6 && <button className={s.second} style={{ marginBottom: 10 }} onClick={() => put({ spies: [...f.spies, { title: '', brief: '' }] })}>Add a mission</button>}
     </Part>
+    <Part title="Playlist, Mentimeter and links" state={LINKS.some(([k]) => links[k]) && some(LINKS.filter(([k]) => links[k]).length, 'link')}>
+      {LINKS.map(([k, label]) => <Field key={k} label={label}><input className={s.input} type="url" inputMode="url" value={links[k] || ''} onChange={e => { setLinks({ ...links, [k]: e.target.value }); setSaved(false) }} /></Field>)}
+    </Part>
+    <Part title="Your notes for each part" state={Object.values(f.notes).some(Boolean) && 'Ready'}>
+      <p className={s.note}>What to say, what to play, what not to forget. Only you see these.</p>
+      {ORDER.map(k => <Field key={k} label={PARTS[k][0]}><textarea className={s.input} rows={3} maxLength={1500} value={f.notes[k] || ''} onChange={e => put({ notes: { ...f.notes, [k]: e.target.value } })} /></Field>)}
+    </Part>
     {!saved && <button className={s.main} style={{ marginTop: 20 }} onClick={save}>Save</button>}
   </>
 }
 
 export function Evening({ ed, data, people, run, openScreen }) {
-  const [now, setNow] = useState(Date.now()), [line, setLine] = useState('')
+  const [now, setNow] = useState(Date.now()), [tick, setTick] = useState(Date.now()), [line, setLine] = useState('')
   const person = id => people.find(p => p.id === id)
   const booked = data.bookings.filter(b => b.edition_id === ed.id && b.status === 'reserved' && person(b.person_id)).sort((a, b) => !!a.arrived_at - !!b.arrived_at || person(a.person_id).name.localeCompare(person(b.person_id).name))
   const here = booked.filter(b => b.arrived_at), asks = here.filter(b => b.ask), kit = { pairs: [], spies: [], ...ed.kit }, spies = here.filter(b => b.mission != null && kit.spies[b.mission])
@@ -62,11 +70,14 @@ export function Evening({ ed, data, people, run, openScreen }) {
     return () => { off = true; clearInterval(t); lock?.release?.() }
   }, [live])
   useEffect(() => setNow(Date.now()), [ed.stage_at])
+  useEffect(() => { if (!ed.timer_ends_at) return; setTick(Date.now()); const t = setInterval(() => setTick(Date.now()), 1000); return () => clearInterval(t) }, [ed.timer_ends_at])
   const act = (action, body = {}) => run(action, { edition_id: ed.id, ...body }), to = stage => act('stage', { stage })
+  const links = ed.links || {}, left = ed.timer_ends_at ? Math.max(0, Math.ceil((Date.parse(ed.timer_ends_at) - tick) / 1000)) : 0, lost = booked.filter(b => person(b.person_id).phone)
+  const Out = ({ k, children }) => links[k] && <a className={s.line} href={PRACTICE ? undefined : links[k]} target="_blank" rel="noreferrer">{children}</a>
   const screen = <button className={s.second} style={{ marginBottom: 10 }} onClick={() => (openScreen ? openScreen(ed.screen_key) : window.open(`/room/${ed.screen_key}`, '_blank', 'noopener'))}>Open the room's screen</button>
 
   if (!ed.stage) return <>
-    <Prepare ed={ed} act={act} />
+    <Prepare ed={ed} act={act} last={[...data.editions].reverse().find(e => e.id !== ed.id && Object.keys(e.links || {}).length)?.links || {}} />
     <h3 className={s.sec}>On the day</h3>
     {screen}
     <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => to('doors')}>Open the doors</Sure>
@@ -82,6 +93,7 @@ export function Evening({ ed, data, people, run, openScreen }) {
     <h3 className={s.sec} style={{ marginTop: 0 }}>{part}</h3>
     <p className={ran > mins && known ? s.late : s.lead} style={{ textAlign: 'left', marginTop: -6 }}>{known ? `${some(ran, 'minute')} in; plan for ${mins}` : `Plan for ${mins} minutes`}</p>
 
+    {kit.notes?.[ed.stage] && <p className={s.bubble}>{kit.notes[ed.stage]}</p>}
     {ed.stage === 'doors' && <><p className={s.count}><span className={s.big}>{here.length}</span> of {booked.length} are in</p>
       <button className={s.main} disabled={here.length < 4} onClick={() => act('draw', { round: 1 })}>Draw the first tables</button>
       <Sure className={s.plain} ask="Skip the small tables and keep everyone at one long table tonight?" yes="Yes, one long table" onYes={() => to(rest)}>Keep everyone at one table</Sure></>}
@@ -112,7 +124,12 @@ export function Evening({ ed, data, people, run, openScreen }) {
         return <label key={b.id} className={s.pick}><input type="checkbox" checked={!!b.arrived_at} onChange={e => act('arrived', { booking_id: b.id, here: e.target.checked })} /><span className={s.who}><span>{p.name}</span>{now.left > 0 && <span className={s.late} style={{ textAlign: 'left' }}>{naira(now.left)} still to pay</span>}</span></label> })}</>}
 
     <h3 className={s.sec}>The room</h3>
+    <div className={s.actions}><Out k="playlist">Playlist</Out><Out k="menti_present">Mentimeter</Out><a className={s.line} href={PRACTICE ? undefined : '/fishbowl'} target="_blank" rel="noreferrer">Fishbowl</a><Out k="afterroom">After-room</Out></div>
     {screen}
+    {links.menti && <button className={ed.menti_on ? s.main : s.second} style={{ marginBottom: 10 }} onClick={() => act('menti', { on: !ed.menti_on })}>{ed.menti_on ? 'Close the vote on phones and the TV' : 'Put the Mentimeter vote on phones and the TV'}</button>}
+    {left > 0 ? <div className={s.task} style={{ justifyContent: 'space-between', marginBottom: 14 }}><span className={s.big}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span><button className={s.line} onClick={() => act('timer', { minutes: 0 })}>Stop</button></div>
+      : <Field label="Start a countdown on the TV"><select className={s.input} value="" onChange={e => act('timer', { minutes: Number(e.target.value) })}><option value="" disabled>Choose how long</option>{[1, 2, 5, 10, 15, 20, 25, 35].map(m => <option key={m} value={m}>{some(m, 'minute')}</option>)}</select></Field>}
+    {ed.stage !== 'closing' && lost.length > 0 && <Field label="Send someone their link again"><select className={s.input} value="" onChange={e => { const p = person(e.target.value); openWhatsApp(fill(`Hi ${NAME}, here's your page for tonight: ${LINK}`, p), p.phone) }}><option value="" disabled>Choose a person</option>{lost.map(b => <option key={b.id} value={b.person_id}>{person(b.person_id).name}</option>)}</select></Field>}
     {ed.notice ? <><p className={s.bubble}>{ed.notice}</p><button className={s.plain} onClick={() => act('notice', { notice: '' })}>Take this line down</button></>
       : <><Field label="Say something on every phone and the screen"><input className={s.input} value={line} maxLength={160} onChange={e => setLine(e.target.value)} /></Field>{line.trim() && <button className={s.main} onClick={async () => { if (await act('notice', { notice: line })) setLine('') }}>Show it</button>}</>}
     {before && <Sure className={s.plain} ask={`Go back to ${PARTS[before][0].toLowerCase()}?`} yes="Go back" onYes={() => to(before)}>Back a step</Sure>}

@@ -6,7 +6,7 @@ export const ORG = 'org'
 let n = 100
 const P = (id, name, status, work, area, extra = {}) => ({ id: 'p' + id, organiser_id: ORG, name, phone: '23480100000' + id, email: '', status, work, help: '', meet: '', area, came_through: '', note: '', attended: [], no_invites: false, token: 'practice-page-' + name.split(' ')[0].toLowerCase(), ...extra })
 const terms = { price_kobo: 4500000, deposit_kobo: 1000000, half_days: 14, move_days: 7, full_days: 2 }
-const E = (id, theme, date, extra = {}) => ({ id, organiser_id: ORG, theme, about: '', stage: '', table_topics: [], kit: {}, pair_no: 0, notice: '', stage_at: null, screen_key: 'practice-screen-' + (theme || id).toLowerCase(), date, doors: '4pm', dinner: '7pm', venue: 'The Sojourner by Genesis, Ikeja GRA', ...terms, seats: 20, guests_each: 1, opens_members: null, opens_waitlist: null, status: 'open', ...extra })
+const E = (id, theme, date, extra = {}) => ({ id, organiser_id: ORG, theme, about: '', stage: '', table_topics: [], kit: {}, pair_no: 0, notice: '', links: {}, menti_on: false, timer_ends_at: null, stage_at: null, screen_key: 'practice-screen-' + (theme || id).toLowerCase(), date, doors: '4pm', dinner: '7pm', venue: 'The Sojourner by Genesis, Ikeja GRA', ...terms, seats: 20, guests_each: 1, opens_members: null, opens_waitlist: null, status: 'open', ...extra })
 
 export const T = {
   people: [
@@ -20,7 +20,7 @@ export const T = {
     P('08', 'Hassan Bello', 'waitlist', '', ''),
   ],
   editions: [
-    E('e1', 'Momentum', '2027-03-28', { about: 'Moving is not the same as going somewhere.', kit: kitFor('Momentum'), table_topics: ['Money between friends', 'Starting again at forty', 'Raising children in Lagos'], guests_each: 2, opens_members: '2027-02-22', opens_waitlist: '2027-03-08' }),
+    E('e1', 'Momentum', '2027-03-28', { about: 'Moving is not the same as going somewhere.', links: { playlist: 'https://open.spotify.com/', menti: 'https://www.menti.com/', menti_present: 'https://www.mentimeter.com/', afterroom: 'https://chat.whatsapp.com/' }, kit: { ...kitFor('Momentum'), notes: { doors: 'Playlist on, low. Introduce first-timers to someone who has been before.', dinner: 'Thank everyone for coming, then let them eat before you read the asks.' } }, table_topics: ['Money between friends', 'Starting again at forty', 'Raising children in Lagos'], guests_each: 2, opens_members: '2027-02-22', opens_waitlist: '2027-03-08' }),
     E('e2', '', '2027-06-12', { venue: '' }), E('e3', '', '2027-10-01'),
   ],
   passes: [
@@ -52,7 +52,7 @@ const DEFAULTS = {
   passes: () => ({ invited_by: null, line: '', answer: '', later_id: null, sent_at: null }),
   bookings: () => ({ share: '', topic: '', ask: '', prepared: false, moved_from: null, mission: null, arrived_at: null, later_topic: '', ask_read: false }),
   coffees: () => ({ date: null, at_time: '', place: '' }), coffee_people: () => ({ answer: '' }), posts: () => ({ posted_at: null, replies: null }),
-  headings: () => ({ votes: null, created_at: String(++n) }), topics: () => ({ person_id: null, booking_id: null, heading_id: null, created_at: String(++n) }), editions: () => ({ stage: '', table_topics: [], kit: {}, pair_no: 0, notice: '', stage_at: null, screen_key: 'practice-screen-' + ++n }), payments: () => ({ paid_at: null }),
+  headings: () => ({ votes: null, created_at: String(++n) }), topics: () => ({ person_id: null, booking_id: null, heading_id: null, created_at: String(++n) }), editions: () => ({ stage: '', table_topics: [], kit: {}, pair_no: 0, notice: '', links: {}, menti_on: false, timer_ends_at: null, stage_at: null, screen_key: 'practice-screen-' + ++n }), payments: () => ({ paid_at: null }),
 }
 const fits = w => r => Object.entries(w).every(([k, v]) => r[k] === v)
 export const store = {
@@ -74,7 +74,7 @@ export const setToday = d => {
 }
 export const getToday = () => today
 export const env = () => ({
-  today, now: today + 'T10:00:00.000Z', phone, code: () => String(++n),
+  today, now: today + 'T10:00:00.000Z', clock: new Date().toISOString(), phone, code: () => String(++n),
   pay: {
     async start(p) { T.pretend = { ...T.pretend, [p.reference]: p.amount }; return 'practice' },
     async check(r) { return { ok: true, amount: T.pretend[r] } },

@@ -10,7 +10,7 @@ const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1)
 export function Tonight({ v, act, pay, busy }) {
   const t = v.tonight, [picked, setPicked] = useState([]), left = v.booking?.left || 0
   const owing = left > 0 && <button className={s.second} onClick={pay}>Pay the {naira(left)} left</button>
-  const Notice = () => t.notice && <p className={s.notice} role="status">{t.notice}</p>
+  const Notice = () => <>{t.notice && <p className={s.notice} role="status">{t.notice}</p>}{t.menti && <a className={s.main} style={{ marginBottom: 20 }} href={PRACTICE ? undefined : t.menti} target="_blank" rel="noreferrer">Vote on Mentimeter</a>}</>
   const spy = t.spy && <details className={s.spy}><summary>You have a secret mission</summary><h2 className={s.h3}>{t.spy.title}</h2><p className={s.body}>{t.spy.brief}</p><p className={s.body}>After dinner, share what you found with the room, but never who.</p><button className={s.quiet} onClick={() => act('pass_mission', {}, 'stay')}>Give it to someone else</button></details>
   if (!t.here) return <>
     <h1 className={s.h1}>Tonight's the night, {v.first}.</h1>
@@ -19,7 +19,9 @@ export function Tonight({ v, act, pay, busy }) {
   if (t.stage === 'closing') return t.answered ? <>
     <h1 className={s.h1}>Thank you for coming, {v.first}.</h1>
     <p className={s.body}>Stay as long as you like. The people you sat with will be on this page after tonight.</p>
-    {v.next[0] && <p className={s.body}>The next one is on {longDate(v.next[0].date)}{v.next[0].theme && `: ${v.next[0].theme}`}. Do keep the day.</p>}</> : <>
+    {v.next[0] && <p className={s.body}>The next one is on {longDate(v.next[0].date)}{v.next[0].theme && `: ${v.next[0].theme}`}. Do keep the day.</p>}
+    {t.afterroom && <a className={s.main} href={PRACTICE ? undefined : t.afterroom} target="_blank" rel="noreferrer">Join the after-room on WhatsApp</a>}</> : <>
+    <Notice />
     <h1 className={s.h2}>Who would you have liked more time with?</h1>
     <p className={s.body}>Choose up to three. We won't tell anyone who you chose; it helps us put you together again.</p>
     <div className={s.room}>{t.room.map(p => { const on = picked.includes(p.id); return <button key={p.id} aria-pressed={on} disabled={!on && picked.length >= 3} onClick={() => setPicked(on ? picked.filter(x => x !== p.id) : [...picked, p.id])}>{p.name}</button> })}</div>

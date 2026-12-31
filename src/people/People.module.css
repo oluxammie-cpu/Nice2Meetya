@@ -42,7 +42,7 @@ textarea.input { resize: vertical; }
 .plain { background: none; color: #fff; border: none; }
 .plain:disabled { color: #a8a8a8; cursor: default; }
 .danger { background: none; color: #ff7a6e; border: none; margin-top: 14px; }
-.line { display: inline-flex; align-items: center; background: none; color: var(--gold); border: 1px solid #5a4c25; border-radius: 24px; font-family: 'DM Sans', sans-serif; font-size: 15px; min-height: 46px; padding: 0 18px; white-space: nowrap; cursor: pointer; }
+.line { display: inline-flex; align-items: center; background: none; color: var(--gold); border: 1px solid #5a4c25; border-radius: 24px; font-family: 'DM Sans', sans-serif; font-size: 15px; min-height: 46px; padding: 0 18px; white-space: nowrap; cursor: pointer; text-decoration: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
 .hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
 

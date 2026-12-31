@@ -5,6 +5,9 @@ alter table editions add column if not exists kit jsonb not null default '{}';  
 alter table editions add column if not exists pair_no int not null default 0;
 alter table editions add column if not exists notice text not null default '';          -- a line for every phone and the room's screen
 alter table editions add column if not exists screen_key text not null unique default replace(gen_random_uuid()::text, '-', '');
+alter table editions add column if not exists links jsonb not null default '{}';        -- playlist, Mentimeter and after-room
+alter table editions add column if not exists menti_on boolean not null default false;  -- phones and the screen are showing the vote
+alter table editions add column if not exists timer_ends_at timestamptz;
 alter table bookings add column if not exists mission int;                              -- which spy mission is theirs, if any
 alter table editions add column if not exists table_topics jsonb not null default '[]';
 alter table bookings add column if not exists arrived_at timestamptz;
@@ -87,3 +90,10 @@ do $$ declare t text; begin
     execute format('grant all on %I to service_role', t);
   end loop;
 end $$;
+
+-- Start the 2027 evenings with the playlist and after-room links used at the 2026 Reunion
+alter table reg_editions add column if not exists live_links jsonb; -- already there on the live site
+update editions e set links = l.links
+from (select jsonb_strip_nulls(jsonb_build_object('playlist', nullif(live_links->>'playlist',''), 'afterroom', nullif(live_links->>'afterroom',''))) as links
+      from reg_editions where live_links is not null order by created_at desc limit 1) l
+where e.links = '{}' and l.links <> '{}';
