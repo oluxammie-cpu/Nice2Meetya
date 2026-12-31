@@ -4,6 +4,7 @@ import App from './App.jsx'
 import RegApp from './reg/RegApp.jsx'
 import HostReg from './reg/HostReg.jsx'
 import HostHome from './host/HostHome.jsx'
+import PeopleApp from './people/PeopleApp.jsx'
 import CommitApp from './commit/CommitApp.jsx'
 import ScreenView from './screen/ScreenView.jsx'
 import Fishbowl from './screen/Fishbowl.jsx'
@@ -14,6 +15,7 @@ const Root = path.startsWith('/ix') ? RegApp
            : path.startsWith('/c/') ? CommitApp
            : path.startsWith('/screen') ? ScreenView
            : path.startsWith('/fishbowl') ? Fishbowl
+           : path.startsWith('/host/people') ? PeopleApp
            : path.startsWith('/host/ix') ? HostReg
            : path.startsWith('/host') ? HostHome
            : App

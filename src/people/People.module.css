@@ -1,0 +1,55 @@
+.head { display: flex; align-items: center; justify-content: space-between; min-height: 46px; margin-bottom: 10px; }
+.title { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 36px; letter-spacing: .04em; line-height: 1; }
+.home { color: #a8a8a8; font-size: 15px; text-decoration: none; padding: 12px 0; }
+.back { background: none; border: none; color: var(--gold); font: inherit; font-size: 16px; min-height: 46px; padding: 0; cursor: pointer; }
+
+.tabs { display: flex; gap: 26px; border-bottom: 1px solid #242424; margin-bottom: 20px; }
+.tabs button { background: none; border: none; border-bottom: 2px solid transparent; color: #a8a8a8; font: inherit; font-size: 16px; min-height: 46px; padding: 0; cursor: pointer; }
+.tabs .on { color: var(--gold); border-color: var(--gold); }
+
+.f { display: block; margin-bottom: 18px; }
+.f > span, .label { display: block; font-size: 14px; color: #a8a8a8; margin-bottom: 7px; }
+/* 16px, so an iPhone doesn't zoom in when you tap a box */
+.input { width: 100%; background: #151515; color: #fff; border: 1px solid #333; border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 16px; line-height: 1.5; padding: 12px; outline: none; }
+.input:focus { border-color: var(--gold); }
+.input::placeholder { color: #7d7d7d; }
+textarea.input { resize: vertical; }
+.bar { display: flex; gap: 10px; margin-bottom: 8px; }
+
+.list { list-style: none; }
+.row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 14px; background: none; border: none; border-bottom: 1px solid #1f1f1f; color: #fff; font: inherit; text-align: left; padding: 15px 0; cursor: pointer; }
+.who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.name { font-size: 17px; }
+.meta { font-size: 14px; color: #a8a8a8; }
+.gold { font-size: 14px; color: var(--gold); }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { color: #a8a8a8; font-size: 16px; padding: 34px 0; text-align: center; }
+
+.h { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 36px; line-height: 1.1; margin: 0 0 16px; overflow-wrap: anywhere; }
+.h3 { font-size: 14px; font-weight: 400; color: var(--gold); margin: 26px 0 4px; }
+.lead { font-size: 16px; color: #a8a8a8; margin: 0 0 20px; }
+.h + .lead { margin-top: -8px; }
+.facts { margin-top: 24px; }
+.facts div { border-top: 1px solid #1f1f1f; padding: 13px 0; }
+.facts dt { font-size: 14px; color: var(--gold); margin-bottom: 4px; }
+.facts dd { font-size: 16px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.sent { display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #1f1f1f; padding: 14px 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
+
+.main, .second, .plain, .danger { display: block; width: 100%; font-family: 'DM Sans', sans-serif; font-size: 16px; min-height: 50px; border-radius: 6px; cursor: pointer; }
+.main { background: var(--gold); color: var(--noir); border: none; font-weight: 500; margin-bottom: 10px; }
+.main:disabled { background: #2a2618; color: #a29a80; cursor: default; }
+.second { background: none; color: var(--gold); border: 1px solid #5a4c25; }
+.plain { background: none; color: #fff; border: none; }
+.plain:disabled { color: #a8a8a8; cursor: default; }
+.danger { background: none; color: #ff7a6e; border: none; margin-top: 14px; }
+.line { display: inline-flex; align-items: center; background: none; color: var(--gold); border: 1px solid #5a4c25; border-radius: 24px; font-family: 'DM Sans', sans-serif; font-size: 15px; min-height: 46px; padding: 0 18px; white-space: nowrap; cursor: pointer; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.bubble { background: #1b1a14; border-radius: 12px; padding: 15px 17px; font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 20px; }
+.note { font-size: 15px; line-height: 1.5; color: #d6d6d6; margin-bottom: 18px; }
+.ok { font-size: 15px; line-height: 1.5; color: var(--gold); margin-bottom: 16px; }
+.err { font-size: 15px; line-height: 1.5; color: #ff7a6e; margin-bottom: 16px; }
+.head :focus-visible, .tabs :focus-visible, .row:focus-visible, .main:focus-visible, .second:focus-visible, .plain:focus-visible, .danger:focus-visible, .line:focus-within { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+.sure { border: 1px solid #5a4c25; border-radius: 10px; padding: 16px 16px 6px; margin-bottom: 10px; }
+.sure p { font-size: 16px; line-height: 1.5; margin-bottom: 14px; }

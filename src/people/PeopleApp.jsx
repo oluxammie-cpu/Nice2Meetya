@@ -1,0 +1,301 @@
+// People: everyone on the list, from the waitlist to regulars, and the messages you send them.
+import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase.js'
+import { Login, readPeople, readVcf, canPickContacts } from '../reg/HostReg.jsx'
+import { waLink } from '../reg/api.js'
+import { people as call, MOCK } from './api.js'
+import { first, prettyPhone, STATUS, AREAS, NAME, fill, shortDate, groups } from './lib.js'
+import h from '../reg/Host.module.css'
+import s from './People.module.css'
+
+const Field = ({ label, children }) => <label className={s.f}><span>{label}</span>{children}</label>
+const some = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
+
+// A button that asks once more, in place, before doing something that can't be undone
+function Sure({ className, children, ask, yes, onYes, disabled }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <button className={className} disabled={disabled} onClick={() => setAsking(true)}>{children}</button>
+  return <div className={s.sure} role="group" aria-label={ask}>
+    <p>{ask}</p>
+    <button className={s.main} autoFocus onClick={() => { setAsking(false); onYes() }}>{yes}</button>
+    <button className={s.plain} onClick={() => setAsking(false)}>No, go back</button>
+  </div>
+}
+
+/* ─────────── Everyone ─────────── */
+function List({ data, group, setGroup, open, openAdd }) {
+  const [q, setQ] = useState('')
+  const all = groups(data.people), g = all.find(x => x.key === group) || all[0]
+  const words = q.trim().toLowerCase()
+  const rows = g.people.filter(p => !words || [p.name, prettyPhone(p.phone), p.phone, p.work, p.help, p.meet].join(' ').toLowerCase().includes(words))
+  return <>
+    <Field label="Show">
+      <select className={s.input} value={g.key} onChange={e => setGroup(e.target.value)}>
+        {all.map(x => <option key={x.key} value={x.key}>{x.label} ({x.people.length})</option>)}
+      </select>
+    </Field>
+    <div className={s.bar}>
+      <input className={s.input} type="search" aria-label="Search by name, number or work" placeholder="Search by name or work" value={q} onChange={e => setQ(e.target.value)} />
+      <button className={s.line} onClick={openAdd}>Add</button>
+    </div>
+    <ul className={s.list}>
+      {rows.map(p => (
+        <li key={p.id}><button className={s.row} onClick={() => open(p.id)}>
+          <span className={s.who}><span className={s.name}>{p.name}</span><span className={s.meta}>{p.work || prettyPhone(p.phone)}</span></span>
+          <span className={p.status === 'attended' ? s.gold : s.meta}>{STATUS[p.status]}</span>
+        </button></li>
+      ))}
+    </ul>
+    {!rows.length && <p className={s.empty}>{words ? 'No one matches that.' : 'No one here yet.'}</p>}
+  </>
+}
+
+/* ─────────── Add people ─────────── */
+function Add({ run, done }) {
+  const [status, setStatus] = useState('waitlist')
+  const [paste, setPaste] = useState('')
+  const [found, setFound] = useState(null)
+  const typed = paste.trim() ? readPeople(paste).people : []
+  const people = found || typed
+
+  async function pickFiles(e) {
+    const files = [...(e.target.files || [])]; e.target.value = ''
+    const out = []
+    for (const f of files) { const t = await f.text(); out.push(...(/BEGIN:VCARD/i.test(t) ? readVcf(t) : readPeople(t)).people) }
+    if (files.length) setFound(out)
+  }
+  async function pickContacts() {
+    try {
+      const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true })
+      if (picked.length) setFound(picked.map(c => ({ name: String(c.name?.[0] || '').trim(), phone: String(c.tel?.[0] || '').trim() })))
+    } catch { /* closed the picker */ }
+  }
+  async function save() {
+    const r = await run('add_people', { rows: people, status })
+    if (!r) return
+    const { added, already, skipped } = r.result
+    done([`${some(added, 'person', 'people')} added`, already && `${already} already on your list`, skipped && `${skipped} left out for want of a name or a proper number`].filter(Boolean).join('; ') + '.')
+  }
+  return <>
+    <h2 className={s.h}>Add people</h2>
+    <Field label="They are">
+      <select className={s.input} value={status} onChange={e => setStatus(e.target.value)}>
+        <option value="waitlist">On the waitlist</option><option value="invited">Invited</option><option value="attended">People who have attended</option>
+      </select>
+    </Field>
+    {found ? <p className={s.note}>{some(found.length, 'person', 'people')} found.</p>
+      : <Field label="Names and numbers, one per line"><textarea className={s.input} rows={6} placeholder="Ada Okoro, 08012345678" value={paste} onChange={e => setPaste(e.target.value)} /></Field>}
+    <div className={s.actions}>
+      {found ? <button className={s.line} onClick={() => setFound(null)}>Start again</button> : <>
+        {canPickContacts && <button className={s.line} onClick={pickContacts}>From my contacts</button>}
+        <label className={s.line}>From a file<input type="file" multiple accept=".csv,text/csv,.txt,.vcf,text/vcard,text/x-vcard" onChange={pickFiles} className={s.hidden} /></label>
+      </>}
+    </div>
+    <button className={s.main} disabled={!people.length} onClick={save}>{people.length ? `Add ${some(people.length, 'person', 'people')}` : 'Add'}</button>
+  </>
+}
+
+/* ─────────── One person ─────────── */
+function Person({ p, data, run, write, close }) {
+  const [edit, setEdit] = useState(null)
+  const up = k => e => setEdit({ ...edit, [k]: e.target.value })
+  const sent = data.sends.filter(x => x.person_id === p.id)
+
+  if (edit) return <>
+    <h2 className={s.h}>{p.name}</h2>
+    <Field label="Name"><input className={s.input} value={edit.name} onChange={up('name')} /></Field>
+    <Field label="Where they stand"><select className={s.input} value={edit.status} onChange={up('status')}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+    <Field label="Phone"><input className={s.input} type="tel" value={edit.phone} onChange={up('phone')} /></Field>
+    <Field label="Email"><input className={s.input} type="email" value={edit.email} onChange={up('email')} /></Field>
+    <Field label="What they do"><input className={s.input} value={edit.work} onChange={up('work')} /></Field>
+    <Field label="People come to them for"><input className={s.input} value={edit.help} onChange={up('help')} /></Field>
+    <Field label="Would like to meet"><input className={s.input} value={edit.meet} onChange={up('meet')} /></Field>
+    <Field label="Lives on"><select className={s.input} value={edit.area} onChange={up('area')}><option value="">Not known</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></Field>
+    <Field label="Came through"><input className={s.input} value={edit.came_through} onChange={up('came_through')} /></Field>
+    <Field label="Your own note"><textarea className={s.input} rows={3} value={edit.note} onChange={up('note')} /></Field>
+    <Field label="Messages from us"><select className={s.input} value={edit.no_invites ? 'no' : 'yes'} onChange={e => setEdit({ ...edit, no_invites: e.target.value === 'no' })}><option value="yes">Happy to get them</option><option value="no">Asked us to stop</option></select></Field>
+    <button className={s.main} onClick={async () => { if (await run('save_person', { person: edit })) setEdit(null) }}>Save</button>
+    <button className={s.plain} onClick={() => setEdit(null)}>Cancel</button>
+    <Sure className={s.danger} ask={`Remove ${p.name} from your list? Your notes and the messages you sent them go too.`} yes={`Remove ${first(p.name)}`}
+      onYes={async () => { if (await run('remove_person', { id: p.id })) close(`${p.name} has been removed.`) }}>Remove from the list</Sure>
+  </>
+
+  const facts = [
+    ['Phone', prettyPhone(p.phone)], ['Email', p.email],
+    ['Came to', (p.attended || []).map(a => a.label).join(', ')], ['Came through', p.came_through],
+    ['People come to them for', p.help], ['Would like to meet', p.meet], ['Your own note', p.note],
+  ].filter(f => f[1])
+  return <>
+    <h2 className={s.h}>{p.name}</h2>
+    <p className={s.lead}>{[p.work, p.area, STATUS[p.status]].filter(Boolean).join(' · ')}</p>
+    {p.no_invites ? <p className={s.note}>They asked us to stop writing to them.</p>
+      : <button className={s.main} onClick={() => write(p)}>Write to {first(p.name)}</button>}
+    {p.status === 'waitlist' && <button className={s.second} onClick={() => run('save_person', { person: { ...p, status: 'invited' } })}>Move to Invited</button>}
+    <dl className={s.facts}>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    {sent.length > 0 && <><h3 className={s.h3}>Sent to {first(p.name)}</h3>
+      <ul className={s.list}>{sent.map(m => <li key={m.id} className={s.sent}><span className={s.meta}>{shortDate(m.sent_at)} · {m.channel === 'email' ? 'Email' : 'WhatsApp'}</span><span>{m.body}</span></li>)}</ul></>}
+    <button className={s.plain} onClick={() => setEdit({ ...p, phone: prettyPhone(p.phone) })}>Edit details</button>
+  </>
+}
+
+/* ─────────── Saved messages ─────────── */
+function Saved({ data, open }) {
+  return <>
+    <button className={s.main} onClick={() => open(null)}>Write a message</button>
+    <ul className={s.list}>
+      {data.messages.map(m => <li key={m.id}><button className={s.row} onClick={() => open(m)}><span className={s.who}><span className={s.name}>{m.title}</span><span className={`${s.meta} ${s.clip}`}>{m.body}</span></span></button></li>)}
+    </ul>
+    {!data.messages.length && <p className={s.empty}>Messages you save will be here.</p>}
+  </>
+}
+
+/* ─────────── Write a message ─────────── */
+function Compose({ data, message, person, run, close, reload }) {
+  const all = groups(data.people)
+  const [title, setTitle] = useState(message?.title || '')
+  const [body, setBody] = useState(message?.body || (person ? `Hi ${NAME}, ` : ''))
+  const [to, setTo] = useState(person ? 'one' : 'waitlist')
+  const [by, setBy] = useState('whatsapp')
+  const [again, setAgain] = useState('no')
+  const [queue, setQueue] = useState(null) // the ids to go through, fixed when you start
+  const [at, setAt] = useState(0)
+  const [busy, setBusy] = useState('')
+  const [result, setResult] = useState('')
+  const [savedNow, setSavedNow] = useState(false)
+  const change = set => e => { set(e.target.value); setSavedNow(false); setResult('') }
+
+  const chosen = to === 'one' ? [data.people.find(p => p.id === person.id)].filter(Boolean) : (all.find(g => g.key === to) || all[0]).people
+  const open = chosen.filter(p => !p.no_invites)
+  const had = p => data.sends.some(x => x.person_id === p.id && (title.trim() ? x.title === title.trim() : x.body === fill(body, p)))
+  const before = open.filter(had).length
+  const fresh = again === 'yes' ? open : open.filter(p => !had(p))
+  const ready = by === 'email' ? fresh.filter(p => p.email) : fresh
+  const sample = ready[0] || open[0]
+  const text = body.trim()
+
+  // {first name} goes in where the cursor is
+  function addName() {
+    const el = document.getElementById('message-body'), i = el?.selectionStart ?? body.length, j = el?.selectionEnd ?? i
+    setBody(body.slice(0, i) + NAME + body.slice(j)); setSavedNow(false)
+    setTimeout(() => { el?.focus(); el?.setSelectionRange(i + NAME.length, i + NAME.length) }, 0)
+  }
+  async function keep() {
+    if (await run('save_message', { id: message?.id, title, body: text })) setSavedNow(true)
+  }
+  async function email() {
+    const ids = ready.map(p => p.id); let sent = 0, failed = 0
+    try {
+      for (let i = 0; i < ids.length; i += 10) {
+        setBusy(`Sending, ${i} of ${ids.length} gone`)
+        const r = await call('send_email', { subject: title.trim(), body: text, person_ids: ids.slice(i, i + 10) })
+        sent += r.sent.length; failed += ids.slice(i, i + 10).length - r.sent.length
+      }
+      setResult(`Sent to ${some(sent, 'person', 'people')}.${failed ? ` ${failed} did not go; send again to try them.` : ''}`)
+    } catch (e) { setResult(`${sent} went before this stopped: ${e.message} Send again to reach the rest.`) }
+    setBusy(''); setAgain('no'); reload()
+  }
+
+  // Going through WhatsApp, one person at a time
+  if (queue) {
+    const p = data.people.find(x => x.id === queue[at])
+    const next = () => (at + 1 < queue.length ? setAt(at + 1) : (setQueue(null), setAgain('no'), setResult("That's everyone.")))
+    if (!p) return <button className={s.main} onClick={next}>Next</button>
+    const words = fill(text, p)
+    return <>
+      <p className={s.lead}>{at + 1} of {queue.length}</p>
+      <h2 className={s.h}>{p.name}</h2>
+      <div className={s.bubble}>{words}</div>
+      <button className={s.main} onClick={() => {
+        if (!MOCK) window.open(waLink(words, p.phone), '_blank', 'noopener') // practice people have no real numbers
+        run('log_whatsapp', { person_id: p.id, title: title.trim(), body: words })
+        setTimeout(next, 400)
+      }}>Open WhatsApp</button>
+      <button className={s.plain} onClick={next}>Skip {first(p.name)}</button>
+      <button className={s.plain} onClick={() => { setQueue(null); setResult('Stopped. You can carry on from where you left off.') }}>Stop here</button>
+    </>
+  }
+
+  const who = ready.length === 1 ? first(ready[0].name) : `${ready.length} people`
+  const missing = by === 'email' ? fresh.length - ready.length : 0
+  return <>
+    <Field label="Who gets it">
+      <select className={s.input} value={to} onChange={change(setTo)}>
+        {person && <option value="one">{person.name}</option>}
+        {all.map(g => <option key={g.key} value={g.key}>{g.label} ({g.people.length})</option>)}
+      </select>
+    </Field>
+    <Field label="Send by">
+      <select className={s.input} value={by} onChange={change(setBy)}><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select>
+    </Field>
+    <Field label={by === 'email' ? 'Subject' : 'Name this message, so you can find it again'}><input className={s.input} value={title} maxLength={80} onChange={change(setTitle)} /></Field>
+    <Field label="Your message"><textarea id="message-body" className={s.input} rows={8} value={body} onChange={change(setBody)} /></Field>
+    <div className={s.actions}><button className={s.line} onClick={addName}>Add first name</button></div>
+    {text && sample && <><p className={s.label}>How {first(sample.name)} will see it</p><div className={s.bubble}>{fill(text, sample)}</div></>}
+    {before > 0 && <Field label={`${before} of them already had this`}>
+      <select className={s.input} value={again} onChange={e => setAgain(e.target.value)}><option value="no">Leave them out</option><option value="yes">Send it to them again</option></select>
+    </Field>}
+    {missing > 0 && <p className={s.note}>{some(missing, 'person has', 'people have')} no email with us, so they won't get this.</p>}
+    {result && <p className={s.ok} role="status">{result}</p>}
+    {by === 'email'
+      ? <Sure className={s.main} disabled={!text || !ready.length || !!busy || !title.trim()} ask={`This goes to ${some(ready.length, 'person', 'people')} straight away.`} yes="Send it" onYes={email}>
+          {busy || (ready.length ? `Email ${who}` : 'No one left to send to')}</Sure>
+      : <button className={s.main} disabled={!text || !ready.length} onClick={() => { setQueue(ready.map(p => p.id)); setAt(0); setResult('') }}>
+          {ready.length ? `WhatsApp ${who}` : 'No one left to send to'}</button>}
+    <button className={s.plain} disabled={!text || !title.trim() || savedNow} onClick={keep}>{savedNow ? 'Saved' : 'Save for next time'}</button>
+    {message && <Sure className={s.danger} ask={`Delete "${message.title}"?`} yes="Delete it" onYes={async () => { if (await run('remove_message', { id: message.id })) close('Deleted.') }}>Delete this message</Sure>}
+  </>
+}
+
+/* ─────────── Shell ─────────── */
+export default function PeopleApp() {
+  const [authed, setAuthed] = useState(MOCK)
+  const [checking, setChecking] = useState(!MOCK)
+  const [data, setData] = useState(null)
+  const [err, setErr] = useState('')
+  const [said, setSaid] = useState('')
+  const [group, setGroup] = useState('all')
+  const [view, setView] = useState({ name: 'list' })
+
+  useEffect(() => {
+    if (MOCK) return
+    supabase.auth.getSession().then(({ data }) => { setAuthed(!!data.session); setChecking(false) })
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setAuthed(!!session))
+    return () => sub.subscription.unsubscribe()
+  }, [])
+
+  // Every change goes through here: the fresh list comes back, or the reason it didn't work
+  async function run(action, body) {
+    setErr('')
+    try { const r = await call(action, body); setData(r); return r }
+    catch (e) { setErr(e.message); if (typeof window.scrollTo === 'function') window.scrollTo(0, 0); return null }
+  }
+  useEffect(() => { if (authed) run('overview') }, [authed])
+  const go = (v, message = '') => { setErr(''); setSaid(message); setView(v); window.scrollTo(0, 0) }
+
+  if (checking) return null
+  if (!authed) return <div className={h.page}><Login redirect="/host/people" /></div>
+
+  const person = view.id && data?.people.find(p => p.id === view.id)
+  const top = view.name === 'list' || view.name === 'saved'
+  const back = view.back || { name: view.name === 'compose' ? 'saved' : 'list' }
+  return (
+    <div className={h.page}><div className={h.col}>
+      <header className={s.head}>
+        {top ? <><h1 className={s.title}>People</h1>{!MOCK && <a className={s.home} href="/host">All events</a>}</>
+          : <button className={s.back} onClick={() => go(back)}>← {back.name === 'saved' ? 'Messages' : back.name === 'person' ? 'Back' : 'People'}</button>}
+      </header>
+      {top && <nav className={s.tabs}>
+        {[['list', 'Everyone'], ['saved', 'Messages']].map(([k, label]) => <button key={k} className={view.name === k ? s.on : ''} aria-current={view.name === k ? 'page' : undefined} onClick={() => go({ name: k })}>{label}</button>)}
+      </nav>}
+      {err && <p className={s.err} role="alert">{err}</p>}
+      {said && <p className={s.ok} role="status">{said}</p>}
+      {!data ? !err && <p className={s.empty}>One moment</p> : <>
+        {view.name === 'list' && <List data={data} group={group} setGroup={setGroup} open={id => go({ name: 'person', id })} openAdd={() => go({ name: 'add' })} />}
+        {view.name === 'add' && <Add run={run} done={m => go({ name: 'list' }, m)} />}
+        {view.name === 'person' && person && <Person key={person.id} p={person} data={data} run={run} close={m => go({ name: 'list' }, m)} write={p => go({ name: 'compose', person: p, back: view })} />}
+        {view.name === 'saved' && <Saved data={data} open={m => go({ name: 'compose', message: m })} />}
+        {view.name === 'compose' && <Compose data={data} message={view.message} person={view.person} run={run} reload={() => run('overview')} close={m => go({ name: 'saved' }, m)} />}
+      </>}
+    </div></div>
+  )
+}

@@ -65,6 +65,12 @@ export default function HostHome() {
           {me?.name && <p className={h.lead}>Welcome, {me.name}.</p>}
           <ul className={h.events}>
             <li>
+              <a className={h.event} href="/host/people">
+                <span className={h.title}>People</span>
+                <span className={h.what}>Your waitlist, your regulars and the messages you send them</span>
+              </a>
+            </li>
+            <li>
               <a className={h.event} href="/host/ix">
                 <span className={h.title}>{reunion ? `${reunion.title} · ${reunion.theme}` : 'The Reunion'}</span>
                 <span className={h.what}>Invites, guest list and food orders</span>

@@ -91,7 +91,7 @@ function tidy(people) {
   return out
 }
 
-function readPeople(text) {
+export function readPeople(text) {
   const rows = splitRows(text)
   if (!rows.length) return { people: [], scientific: 0 }
   const head = rows[0].map(h => h.toLowerCase())
@@ -120,7 +120,7 @@ function readPeople(text) {
 }
 
 // Contact cards (.vcf) exported from an iPhone, Android or Google Contacts
-function readVcf(text) {
+export function readVcf(text) {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n') // unfold wrapped lines
   const un = v => v.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ').trim()
   const people = []
@@ -143,7 +143,7 @@ function readVcf(text) {
   }
   return { people, scientific: 0 }
 }
-const canPickContacts = typeof navigator !== 'undefined' && 'contacts' in navigator && typeof window !== 'undefined' && 'ContactsManager' in window
+export const canPickContacts = typeof navigator !== 'undefined' && 'contacts' in navigator && typeof window !== 'undefined' && 'ContactsManager' in window
 
 /* ─────────── Invites ─────────── */
 function Invites({ data, act }) {
