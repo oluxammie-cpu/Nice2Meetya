@@ -12,7 +12,7 @@ import s from '../people/People.module.css'
 const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
 export function Evening({ ed, data, people, run, openScreen, done }) {
-  const [now, setNow] = useState(Date.now()), [tick, setTick] = useState(Date.now()), [line, setLine] = useState(''), [ask, setAsk] = useState({ q: '', options: '' })
+  const [now, setNow] = useState(Date.now()), [tick, setTick] = useState(Date.now()), [line, setLine] = useState(''), [moved, setMoved] = useState(''), [ask, setAsk] = useState({ q: '', options: '' })
   const person = id => people.find(p => p.id === id)
   const booked = data.bookings.filter(b => b.edition_id === ed.id && b.status === 'reserved' && person(b.person_id)).sort((a, b) => !!a.arrived_at - !!b.arrived_at || person(a.person_id).name.localeCompare(person(b.person_id).name))
   const here = booked.filter(b => b.arrived_at), asks = here.filter(b => b.ask), kit = { pairs: [], spies: [], moments: [], notes: {}, ...ed.kit }, spies = here.filter(b => b.mission != null && kit.spies[b.mission])
@@ -50,6 +50,7 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
   const round = { tables: 1, topics: 2 }[ed.stage], seats = data.seats.filter(x => x.edition_id === ed.id && x.round === round), nos = [...new Set(seats.map(x => x.table_no))].sort((a, b) => a - b)
   const [part, mins] = PARTS[ed.stage], ran = ed.stage_at ? Math.max(0, Math.floor((now - Date.parse(ed.stage_at)) / 60000)) : 0, known = !PRACTICE && ed.stage_at
   const left = ed.timer_ends_at ? Math.max(0, Math.ceil((Date.parse(ed.timer_ends_at) - tick) / 1000)) : 0, few = ['tables', 'topics'].includes(next) && here.length < 4
+  const until = ed.run.slice(at + 1, ed.run.indexOf('dinner')).filter(usable).reduce((t, k) => t + PARTS[k][1], 0)
   const i = ed.item_no, items = ed.stage === 'stories' ? live.stories || [] : kit[ed.stage] || [], m = ed.stage === 'moments' ? items[i] : null
   const Split = ({ options }) => <div className={s.split}>{options.map((o, n) => <p key={o}><span>{o}</span><b>{live.split?.[n] || 0}</b></p>)}</div>
   const Words = () => <p className={s.note}>{live.words?.length ? live.words.map(([w, n]) => (n > 1 ? `${w} (${n})` : w)).join(', ') : 'Waiting for the first word'}</p>
@@ -67,6 +68,7 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
   return <>
     <h3 className={s.sec} style={{ marginTop: 0 }}>{part}</h3>
     <p className={ran > mins && known ? s.late : s.lead} style={{ textAlign: 'left', marginTop: -6 }}>{known ? `${some(ran, 'minute')} in; plan for ${mins}` : `Plan for ${mins} minutes`}</p>
+    {round && ed.run.includes('dinner') && ed.run.indexOf('dinner') > at && <p className={s.ok}>Tell the kitchen: dinner {known ? `at about ${new Date(Math.max(now, Date.parse(ed.stage_at) + mins * 60000) + until * 60000).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' })}` : `in about ${mins + until} minutes`}.</p>}
     {kit.notes[ed.stage] && <p className={s.bubble}>{kit.notes[ed.stage]}</p>}
 
     {ed.stage === 'doors' && <><p className={s.count}><span className={s.big}>{here.length}</span> of {booked.length} are in</p>{here.length >= 4 && here.length < booked.length && here.length >= booked.length * 0.7 && <p className={s.ok}>Enough people are in to start.</p>}{live.stories && <p className={s.lead}>{some(live.stories.length, 'story', 'stories')} sent in</p>}</>}
@@ -81,6 +83,8 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
     {ed.stage === 'promise' && <p className={s.note}>They write on their phones. It's locked before it leaves them, so nobody can read it, you included.</p>}
     {round && nos.map(no => <section key={no} className={s.table}><h3>Table {no}{round === 2 && ed.table_topics[no - 1] ? `: ${ed.table_topics[no - 1]}` : ''}</h3><p>{seats.filter(x => x.table_no === no).map(x => person(x.person_id)?.name).sort().join(', ')}</p></section>)}
     {round === 1 && <Intros />}
+    {round && nos.length > 0 && <Part title="Someone sat elsewhere?" state="Correct it"><Field label="Who"><select className={s.input} value={moved} onChange={e => setMoved(e.target.value)}><option value="">Choose a person</option>{here.map(b => <option key={b.id} value={b.person_id}>{person(b.person_id).name}</option>)}</select></Field>
+      {moved && <Field label="Where they really sat"><select className={s.input} value={seats.find(x => x.person_id === moved)?.table_no || 0} onChange={async e => { if (await act('sat_at', { round, person_id: moved, table_no: Number(e.target.value) })) setMoved('') }}>{nos.map(no => <option key={no} value={no}>Table {no}</option>)}<option value={0}>Not at a table</option></select></Field>}</Part>}
     {round && <Sure className={s.plain} ask="Draw these tables again? People may have to move." yes="Draw again" onYes={() => act('draw', { round })}>Draw these again</Sure>}
     {ed.stage === 'closing' && <p className={s.note}>{data.answered[ed.id] || 0} of {here.length} have answered who they would have liked more time with. Their answers stay private; they shape the coffee groups.</p>}
 

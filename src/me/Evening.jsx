@@ -5,6 +5,7 @@ import { PRACTICE } from '../lib/backend.js'
 import { longDate, naira } from '../../supabase/functions/_shared/terms.ts'
 import { lock, unlock, keepKey, findKey } from '../lib/lock.js'
 import { pageLink } from '../people/lib.js'
+import { TOPICS } from '../../supabase/functions/_shared/starters.ts'
 import s from './Me.module.css'
 
 const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
@@ -117,11 +118,22 @@ export function Coffee({ v, act }) {
   </section>
 }
 
-export function Suggest({ act, back }) {
+export const SHARE = [['all', 'My name, work and WhatsApp'], ['work', 'My name and work'], ['none', 'Nothing']]
+export function Sharing({ v, act, back }) {
+  return <>
+    <h1 className={s.h2}>What people can see about you</h1>
+    <p className={s.body}>This is for the people you've sat with, and nobody else. Change it whenever you like; it applies to every evening you've been to.</p>
+    <label className={s.f}><span>They can see</span><select className={s.input} value={v.sharing} onChange={e => act('sharing', { share: e.target.value }, 'stay')}>{SHARE.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+    <button className={s.plain} onClick={back}>Back to my page</button></>
+}
+
+export function Suggest({ v, act, back }) {
   const [words, setWords] = useState('')
   return <>
     <h1 className={s.h2}>What should we talk about at a coming evening?</h1>
-    <textarea className={s.input} aria-label="Your topic" rows={3} maxLength={300} value={words} onChange={e => setWords(e.target.value)} />
+    <p className={s.body}>Tap any that you'd come out for.</p>
+    <div className={s.room}>{TOPICS.map(t => { const on = v.picked.includes(t); return <button key={t} aria-pressed={on} onClick={() => !on && act('suggest', { words: t }, 'stay')}>{t}</button> })}</div>
+    <label className={s.f}><span>Or tell us yours</span><textarea className={s.input} rows={3} maxLength={300} value={words} onChange={e => setWords(e.target.value)} /></label>
     <button className={s.main} disabled={!words.trim()} onClick={() => act('suggest', { words }, 'home', 'Thank you, Sam has it.')}>Send it</button>
-    <button className={s.plain} onClick={back}>Back</button></>
+    <button className={s.plain} onClick={back}>Back to my page</button></>
 }

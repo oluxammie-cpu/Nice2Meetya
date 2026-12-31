@@ -1,6 +1,7 @@
 // Between evenings: the calendar, coffee groups, the after-room and topics.
 import { Oops, text, one, isDate, type Row, type Store, type Env } from './core.ts'
 import { addDays } from './terms.ts'
+import { TOPICS } from './starters.ts'
 import { arrange } from './evening_core.ts'
 
 /* ─────────── The after-room: one post every Thursday, in a four-week cycle ─────────── */
@@ -117,7 +118,11 @@ export async function yearGuest(s: Store, p: Row, a: Row, env: Env) {
       if (p.status !== 'attended') throw new Oops('Members suggest topics after their first evening.')
       if (!text(a.words)) throw new Oops('Tell us the topic.')
       if ((await s.all('topics', { person_id: p.id })).length >= 20) throw new Oops("You've sent plenty for now, thank you.")
-      await noteTopic(s, p, a.words); return true
+      if (TOPICS.includes(a.words)) { // one tap, once each, already sorted
+        const h = (await s.all('headings', { organiser_id: p.organiser_id })).find(x => x.name.toLowerCase() === a.words.toLowerCase()) || await s.add('headings', { organiser_id: p.organiser_id, name: a.words })
+        if (!(await one(s, 'topics', { person_id: p.id, words: a.words }))) await s.add('topics', { organiser_id: p.organiser_id, person_id: p.id, words: a.words, heading_id: h.id })
+      } else await noteTopic(s, p, a.words)
+      return true
     case 'coffee': {
       const x = await one(s, 'coffee_people', { coffee_id: a.id, person_id: p.id })
       if (!x) throw new Oops("That coffee isn't yours.")

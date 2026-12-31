@@ -8,6 +8,7 @@ import { people as peopleCall } from '../people/api.js'
 import { editions as call } from '../editions/api.js'
 import { calendar } from '../../supabase/functions/_shared/calendar.ts'
 import { addDays, longDate, dayMonth, lagosToday } from '../../supabase/functions/_shared/terms.ts'
+import { TOPICS } from '../../supabase/functions/_shared/starters.ts'
 import { THEMES } from '../library/themes.js'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
@@ -136,8 +137,9 @@ function Topic({ t, headings, from, run }) {
 }
 const Votes = ({ g, run }) => { const [v, setV] = useState(g.votes ?? ''); return <Field label={g.name}><input className={s.input} inputMode="numeric" placeholder="Votes" value={v} onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={() => String(v) !== String(g.votes ?? '') && run('votes', { id: g.id, votes: v })} /></Field> }
 
+const asking = `Good evening, good people. I'm putting our next evening together and I'd rather we talk about what you actually care about.\n\nHere are a few to start us off: ${TOPICS.slice(0, 5).map(t => t[0].toLowerCase() + t.slice(1)).join('; ').replace('japa', 'Japa').replace('children in lagos', 'children in Lagos')}.\n\nWhich of these would you come out for, and what's missing? You can tell me here or tap it on your own page.`
 function Topics({ data, people, run, today }) {
-  const [words, setWords] = useState(''), [copied, setCopied] = useState(''), [edition, setEdition] = useState('')
+  const [message, setMessage] = useState(asking), [words, setWords] = useState(''), [copied, setCopied] = useState(''), [edition, setEdition] = useState('')
   const who = id => people.find(p => p.id === id)?.name, size = g => data.topics.filter(t => t.heading_id === g.id).length
   const used = new Set(data.editions.map(e => e.theme)), headings = [...data.headings].sort((a, b) => size(b) - size(a) || a.name.localeCompare(b.name))
   const loose = data.topics.filter(t => !t.heading_id), top = headings.filter(g => size(g) && !used.has(g.name)).slice(0, 3)
@@ -150,6 +152,9 @@ function Topics({ data, people, run, today }) {
     {headings.filter(size).map(g => <details key={g.id}><summary className={s.row} style={{ listStyle: 'none' }}><span className={s.name}>{g.name}</span><span className={s.gold}>{some(size(g), 'topic')}</span></summary><ul className={s.list} style={{ paddingLeft: 16 }}>{data.topics.filter(t => t.heading_id === g.id).map(row)}</ul></details>)}
     <div style={{ marginTop: 22 }}><Field label="Add one you've heard"><input className={s.input} value={words} onChange={e => setWords(e.target.value)} /></Field>
       <button className={s.second} disabled={!words.trim()} onClick={async () => { if (await run('topic_add', { words })) setWords('') }}>Add</button></div>
+    <h3 className={s.sec}>Ask the after-room</h3>
+    <Field label="Your message"><textarea className={s.input} rows={9} value={message} onChange={e => setMessage(e.target.value)} /></Field>
+    <button className={s.second} disabled={!message.trim()} onClick={() => share(message)}>Post on WhatsApp</button>
     {top.length > 1 && <><h3 className={s.sec}>The poll</h3>
       <p className={s.note}>Make a poll in the after-room and paste these in. Let people pick two.</p>
       {['What should our next evening be about?', ...top.map(g => g.name)].map((t, i) => <button key={t} className={s.row} onClick={() => copy(t)}><span>{t}</span><span className={s.gold}>{copied === t ? 'Copied' : 'Copy'}</span></button>)}

@@ -55,6 +55,8 @@ export async function saveEdition(s: Store, org: string, e: Row) {
     row[k] = Math.round(Number(e[k]))
     if (!Number.isFinite(row[k]) || row[k] < lo || row[k] > hi) throw new Oops(`Check ${name}.`)
   }
+  row.member_price_kobo = e.member_price_kobo ? Math.round(Number(e.member_price_kobo)) : null
+  if (row.member_price_kobo != null && !(row.member_price_kobo >= 100000 && row.member_price_kobo <= row.price_kobo)) throw new Oops("The members' price should be at least ₦1,000 and no more than the full price.")
   if (row.deposit_kobo > row.price_kobo) throw new Oops('The amount that reserves a seat is more than the price.')
   if (!(row.half_days >= row.move_days && row.move_days >= row.full_days)) throw new Oops('The deadlines are out of order: half comes first, then moving, then everything.')
   if (!e.id) { await s.add('editions', { ...row, organiser_id: org }); return { moved: 0 } }
@@ -103,13 +105,14 @@ async function moveTo(s: Store, b: Row, toEdition: string, env: Env) {
   const closed = await s.set('bookings', { id: b.id, status: b.status }, { status: 'moved' })
   if (!closed.length) throw new Oops('That has already been moved.')
   if (there) await s.set('bookings', { id: there.id }, { status: 'released' })
-  const fresh = await s.add('bookings', { ...termsOf(to), organiser_id: b.organiser_id, edition_id: to.id, person_id: b.person_id, status: 'reserved', started_at: env.now, moved_from: b.id, share: b.share })
+  const fresh = await s.add('bookings', { ...termsOf(to, await one(s, 'people', { id: b.person_id })), organiser_id: b.organiser_id, edition_id: to.id, person_id: b.person_id, status: 'reserved', started_at: env.now, moved_from: b.id, share: b.share })
   await s.set('payments', { booking_id: b.id, status: 'paid' }, { booking_id: fresh.id })
   if (!(await one(s, 'passes', { edition_id: to.id, person_id: b.person_id }))) await s.add('passes', { organiser_id: b.organiser_id, edition_id: to.id, person_id: b.person_id })
 }
 
 // What someone booked under stays theirs, whatever changes on the edition later
-const termsOf = (ed: Row) => ({ price_kobo: ed.price_kobo, deposit_kobo: ed.deposit_kobo, half_days: ed.half_days, move_days: ed.move_days, full_days: ed.full_days })
+const priceFor = (ed: Row, p: Row | null) => (p?.status === 'attended' && ed.member_price_kobo ? ed.member_price_kobo : ed.price_kobo)
+const termsOf = (ed: Row, p: Row | null) => ({ price_kobo: priceFor(ed, p), deposit_kobo: Math.min(ed.deposit_kobo, priceFor(ed, p)), half_days: ed.half_days, move_days: ed.move_days, full_days: ed.full_days })
 
 /* ─────────── The guest's own page ─────────── */
 async function me(s: Store, token: string) {
@@ -146,7 +149,7 @@ export async function guestView(s: Store, token: string, env: Env) {
   const from = pass?.invited_by ? await one(s, 'people', { id: pass.invited_by }) : null
   const reserved = booking?.status === 'reserved' ? booking : null
   const paid = reserved ? paidOn(await s.all('payments', { booking_id: reserved.id }), reserved.id) : 0
-  const terms = reserved || termsOf(ed)
+  const terms = reserved || termsOf(ed, p)
   const opens = opensOn(p, pass, ed)
   const later = coming.filter(e => e.date > ed.date)
   const given = p.status === 'attended' ? (await s.all('passes', { edition_id: ed.id, invited_by: p.id })) : []
@@ -158,7 +161,7 @@ export async function guestView(s: Store, token: string, env: Env) {
   const dl = deadlines(ed.date, terms as any)
   return {
     ...base,
-    edition: { id: ed.id, theme: ed.theme, about: ed.about, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, seats: ed.seats },
+    edition: { id: ed.id, theme: ed.theme, about: ed.about, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, guest_price: ed.price_kobo, seats: ed.seats },
     from: from ? { name: from.name, line: pass!.line } : null,
     opens: shut(opens, env.today) ? opens || 'soon' : null,
     full: !reserved && await seatsTaken(s, ed, env, p.id) >= ed.seats,
@@ -166,7 +169,7 @@ export async function guestView(s: Store, token: string, env: Env) {
     booking: reserved ? {
       paid, ...standing(reserved as any, paid, ed.date, env.today), answered: !!reserved.share, prepared: !!(reserved.topic || reserved.ask || reserved.prepared),
       topic: reserved.topic, ask: reserved.ask,
-      canMove: !reserved.moved_from && env.today <= dl.move && later.length > 0, canGive: env.today <= ed.date && !reserved.arrived_at,
+      canMove: !reserved.moved_from && env.today <= dl.move && later.length > 0, share: reserved.share, passLeft: Math.max(0, Math.max(ed.price_kobo, reserved.price_kobo) - paid), canGive: env.today <= ed.date && !reserved.arrived_at,
     } : null,
     give: p.status === 'attended' && !shut(opens, env.today) ? { left: Math.max(0, ed.guests_each - given.length), given: names } : null,
     next: list(later),
@@ -187,7 +190,7 @@ export async function startPayment(s: Store, b: Row, env: Env) {
   const email = text(b.email, 200).toLowerCase() || p.email
   if (!goodEmail(email)) throw new Oops('Add your email, so we can send your receipt.')
 
-  const terms = (reserved || termsOf(ed)) as any
+  const terms = (reserved || termsOf(ed, p)) as any
   const paid = reserved ? paidOn(await s.all('payments', { booking_id: reserved.id }), reserved.id) : 0
   const left = terms.price_kobo - paid, least = leastNow(terms, paid, ed.date, env.today), amount = Math.round(Number(b.amount_kobo))
   if (left <= 0) throw new Oops("You've paid for your seat in full.")
@@ -196,8 +199,8 @@ export async function startPayment(s: Store, b: Row, env: Env) {
 
   if (email !== p.email) await s.set('people', { id: p.id }, { email })
   let bk = booking
-  if (!bk) bk = await s.add('bookings', { ...termsOf(ed), organiser_id: p.organiser_id, edition_id: ed.id, person_id: p.id, status: 'started', started_at: env.now })
-  else if (!reserved) await s.set('bookings', { id: bk.id, status: 'started' }, { ...termsOf(ed), started_at: env.now })
+  if (!bk) bk = await s.add('bookings', { ...termsOf(ed, p), organiser_id: p.organiser_id, edition_id: ed.id, person_id: p.id, status: 'started', started_at: env.now })
+  else if (!reserved) await s.set('bookings', { id: bk.id, status: 'started' }, { ...termsOf(ed, p), started_at: env.now })
   const reference = 'n2e-' + env.code(20)
   await s.add('payments', { organiser_id: p.organiser_id, booking_id: bk.id, amount_kobo: amount, fee_kobo: cardFee(amount), reference, status: 'pending' })
   return { url: await env.pay.start({ email, amount: amount + cardFee(amount), reference, token: p.token }), reference }
@@ -312,7 +315,7 @@ export async function passOn(s: Store, a: Row, env: Env) {
   if (theirs?.status === 'reserved') throw new Oops('They already have a seat for this one.')
   if (who.no_invites) throw new Oops("We can't write to that person. Try someone else.")
   if (theirs) await s.set('bookings', { id: theirs.id }, { status: 'released' })
-  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, share: '', topic: '', ask: '', prepared: false, later_topic: '', mission: null })
+  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, ...(who.status !== 'attended' && b.price_kobo < ed.price_kobo ? { price_kobo: ed.price_kobo } : {}), share: '', topic: '', ask: '', prepared: false, later_topic: '', mission: null })
   if (!done.length) throw new Oops('That seat has already been passed on.')
   const pass = await one(s, 'passes', { edition_id: ed.id, person_id: who.id })
   if (pass) await s.set('passes', { id: pass.id }, { answer: '', later_id: null })

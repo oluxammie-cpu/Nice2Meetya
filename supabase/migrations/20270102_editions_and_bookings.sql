@@ -15,6 +15,7 @@ create table if not exists editions (
   venue           text not null default '',
   price_kobo      int  not null default 4500000 check (price_kobo > 0),
   deposit_kobo    int  not null default 1000000 check (deposit_kobo > 0 and deposit_kobo <= price_kobo),
+  member_price_kobo int check (member_price_kobo > 0),           -- empty: members pay the same as everyone
   seats           int  not null default 20 check (seats > 0),
   guests_each     int  not null default 1 check (guests_each >= 0),
   opens_members   date,

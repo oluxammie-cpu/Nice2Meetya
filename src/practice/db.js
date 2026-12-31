@@ -8,7 +8,7 @@ export const ORG = 'org'
 let n = 100
 const P = (id, name, status, work, area, extra = {}) => ({ id: 'p' + id, organiser_id: ORG, name, phone: '2348010000' + String(id).padStart(3, '0'), email: '', status, work, help: '', meet: '', area, came_through: '', note: '', attended: [], no_invites: false, asked_at: null, token: 'practice-page-' + name.split(' ')[0].toLowerCase(), ...extra })
 const terms = { price_kobo: 4500000, deposit_kobo: 1000000, half_days: 14, move_days: 7, full_days: 2 }
-const E = (id, theme, date, extra = {}) => ({ id, organiser_id: ORG, theme, about: '', stage: '', table_topics: [], kit: {}, item_no: 0, reveal: false, asking: null, run: STYLES.theme.run, notice: '', links: {}, timer_ends_at: null, stage_at: null, screen_key: 'practice-' + (theme || id).toLowerCase(), date, doors: '4pm', dinner: '7pm', venue: 'The Sojourner by Genesis, Ikeja GRA', ...terms, seats: 20, guests_each: 1, opens_members: null, opens_waitlist: null, status: 'open', ...extra })
+const E = (id, theme, date, extra = {}) => ({ id, organiser_id: ORG, theme, about: '', stage: '', table_topics: [], kit: {}, member_price_kobo: null, item_no: 0, reveal: false, asking: null, run: STYLES.theme.run, notice: '', links: {}, timer_ends_at: null, stage_at: null, screen_key: 'practice-' + (theme || id).toLowerCase(), date, doors: '4pm', dinner: '7pm', venue: 'The Sojourner by Genesis, Ikeja GRA', ...terms, seats: 20, guests_each: 1, opens_members: null, opens_waitlist: null, status: 'open', ...extra })
 
 export const T = {
   people: [
@@ -24,6 +24,7 @@ export const T = {
   editions: [
     E('e1', 'Momentum', '2027-03-28', { about: 'Moving is not the same as going somewhere.', links: { playlist: 'https://open.spotify.com/', afterroom: 'https://chat.whatsapp.com/' }, kit: { ...kitFor('Momentum'), notes: { doors: 'Playlist on, low. Introduce first-timers to someone who has been before.', dinner: 'Thank everyone for coming, then let them eat before you read the asks.' } }, table_topics: ['Money between friends', 'Starting again at forty', 'Raising children in Lagos'], guests_each: 2, opens_members: '2027-02-22', opens_waitlist: '2027-03-08' }),
     E('e2', '', '2027-06-12', { venue: '' }), E('e3', '', '2027-10-01'),
+    E('e4', 'The Reunion', '2027-12-28', { status: 'draft', guests_each: 2, price_kobo: 4500000, member_price_kobo: 2500000, run: STYLES.reunion.run }),
   ],
   passes: [
     { id: 'x1', organiser_id: ORG, edition_id: 'e1', person_id: 'p02', invited_by: null, line: '', answer: '', later_id: null, sent_at: '2027-02-22T09:00:00Z' },

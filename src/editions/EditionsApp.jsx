@@ -18,7 +18,7 @@ const BLANK = { theme: '', about: '', date: '', doors: '4pm', dinner: '7pm', ven
 
 /* ─────────── The date, the price and the rules ─────────── */
 const Num = ({ value, set, money }) => <input className={s.input} inputMode="numeric" value={money && value !== '' ? Number(value).toLocaleString('en-NG') : value} onChange={e => set(e.target.value.replace(/\D/g, '').slice(0, 9))} />
-const toForm = e => ({ ...e, price: String(e.price_kobo / 100), deposit: String(e.deposit_kobo / 100), opens_members: e.opens_members || '', opens_waitlist: e.opens_waitlist || '' })
+const toForm = e => ({ ...e, price: String(e.price_kobo / 100), deposit: String(e.deposit_kobo / 100), member: e.member_price_kobo ? String(e.member_price_kobo / 100) : '', opens_members: e.opens_members || '', opens_waitlist: e.opens_waitlist || '' })
 
 function Details({ ed, run, saved }) {
   const [f, setF] = useState(toForm(ed)), [own, setOwn] = useState(!!ed.theme && !THEMES.some(t => t.word === ed.theme))
@@ -27,8 +27,8 @@ function Details({ ed, run, saved }) {
   const d = ok ? deadlines(f.date, { half_days: +f.half_days, move_days: +f.move_days, full_days: +f.full_days }) : {}
   const rule = (label, k, date) => <Field label={`${label}, days before${date ? ` (${dayMonth(date)})` : ''}`}><Num value={f[k]} set={put(k)} /></Field>
   async function save() {
-    const { price, deposit, ...rest } = f
-    const r = await run('save_edition', { edition: { ...rest, price_kobo: price * 100, deposit_kobo: deposit * 100 } })
+    const { price, deposit, member, ...rest } = f
+    const r = await run('save_edition', { edition: { ...rest, price_kobo: price * 100, deposit_kobo: deposit * 100, member_price_kobo: member ? member * 100 : null } })
     if (r) saved(r)
   }
   return <>
@@ -50,6 +50,7 @@ function Details({ ed, run, saved }) {
       <Field label="Price, ₦"><Num money value={f.price} set={put('price')} /></Field>
       <Field label="Reserves a seat, ₦"><Num money value={f.deposit} set={put('deposit')} /></Field>
     </div>
+    <Field label="Members pay, ₦ (leave empty if it's the same)"><Num money value={f.member} set={put('member')} /></Field>
     {rule('At least half paid', 'half_days', d.half)}
     {rule('Last day to move their money', 'move_days', d.move)}
     {rule('Everything paid', 'full_days', d.full)}
@@ -84,6 +85,7 @@ function Bookings({ ed, data, people, run, today }) {
   return <>
     <p className={s.count}><span className={s.big}>{live.length}</span> of {ed.seats} seats reserved</p>
     {live.length > 0 && <p className={s.lead}>{naira(sum(x => x.b.paid))} paid, {naira(sum(x => x.now.left))} to come</p>}
+    {live.length > 0 && <p className={s.lead} style={{ marginTop: -14 }}>{live.filter(x => x.p.status === 'attended').length} have been before, {live.filter(x => x.p.status !== 'attended').length} new</p>}
     {said && <p className={s.ok} role="status">{said}</p>}
     <ul className={s.list}>
       {rows.map(x => {

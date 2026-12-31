@@ -4,7 +4,7 @@ import { waLink } from '../reg/api.js'
 import { PRACTICE } from '../lib/backend.js'
 import { mine } from '../editions/api.js'
 import { pageLink } from '../people/lib.js'
-import { Tonight, Met, Coffee, Suggest, Commitment } from './Evening.jsx'
+import { Tonight, Met, Coffee, Suggest, Sharing, Commitment } from './Evening.jsx'
 import { longDate, dayMonth, naira, cardFee, halfOf, lagosToday } from '../../supabase/functions/_shared/terms.ts'
 import s from './Me.module.css'
 
@@ -55,7 +55,7 @@ function Give({ v, act, back }) {
     <p className={s.body}>{v.give.left === 1 ? 'You can invite one person, so make it someone the rest of us should meet.' : `You can invite ${v.give.left} people, so make it those the rest of us should meet.`}</p>
     <Ask label="Their name"><input className={s.input} value={name} onChange={e => setName(e.target.value)} /></Ask>
     <Ask label="Their WhatsApp number"><input className={s.input} type="tel" value={phone} onChange={e => setPhone(e.target.value)} /></Ask>
-    <p className={s.body}>The seat is {naira(v.edition.price)}, dinner included. Do mention it to {who || 'them'}.</p>
+    <p className={s.body}>The seat is {naira(v.edition.guest_price)}, dinner included. Do mention it to {who || 'them'}.</p>
     <Ask label={`Tell ${who || 'them'} why. Start with one of these`}><select className={s.input} value={start} onChange={e => setStart(Number(e.target.value))}>{STARTS.map(([t], i) => <option key={t} value={i}>{t}</option>)}</select></Ask>
     <textarea className={s.input} aria-label="Finish the line in your own words" rows={3} maxLength={140} placeholder={STARTS[start][1]} value={rest} onChange={e => setRest(e.target.value)} />
     {rest.trim() && <><p className={s.label}>{who || 'They'} will see</p><div className={s.quoteBox}><p className={s.quote}>“{line}”</p></div></>}
@@ -111,7 +111,8 @@ function Change({ v, act, back }) {
       <button className={s.main} disabled={!to} onClick={() => act('move', { edition_id: to })}>Move my seat</button>
       <p className={s.or}>or give your seat to a friend</p>
     </>}
-    {!v.booking.canMove && <p className={s.body}>You can give your seat to a friend, with everything you've paid.{v.booking.left > 0 && ` There's ${naira(v.booking.left)} left to pay on it.`}</p>}
+    {!v.booking.canMove && <p className={s.body}>You can give your seat to a friend, with everything you've paid.</p>}
+    {v.booking.passLeft > 0 && <p className={s.body}>There would be {naira(v.booking.passLeft)} left for a new guest to pay on your seat.</p>}
     <Ask label="Their name"><input className={s.input} value={name} onChange={e => setName(e.target.value)} /></Ask>
     <Ask label="Their WhatsApp number"><input className={s.input} type="tel" value={phone} onChange={e => setPhone(e.target.value)} /></Ask>
     <button className={v.booking.canMove ? s.second : s.main} disabled={!name.trim() || !phone.trim()} onClick={() => act('pass_on', { name, phone })}>Give {name.trim().split(/\s+/)[0] || 'them'} my seat</button>
@@ -157,7 +158,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
   }
   const back = () => show('home')
 
-  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.promise && ['Your commitment', 'promise'], v.member && ['Suggest something to talk about', 'suggest']].filter(Boolean)
+  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.promise && ['Your commitment', 'promise'], v.sharing && ['What people can see about you', 'sharing'], v.member && ['Suggest something to talk about', 'suggest']].filter(Boolean)
   const More = () => links.length > 0 && <div className={s.dates}>{links.map(([t, to, n]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{n || '→'}</span></button>)}</div>
   const live = v?.tonight?.here && v.tonight.stage !== 'done'
   // Tables and the closing question appear without anyone having to reload
@@ -173,7 +174,8 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
     if (view === 'passed') return <Gave g={v.gave} passed back={back} />
     if (view === 'met' && v.met.length) return <Met v={v} act={act} back={back} />
     if (view === 'promise' && v.promise) return <Commitment v={v} act={act} token={token} back={back} />
-    if (view === 'suggest') return <Suggest act={act} back={back} />
+    if (view === 'sharing') return <Sharing v={v} act={act} back={back} />
+    if (view === 'suggest') return <Suggest v={v} act={act} back={back} />
     if (v.tonight && view !== 'pay') return <Tonight v={v} act={act} pay={() => show('pay')} busy={busy} token={token} />
     if (v.stopped) return <><h1 className={s.h1}>Understood, {v.first}.</h1><p className={s.body}>We won't send you any more invitations. If you change your mind, this page is still yours.</p><button className={s.plain} onClick={() => act('come_back')}>I've changed my mind</button></>
     if (!v.edition) return <><Coffee v={v} act={act} /><h1 className={s.h1}>We'll be in touch, {v.first}.</h1>

@@ -150,6 +150,15 @@ export async function eveningHost(s: Store, org: string, b: Row, env: Env) {
       else { await s.set('bookings', { id: bk.id }, { arrived_at: null, mission: null }); await s.drop('seats', { edition_id: ed.id, person_id: bk.person_id }) }
       return true
     }
+    case 'sat_at': { // someone sat elsewhere, or had left; what really happened is what people see afterwards
+      const ed = await mine(), round = b.round === 2 ? 2 : 1, no = Math.round(Number(b.table_no)), w = { edition_id: ed.id, round, person_id: b.person_id }
+      const bk = await one(s, 'bookings', { edition_id: ed.id, person_id: b.person_id, status: 'reserved' }), nos = new Set((await s.all('seats', { edition_id: ed.id, round })).map(x => x.table_no))
+      if (!bk?.arrived_at) throw new Oops("They haven't come in.")
+      if (no && !nos.has(no)) throw new Oops("There's no such table.")
+      await s.drop('seats', w)
+      if (no) await s.add('seats', { ...w, organiser_id: org, table_no: no })
+      return true
+    }
     case 'draw': { const ed = await mine(), round = b.round === 2 ? 2 : 1; await draw(s, ed, round); await to(ed, round === 2 ? 'topics' : 'tables'); return true }
     case 'stage': { const ed = await mine(); 
       if (!(b.stage in PARTS)) throw new Oops('Unknown action')
@@ -285,7 +294,8 @@ export async function extrasFor(s: Store, p: Row, env: Env) {
     coffee = { id: it.id, date: it.date, time: it.at_time, place: it.place, answer: c.answer, people: await Promise.all(others.map(async x => text((await one(s, 'people', { id: x.person_id }))?.name).split(/\s+/)[0])) }
   }
   const kept = (await s.all('promises', { person_id: p.id })).sort((a, b) => String(b.written_at).localeCompare(String(a.written_at)))[0]
-  return { met: await met(s, p), coffee, promise: kept ? { id: kept.id, lead: kept.lead, cipher: kept.cipher, iv: kept.iv, progress: kept.progress, written: String(kept.written_at).slice(0, 10) } : null }
+  const mine = (await s.all('bookings', { person_id: p.id })).filter(b => b.share).sort((a, b) => String(b.created_at || b.started_at).localeCompare(String(a.created_at || a.started_at)))
+  return { met: await met(s, p), sharing: mine[0]?.share || '', picked: (await s.all('topics', { person_id: p.id })).map(x => x.words), coffee, promise: kept ? { id: kept.id, lead: kept.lead, cipher: kept.cipher, iv: kept.iv, progress: kept.progress, written: String(kept.written_at).slice(0, 10) } : null }
 }
 
 export async function eveningGuest(s: Store, p: Row, a: Row, env: Env) {
@@ -338,6 +348,9 @@ export async function eveningGuest(s: Store, p: Row, a: Row, env: Env) {
       for (const id of chosen.length ? chosen : [null]) await s.add('wishes', { organiser_id: p.organiser_id, edition_id: t.ed.id, person_id: p.id, other_id: id })
       return true
     }
+    case 'sharing': // theirs to change at any time, for every evening they've been to
+      if (!['all', 'work', 'none'].includes(a.share)) throw new Oops('Choose what people can see.')
+      await s.set('bookings', { person_id: p.id }, { share: a.share }); return true
     case 'came_of_it': {
       if (!(await met(s, p)).some(m => m!.id === a.other_id)) throw new Oops("You can only do this for people you've sat with.")
       await s.drop('bonds', { person_id: p.id, other_id: a.other_id })
