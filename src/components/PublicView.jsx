@@ -22,6 +22,12 @@ const SAID = [
   { words: 'It was sooo refreshing, thanks for having me.', name: 'Abiola', work: 'Consultant Radiologist' },
   { words: 'It was so refreshing; thanks for having me.', name: 'Evelyn', work: 'Performance Products Sales' },
 ]
+// In their own words; only shortened, never reworded
+const SAID = [
+  ['I really did enjoy myself. Had a swell time, been ages I had this quality fun and experience.', 'Anaze', 'HR Manager'],
+  ['It was sooo refreshing, thanks for having me.', 'Abiola', 'Consultant Radiologist'],
+  ['It was very relaxing for me.', 'Evelyn', 'Performance Products Sales'],
+]
 const HOME = [
   "A friend you'd never have met at work",
   'A second opinion you can trust',
@@ -98,6 +104,10 @@ export default function PublicView() {
             <p>Come on your own if you like; we'll introduce you.</p>
           </div>
         </div>
+      </section>
+
+      <section className={styles.said} aria-label="From people who came">
+        {SAID.map(([words, name, work]) => <figure key={name}><blockquote>“{words}”</blockquote><figcaption><b>{name}</b>{work}</figcaption></figure>)}
       </section>
 
       <section className={styles.taste}>
