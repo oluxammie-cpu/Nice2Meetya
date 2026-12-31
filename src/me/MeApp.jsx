@@ -1,7 +1,7 @@
 // A guest's own page: the invitation, the seat, paying as it suits them, and what to know before the evening.
 import { useEffect, useRef, useState } from 'react'
 import { waLink } from '../lib/wa.js'
-import { PRACTICE } from '../lib/backend.js'
+import { PRACTICE, PRETEND, REHEARSAL, invoke } from '../lib/backend.js'
 import { mine } from '../editions/api.js'
 import { pageLink } from '../people/lib.js'
 import { Tonight, Met, Coffee, Suggest, Sharing, Commitment } from './Evening.jsx'
@@ -70,7 +70,7 @@ function Gave({ g, passed, back }) {
     <h1 className={s.h1}>{passed ? `Your seat is ${g.name}'s now.` : `${g.name} has a seat.`}</h1>
     {g.token ? <>
       <p className={s.body}>Send {g.name} the link yourself; it means more coming from you.</p>
-      <a className={s.main} href={PRACTICE ? undefined : waLink(words, g.phone)} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+      <a className={s.main} href={PRETEND ? undefined : waLink(words, g.phone)} target="_blank" rel="noreferrer">Send on WhatsApp</a>
     </> : <p className={s.body}>{g.name} is already on our list, so we'll send them the link.</p>}
     <button className={s.plain} onClick={back}>Back to my page</button>
   </>
@@ -170,6 +170,10 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
   async function pay(amount, email) {
     setBusy(true); setErr('')
     try {
+      if (REHEARSAL) {
+        await invoke('practice', { action: 'pay', token, edition_id: v.edition.id, amount_kobo: amount, email })
+        setV(await mine(token, 'load')); show('home', 'Thank you, your payment is in.'); setBusy(false); return
+      }
       const r = await mine(token, 'pay', { amount_kobo: amount, email })
       if (!PRACTICE) { window.location.assign(r.url); return }
       const done = await mine(token, 'check', { reference: r.reference })

@@ -1,7 +1,7 @@
 // The guest's phone on the night, and the people they have met
 import { useEffect, useState } from 'react'
 import { waLink } from '../lib/wa.js'
-import { PRACTICE } from '../lib/backend.js'
+import { PRETEND } from '../lib/backend.js'
 import { longDate, naira } from '../../supabase/functions/_shared/terms.ts'
 import { lock, unlock, keepKey, findKey } from '../lib/lock.js'
 import { pageLink } from '../people/lib.js'
@@ -39,7 +39,7 @@ export function Commitment({ v, act, token, writing, back }) {
   if (!fresh) return null
   return <><h1 className={s.h2}>{p.lead || 'Your commitment'}</h1>
     {open ? <p className={s.question}>{open}</p> : <p className={s.body}>This phone doesn't have your key. Open the private link you sent yourself on WhatsApp.</p>}
-    {open && writing && <><p className={s.body}>Send yourself the key now. It's the only way to open this on another phone, and nobody else has it.</p><a className={s.main} href={PRACTICE ? undefined : waLink(`My Nice2Meetya! commitment. Private link, keep it: ${pageLink(token)}#k=${key}`)} target="_blank" rel="noreferrer">Send it to myself on WhatsApp</a></>}
+    {open && writing && <><p className={s.body}>Send yourself the key now. It's the only way to open this on another phone, and nobody else has it.</p><a className={s.main} href={PRETEND ? undefined : waLink(`My Nice2Meetya! commitment. Private link, keep it: ${pageLink(token)}#k=${key}`)} target="_blank" rel="noreferrer">Send it to myself on WhatsApp</a></>}
     {!writing && <><label className={s.f}><span>How is it going? Only you see this</span><select className={s.input} value={p.progress || ''} onChange={e => act('progress', { id: p.id, progress: e.target.value }, 'stay')}><option value="" disabled>Choose one</option>{['Not started', 'Slow going', 'Moving', 'On track', 'Nearly there'].map((t, i) => <option key={t} value={i + 1}>{t}</option>)}</select></label><button className={s.plain} onClick={back}>Back to my page</button></>}</>
 }
 
@@ -56,7 +56,7 @@ export function Tonight({ v, act, pay, busy, token }) {
     <h1 className={s.h1}>Thank you for coming, {v.first}.</h1>
     <p className={s.body}>Stay as long as you like. The people you sat with will be on this page after tonight.</p>
     {v.next[0] && <p className={s.body}>The next one is on {longDate(v.next[0].date)}{v.next[0].theme && `: ${v.next[0].theme}`}. Do keep the day.</p>}
-    {t.afterroom && <a className={s.main} href={PRACTICE ? undefined : t.afterroom} target="_blank" rel="noreferrer">Join the after-room on WhatsApp</a>}</> : <>
+    {t.afterroom && <a className={s.main} href={PRETEND ? undefined : t.afterroom} target="_blank" rel="noreferrer">Join the after-room on WhatsApp</a>}</> : <>
     {notice}
     <h1 className={s.h2}>Who would you have liked more time with?</h1>
     <p className={s.body}>Choose up to three. We won't tell anyone who you chose; it helps us put you together again.</p>
@@ -98,7 +98,7 @@ export function Met({ v, act, back }) {
       {v.met.filter(p => p.date === date).map(p => <div key={p.id}>
         <button className={s.met} aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? '' : p.id)}><span><b>{p.name}</b>{p.work}</span>{p.what && <em>{WHAT.find(w => w[0] === p.what)[1]}</em>}</button>
         {open === p.id && <div className={s.metOpen}>
-          {p.phone && <a className={s.main} href={PRACTICE ? undefined : waLink(`Hi ${p.name.split(' ')[0]}, it's ${v.first} from Nice2Meetya!`, p.phone)} target="_blank" rel="noreferrer">Say hello on WhatsApp</a>}
+          {p.phone && <a className={s.main} href={PRETEND ? undefined : waLink(`Hi ${p.name.split(' ')[0]}, it's ${v.first} from Nice2Meetya!`, p.phone)} target="_blank" rel="noreferrer">Say hello on WhatsApp</a>}
           <label className={s.f}><span>What has come of it?</span><select className={s.input} value={p.what} onChange={e => act('came_of_it', { other_id: p.id, what: e.target.value }, 'stay')}>{WHAT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
           <p className={s.body}>Only you can see this. We see totals, never names.</p></div>}
       </div>)}</section>)}

@@ -1,5 +1,8 @@
 // Sam's themes, one word each that people already struggle with: what each is about, its This or That pairs and its questions.
 // Choosing one fills in an evening; everything can be changed there afterwards.
+import { LOYALTY, SPIES, kitOf } from './kit.js'
+export { SPIES }
+
 const ENOUGH = [
   { title: 'The Quiet Win', brief: "Find one person who has quietly achieved something they've never announced publicly. Find out what it is and why they kept it to themselves. The best things are rarely the loudest." },
   { title: 'The Plot Twist', brief: "Find one person whose current life looks nothing like what they planned 10 years ago. Find out what changed, and whether they'd go back. The best discoveries come through listening, not asking." },
@@ -7,31 +10,9 @@ const ENOUGH = [
   { title: 'The Point of No Return', brief: 'Find one person who changed direction completely and never looked back. Find out what the moment of decision felt like. Was it clarity or was it fear?' },
   { title: 'The Full Tank', brief: "Find one person who has everything they said they wanted, and find out if it's enough. Don't ask them directly. Just listen carefully when they talk about what's next." },
 ]
-// These suit any theme
-export const SPIES = [
-  { title: 'The Untold Story', brief: "Discover something about one person tonight that they have never posted on social media and probably never will. Don't ask directly; let it come up naturally." },
-  { title: 'The Plot Twist', brief: 'Find one person whose current life looks nothing like what they planned 10 years ago. Find out what changed. The best discoveries come through listening, not asking.' },
-  { title: 'The Best Mistake', brief: "Discover one person's best mistake: the thing that went wrong and turned out to be exactly right. People love talking about this. Give them the space." },
-]
 export const KINDS = { openers: 'To open', deep: 'To go deeper', perspective: 'To see it differently', reflective: 'To reflect', closing: 'To close' }
 export const THEMES = [
-  {
-    word: "Loyalty", about: "Who do you owe, and until when?", one: "Who has your loyalty, in one word?",
-    pairs: [["Blood","Chosen"],["Stay","Leave"],["Keep the peace","Keep your word"],["Tell them","Protect them"],["Forgive","Remember"],["The person","The place"],["Say it to their face","Say it to nobody"]],
-    ask: "Have you ever stayed somewhere longer than you should have because you felt you owed someone?",
-    spies: [
-      { title: "The Long Stayer", brief: "Find someone who stayed in a job, a friendship or a city longer than they should have. Find out what kept them there. Don't ask straight out; let it come up." },
-      { title: "Day One", brief: "Find the person in this room with the oldest friendship. Find out what nearly ended it." },
-      { title: "The Unpaid Debt", brief: "Find someone who still feels they owe a person who has long forgotten. Find out what that person did for them." },
-    ],
-    prompts: {
-      openers: ["Who has been in your corner the longest, and how did they get there?","What brand, shop or artisan have you refused to leave, even when they annoy you?","Who would you still pick up for at 2 a.m.?"],
-      deep: ["Have you ever stayed somewhere longer than you should have because you felt you owed someone?","Who did you have to disappoint to do what was right for you?","When did somebody's loyalty to you cost them something?"],
-      perspective: ["Should family get a chance that a friend wouldn't?","Does an employer deserve loyalty, or only good work?","If your friend is wrong in public, do you back them there and correct them later?"],
-      reflective: ["Who are you loyal to out of habit?","Is there someone who thinks you left them, when you only outgrew the place?"],
-      closing: ["Who deserves a call from you this week, just to say thank you?"],
-    },
-  },
+  LOYALTY,
   {
     word: "Belonging", about: "What did you give up to fit in?", one: "Where do you feel most at home?",
     pairs: [["Fit in","Stand out"],["Roots","Wings"],["Be understood","Be yourself"],["Go back","Go further"],["Keep it as it was","Make it yours"],["Rooted","Adaptable"],["Your own people","New people"]],
@@ -304,7 +285,7 @@ export const THEMES = [
     },
   },
 ]
-export const kitFor = word => { const t = THEMES.find(x => x.word === word); return t && { first: t.prompts.openers[0], second: t.prompts.deep[0], word: t.one || '', pairs: t.pairs, spies: word === 'Enough' ? ENOUGH : t.spies || SPIES } }
+export const kitFor = word => { const t = THEMES.find(x => x.word === word); return t && kitOf(word === 'Enough' ? { ...t, spies: ENOUGH } : t) }
 // What the Reunion asks, year after year. The moments are chosen fresh each December.
 export const REUNION = {
   word: 'Your year in one word', toast: "To someone in this room, or a win from your year", promise: 'By next December, I will have…',

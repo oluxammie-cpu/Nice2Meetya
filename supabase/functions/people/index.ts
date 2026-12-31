@@ -119,11 +119,11 @@ Deno.serve(async req => {
         for (const p of people) {
           const words = body.split('{first name}').join(firstName(p.name)).split('{their link}').join(`${SITE}/me/${p.token}`)
           try {
-            await sendEmail(p.email, subject.split('{first name}').join(firstName(p.name)), asEmail(words), words, me.name)
+            if (!me.practice) await sendEmail(p.email, subject.split('{first name}').join(firstName(p.name)), asEmail(words), words, me.name)
             sent.push(p.id)
             await db.from('message_sends').insert({ organiser_id: me.org, person_id: p.id, title: subject, body: words, channel: 'email', sent_by: me.name })
           } catch (e) { console.error('email', p.id, (e as Error).message); failed.push(p.id) }
-          await new Promise(r => setTimeout(r, 550)) // stay under the email service's limit
+          if (!me.practice) await new Promise(r => setTimeout(r, 550)) // stay under the email service's limit
         }
         return json({ sent, failed })
       }

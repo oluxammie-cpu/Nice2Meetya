@@ -1,7 +1,7 @@
 // Pieces the host pages share
 import { useState } from 'react'
 import { waLink } from '../lib/wa.js'
-import { PRACTICE } from '../lib/backend.js'
+import { PRETEND, HOST } from '../lib/backend.js'
 import { first } from '../people/lib.js'
 import s from '../people/People.module.css'
 
@@ -20,7 +20,7 @@ export function Sure({ className, children, ask, yes, onYes, disabled }) {
 }
 
 export function openWhatsApp(words, phone) {
-  if (!PRACTICE) window.open(waLink(words, phone), '_blank', 'noopener') // practice people have no real numbers
+  if (!PRETEND) window.open(waLink(words, phone), '_blank', 'noopener') // practice people have no real numbers
 }
 
 // Going through WhatsApp, one person at a time. The list is fixed when it starts.
@@ -40,8 +40,9 @@ export function SendQueue({ people, words, sent, done }) {
 }
 
 const PLACES = [['calendar', 'Calendar'], ['people', 'People'], ['themes', 'Themes'], ['editions', 'Editions'], ['afterroom', 'After-room']] // the order the work happens in
-export const goTo = (nav, place, id = '', tab = '') => (nav ? nav(place, id, tab) : window.location.assign(place ? `/host/${place}${id ? `?open=${id}&tab=${tab}` : ''}` : '/host'))
+export const goTo = (nav, place, id = '', tab = '') => (nav ? nav(place, id, tab) : window.location.assign(place ? `${HOST}/${place}${id ? `?open=${id}&tab=${tab}` : ''}` : HOST))
 export const HostNav = ({ at, nav }) => <header className={s.strip}>
-  <a className={s.house} href="/host" onClick={nav && (e => { e.preventDefault(); nav('calendar') })}>NICE2<span>MEETYA!</span></a>
-  <nav aria-label="Host pages">{PLACES.map(([k, label]) => <a key={k} href={`/host/${k}`} className={k === at ? s.at : ''} aria-current={k === at ? 'page' : undefined} onClick={nav && (e => { e.preventDefault(); nav(k) })}>{label}</a>)}</nav>
+  {!PRETEND && <a className={s.practise} href="/practice">Practice</a>}
+  <a className={s.house} href={HOST} onClick={nav && (e => { e.preventDefault(); nav('calendar') })}>NICE2<span>MEETYA!</span></a>
+  <nav aria-label="Host pages">{PLACES.map(([k, label]) => <a key={k} href={`${HOST}/${k}`} className={k === at ? s.at : ''} aria-current={k === at ? 'page' : undefined} onClick={nav && (e => { e.preventDefault(); nav(k) })}>{label}</a>)}</nav>
 </header>

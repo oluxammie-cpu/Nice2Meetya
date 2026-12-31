@@ -1,7 +1,7 @@
 // The host's year: the calendar, the after-room and themes
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
-import { PRACTICE } from '../lib/backend.js'
+import { PRETEND } from '../lib/backend.js'
 import { Login } from '../reg/HostReg.jsx'
 import { Field, Sure, HostNav, goTo, some } from '../host/ui.jsx'
 import { people as peopleCall } from '../people/api.js'
@@ -81,14 +81,14 @@ function Calendar({ data, run, nav, today }) {
     <h3 className={s.sec}>{day ? longDate(day) : month === today.slice(0, 7) ? 'Coming up' : monthName(month)}</h3>
     {shown.length ? items(shown) : <p className={s.empty}>Nothing here.</p>}
     <button className={s.second} style={{ marginTop: 20 }} onClick={() => { setDate(day || today); setAdding(true) }}>Add something</button>
-    {!PRACTICE && <p className={s.foot}><a href="/host/ix">The 2026 Reunion</a><button onClick={() => supabase.auth.signOut().then(() => window.location.assign('/host'))}>Sign out</button></p>}
+    {!PRETEND && <p className={s.foot}><a href="/host/ix">The 2026 Reunion</a><button onClick={() => supabase.auth.signOut().then(() => window.location.assign('/host'))}>Sign out</button></p>}
   </>
 }
 export const CalendarApp = ({ nav, today = lagosToday() }) => <Shell at="calendar" nav={nav}>{p => <Calendar {...p} nav={nav} today={today} />}</Shell>
 
 /* ─────────── The after-room ─────────── */
 const KIND = { question: 'A question', member: 'Meet a member', help: 'Who can help?', together: 'Something to do together' }
-const share = body => { if (!PRACTICE) window.open(`https://wa.me/?text=${encodeURIComponent(body)}`, '_blank', 'noopener') }
+const share = body => { if (!PRETEND) window.open(`https://wa.me/?text=${encodeURIComponent(body)}`, '_blank', 'noopener') }
 const meet = p => `Meet ${p.name}.\n\n${p.work ? `Work: ${p.work}\n` : ''}${p.help ? `Come to them for: ${p.help}\n` : ''}${p.meet ? `Would love to meet: ${p.meet}\n` : ''}\nIf you've sat at a table with ${p.name.split(' ')[0]}, tell us one thing you remember about them.`
 
 function Post({ p, people, run, today }) {

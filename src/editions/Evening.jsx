@@ -33,13 +33,18 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
   const site = PRACTICE ? 'maisondeslesnobles.com' : window.location.host
   const screen = <><button className={s.second} onClick={() => open('screen')}>Open the TV screen</button><p className={s.meta} style={{ textAlign: 'center', margin: '8px 0 18px' }}>{site}/room/{ed.screen_key}</p></>
 
-  if (!ed.stage) return <>
-    <Prepare ed={ed} act={act} said={booked.filter(b => b.topic).map(b => [person(b.person_id).name, b.topic])} last={[...data.editions].reverse().find(e => e.id !== ed.id && Object.keys(e.links || {}).length)?.links || {}} />
-    <h3 className={s.sec}>On the day</h3>
-    {screen}
-    <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => act('stage', { stage: 'doors' })}>Open the doors</Sure>
-    {!booked.length && <p className={s.empty}>No one has reserved yet.</p>}
-  </>
+  if (!ed.stage) {
+    // Today, the doors come first; on any other day it's the preparation
+    const today = ed.date === new Date(now + 3600e3).toISOString().slice(0, 10)
+    const prepare = <Prepare ed={ed} act={act} said={booked.filter(b => b.topic).map(b => [person(b.person_id).name, b.topic])} last={[...data.editions].reverse().find(e => e.id !== ed.id && Object.keys(e.links || {}).length)?.links || {}} />
+    const doors = <>
+      <h3 className={s.sec}>{today ? 'Today' : 'On the day'}</h3>
+      {screen}
+      <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => act('stage', { stage: 'doors' })}>Open the doors</Sure>
+      {!booked.length && <p className={s.empty}>No one has reserved yet.</p>}
+    </>
+    return today ? <>{doors}<h3 className={s.sec}>What you prepared</h3>{prepare}</> : <>{prepare}{doors}</>
+  }
   if (ed.stage === 'done') return <><p className={s.count}><span className={s.big}>{here.length}</span> came</p><p className={s.note}>That's a wrap. Everyone who came is now a member, and can see the people they sat with.</p>{done && <button className={s.main} onClick={done}>Thank them</button>}</>
 
   // One button moves the evening on. It skips anything that was never filled in.

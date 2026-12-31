@@ -1,0 +1,13 @@
+.bar { background: #f2ead6; color: #1a1710; padding: 12px 24px; font-family: 'DM Sans', sans-serif; }
+.bar > div { max-width: 620px; margin: 0 auto; }
+.bar p { font-size: 15px; line-height: 1.45; } .bar b { font-weight: 500; }
+.bar nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.bar button, .bar nav a { background: none; border: none; color: #1a1710; font: inherit; font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; display: inline-flex; align-items: center; padding: 0; cursor: pointer; }
+.bar button:disabled { opacity: .55; cursor: default; }
+.bar :focus-visible { outline: 2px solid #6b5a26; outline-offset: 3px; }
+.join { margin-top: 14px; } .join label span { display: block; font-size: 15px; margin-bottom: 6px; }
+.join select { width: 100%; font: inherit; font-size: 16px; color: #1a1710; background: #fff; border: 1px solid #b9ab86; border-radius: 6px; padding: 12px 8px; }
+.join a { color: inherit; }
+.qr { width: 210px; margin: 16px auto; background: #fff; border-radius: 12px; padding: 8px; } .qr svg { display: block; width: 100%; height: auto; }
+.join > p { text-align: center; } .join > button { width: 100%; justify-content: center; }
+.again { margin-top: 10px; }

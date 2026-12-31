@@ -1,5 +1,6 @@
 .strip { margin: -10px 0 22px; }
 .house { display: inline-block; font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: .05em; color: #fff; text-decoration: none; padding: 8px 0; } .house span { color: var(--gold); }
+.practise { float: right; color: var(--gold); font-size: 15px; text-decoration: none; padding: 12px 0; }
 .strip nav { display: flex; justify-content: space-between; gap: 14px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid #242424; border-bottom: 1px solid #242424; } .strip nav::-webkit-scrollbar { display: none; }
 .strip nav a { color: #a8a8a8; font-size: 15px; text-decoration: none; white-space: nowrap; padding: 15px 0; } .strip nav .at { color: var(--gold); box-shadow: inset 0 -2px var(--gold); }
 .strip a:focus-visible { outline: 2px solid var(--gold-light); outline-offset: -2px; }

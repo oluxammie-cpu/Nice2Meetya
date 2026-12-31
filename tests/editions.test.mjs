@@ -10,7 +10,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table hosts(email text primary key, name text not null, created_at timestamptz default now()); insert into hosts values ('sam@x','Sam');`)
 await db.exec(mig('20261104000000_edition_registration.sql'))
 await db.exec(`insert into alumni(name,phone) values ('Bayo Martins','2348010000001'),('Kemi Lawal','2348010000002')`)
-for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql']) await db.exec(mig(f))
+for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql', '20270106_practice.sql', '20270106_practice.sql']) await db.exec(mig(f))
 
 const fix = r => { for (const k in r) if (r[k] instanceof Date) r[k] = k === 'date' || k.startsWith('opens_') ? r[k].toISOString().slice(0, 10) : r[k].toISOString(); return r }
 const cond = (w, n = 0) => Object.keys(w).map((k, i) => `"${k}"=$${i + 1 + n}`).join(' and ') || 'true'
@@ -269,6 +269,36 @@ test('personal links are short, start with the first name and never repeat', asy
   const p = await store.add('people', { organiser_id: org, name: 'Ngozi Test', phone: '2348099990001', status: 'attended' }); assert.match(p.token, /^ngozi-/); assert.equal((await go(p, 'load')).first, 'Ngozi')
 })
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
+
+/* ─────────── Practice ─────────── */
+const pOut = await build({ entryPoints: ['supabase/functions/_shared/practice.ts'], bundle: true, format: 'esm', write: false })
+const X = await import('data:text/javascript;base64,' + Buffer.from(pOut.outputFiles[0].text).toString('base64'))
+const space = async email => { const id = (await store.add('organisers', { name: 'Practice: ' + email, practice_for: email })).id; await X.fillPractice(async (t, rows) => { for (const r of rows) await store.add(t, r) }, id, env); return id }
+test('a practice evening runs from the doors to the after page by itself', async () => {
+  env.today = '2027-04-05'; const real = JSON.stringify([(await store.all('people', { organiser_id: org })).length, (await store.all('editions', { organiser_id: org })).length, (await store.all('bookings', { organiser_id: org })).length])
+  const id = await space('a@x'), h = b => C.hostAction(store, id, b, env), view = await X.practiceView(store, id, env), ed = view.edition_id, run = async (action, x = {}) => h({ action, edition_id: ed, ...x }), wait = async n => { for (let i = 0; i < n; i++) await X.stir(store, id, env) }
+  assert.deepEqual(view.you.map(y => y.name), ['Bayo Martins', 'Kemi Lawal', 'Tolu Bankole'])
+  await wait(3); assert.equal((await store.all('bookings', { edition_id: ed })).filter(b => b.arrived_at).length, 0, 'nobody comes before the doors open')
+  await run('stage', { stage: 'doors' }); await wait(12)
+  const here = async () => (await store.all('bookings', { edition_id: ed })).filter(b => b.arrived_at).length
+  assert.equal(await here(), 10); const [b, k] = await Promise.all(view.you.slice(0, 2).map(y => C.guestAction(store, { action: 'here', token: y.token }, env))); assert.equal(b.tonight.here, true); assert.equal(k.tonight.here, true); assert.equal(await here(), 12)
+  await run('missions'); await run('draw', { round: 1 }); await wait(2); assert.equal(await here(), 13, 'the late one takes a seat'); assert.equal((await store.all('seats', { edition_id: ed, round: 1 })).length, 13)
+  await run('draw', { round: 2 }); await run('stage', { stage: 'pairs' }); await wait(8); let o = await h({ action: 'overview' }); assert.equal(o.live.count, 11); assert.equal(o.live.split[0] + o.live.split[1], 11)
+  await run('ask_room', { q: 'One word?', options: [] }); await wait(8); o = await h({ action: 'overview' }); assert.equal(o.live.words.reduce((t, w) => t + w[1], 0), 11)
+  await run('stage', { stage: 'closing' }); await wait(8); o = await h({ action: 'overview' }); assert.equal(o.answered[ed], 11)
+  await run('end'); await wait(2); const met = await C.guestAction(store, { action: 'load', token: view.you[0].token }, env); assert.ok(met.met.length > 2)
+  await run('coffee_suggest'); assert.equal(JSON.stringify([(await store.all('people', { organiser_id: org })).length, (await store.all('editions', { organiser_id: org })).length, (await store.all('bookings', { organiser_id: org })).length]), real, 'the real list is untouched')
+})
+test('practice payments are pretend, and a real one is refused before Paystack', async () => {
+  const id = await space('b@x'), tolu = (await X.practiceView(store, id, env)).you[2], v = await C.guestAction(store, { action: 'load', token: tolu.token }, env), before = Object.keys(paidAt).length
+  assert.equal(v.booking, null); assert.equal(v.from.name, 'Bayo Martins'); assert.equal(v.least, 1000000)
+  await assert.rejects(C.guestAction(store, { action: 'pay', token: tolu.token, amount_kobo: 1e6, email: 't@x.com' }, env), /No real payments/); assert.equal(Object.keys(paidAt).length, before)
+  await X.pretendPay(store, { token: tolu.token, edition_id: v.edition.id, amount_kobo: 1e6, email: 't@x.com' }, env); const w = await C.guestAction(store, { action: 'load', token: tolu.token }, env); assert.equal(w.booking.paid, 1000000); assert.equal(w.booking.left, 3500000)
+  await no(() => X.pretendPay(store, { token: tolu.token, edition_id: v.edition.id, amount_kobo: 9e6 }, env), /left to pay/)
+  const real = await who('Ngozi Test'); await no(() => X.pretendPay(store, { token: real.token, edition_id: easter.id, amount_kobo: 1e6 }, env), /one of ours/); await no(() => X.pretendPay(store, { token: tolu.token, edition_id: easter.id, amount_kobo: 1e6 }, env), /one of ours/)
+  assert.match((await store.add('people', { organiser_id: id, name: 'Added Later', phone: '2347000000999' })).token, /^practice-added-/)
+  env.today = '2027-04-08'; await X.practiceView(store, id, env); assert.ok((await store.all('editions', { organiser_id: id })).some(e => e.date === '2027-04-08'), 'the evening is still tonight on another day')
+})
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }
 process.exit(failed ? 1 : 0)
