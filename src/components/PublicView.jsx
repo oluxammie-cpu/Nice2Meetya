@@ -127,7 +127,7 @@ export default function PublicView() {
       <section className={styles.section}>
         <h2 className={styles.flowHeading}>Good to know</h2>
         <dl className={styles.know}>
-          <div><dt>Getting in</dt><dd>If you know someone who has been, ask them to invite you. If you don't, ask us for a seat and Sam will call you for a quick chat.</dd></div>
+          <div><dt>Getting in</dt><dd>If a friend of yours has attended before, ask them to invite you. If not, ask us for a seat and the convener will call you for a quick chat.</dd></div>
           <div><dt>The next evening</dt><dd>{next ? `${longDate(next.date)}${next.theme ? `. The theme is ${next.theme}` : ''}.` : "Ask for a seat and we'll let you know before seats open."}</dd></div>
           <div><dt>Dinner</dt><dd>It's included, and you'll see the menu before you pay.</dd></div>
           <div><dt>The price</dt><dd>It's on your invitation, and you don't have to pay it all at once.</dd></div>

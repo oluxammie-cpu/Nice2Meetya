@@ -15,14 +15,14 @@ export default function JoinApp() {
   }
   return <main className={s.page}><div className={s.col}>
     <p className={s.brand}>NICE2<span>MEETYA!</span></p>
-    {sent ? <><h1 className={s.h1}>Thank you, {first}.</h1><p className={s.body}>{been ? 'Sam will send your page on WhatsApp.' : 'Sam will message you on WhatsApp to find a good time for a quick call.'}</p></>
+    {sent ? <><h1 className={s.h1}>Thank you, {first}.</h1><p className={s.body}>{been ? "We'll send your page to you on WhatsApp." : 'The convener will message you on WhatsApp to find a good time for a quick call.'}</p></>
       : <form onSubmit={send}>
-        <h1 className={s.h2}>{been == null ? 'Been with us before?' : been ? 'Good to have you back.' : "Let's get you a seat."}</h1>
+        <h1 className={s.h2}>{been == null ? 'Have you attended before?' : been ? 'Good to have you back.' : "Let's get you a seat."}</h1>
         {been == null && <div className={s.two}>
-          <button type="button" onClick={() => setBeen(true)}><b>I've been before</b>Get your own page and seat.</button>
-          <button type="button" onClick={() => setBeen(false)}><b>It's my first time</b>We'd love to meet you.</button></div>}
+          <button type="button" onClick={() => setBeen(true)}><b>Yes, I have</b>We'll send you your own page.</button>
+          <button type="button" onClick={() => setBeen(false)}><b>No, it's my first time</b>We'd love to meet you.</button></div>}
         {been != null && <>
-        <p className={s.body}>{been ? "Use the number you came with last time and Sam will send your page." : 'We keep the room small, so Sam, who hosts, speaks to everyone before their first evening.'}</p>
+        <p className={s.body}>{been ? "Use the same number as last time and we'll send your page to you." : 'We keep the room small, so the convener speaks to everyone before their first evening.'}</p>
         <Ask label="Your name"><input className={s.input} autoComplete="name" value={f.name} onChange={up('name')} /></Ask>
         <Ask label="Your WhatsApp number"><input className={s.input} type="tel" autoComplete="tel" value={f.phone} onChange={up('phone')} /></Ask>
         {!been && <><Long label="What do you do?" value={f.work} onChange={up('work')} />
