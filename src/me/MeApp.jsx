@@ -120,7 +120,7 @@ function Change({ v, act, back }) {
     <h1 className={s.h2}>These things happen, {v.first}.</h1>
     {v.booking.canMove && <>
       <p className={s.body}>You can move the {naira(v.booking.paid)} you've paid to a later edition. You can do this once, on or before {longDate(v.deadlines.move)}.</p>
-      <Ask label="Move it to"><select className={s.input} value={to} onChange={e => setTo(e.target.value)}><option value="">Choose a date</option>{v.next.map(e => <option key={e.id} value={e.id}>{longDate(e.date)}</option>)}</select></Ask>
+      <Ask label="Move it to"><select className={s.input} value={to} onChange={e => setTo(e.target.value)}><option value="">Choose a date</option>{v.next.map(e => <option key={e.id} value={e.id}>{longDate(e.date)}{e.venue ? `, ${e.venue}` : ''}</option>)}</select></Ask>
       <button className={s.main} disabled={!to} onClick={() => act('move', { edition_id: to })}>Move my seat</button>
       <p className={s.or}>or give your seat to a friend</p>
     </>}

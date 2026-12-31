@@ -15,6 +15,7 @@ export function calendar(d: Row) {
       { key: `topics:${e.id}`, date: topics, title: `Ask members for topics for ${by}`, kind: 'task', go: ['topics'], until: e.date },
       { key: `poll:${e.id}`, date: poll, title: `Post the topic poll for ${by}`, kind: 'task', go: ['topics'], until: e.date })
     add('theme', theme, `Announce the theme and date for ${by}`, 'details')
+    if (!e.venue) add('venue', addDays(e.opens_members || addDays(e.date, -34), -14), `Settle the venue: ${n}`, 'details')
     add('members', e.opens_members, `Send members their invitations: ${n}`, 'invitations')
     add('waitlist', e.opens_waitlist, `Invite the waitlist: ${n}`, 'invitations')
     add('nudge', addDays(dl.half, -3), `Remind those yet to pay half: ${n}`)

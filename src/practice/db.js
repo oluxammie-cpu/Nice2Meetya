@@ -23,7 +23,7 @@ export const T = {
   ],
   editions: [
     E('e1', 'Momentum', '2027-03-28', { about: 'Moving is not the same as going somewhere.', links: { playlist: 'https://open.spotify.com/', afterroom: 'https://chat.whatsapp.com/' }, kit: { ...kitFor('Momentum'), notes: { doors: 'Playlist on, low. Introduce first-timers to someone who has been before.', dinner: 'Thank everyone for coming, then let them eat before you read the asks.' } }, table_topics: ['Money between friends', 'Starting again at forty', 'Raising children in Lagos'], guests_each: 2, mains: [{ name: 'Efo riro', note: 'Spinach stew with pounded yam and goat meat' }, { name: 'Fish stew', note: 'Croaker in spicy tomato, with jollof rice' }, { name: 'Chicken biryani', note: 'Basmati rice and aromatic spices' }, { name: 'Tuscan chicken pasta', note: 'Sun-dried tomatoes, spinach and parmesan' }, { name: 'Margherita pizza', note: 'Tomato, mozzarella and spinach; vegetarian' }], opens_members: '2027-02-22', opens_waitlist: '2027-03-08' }),
-    E('e2', '', '2027-06-12', { venue: '' }), E('e3', '', '2027-10-01'),
+    E('e2', '', '2027-06-12', { venue: '', status: 'draft' }), E('e3', '', '2027-10-01'),
     E('e4', 'The Reunion', '2027-12-28', { status: 'draft', guests_each: 2, price_kobo: 4500000, member_price_kobo: 2500000, run: STYLES.reunion.run }),
   ],
   passes: [

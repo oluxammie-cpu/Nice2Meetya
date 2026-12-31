@@ -48,6 +48,8 @@ export async function saveEdition(s: Store, org: string, e: Row) {
     status: ['draft', 'open', 'closed'].includes(e.status) ? e.status : 'draft',
   }
   if (Array.isArray(e.mains)) row.mains = e.mains.map((m: Row) => ({ name: text(m?.name, 60), note: text(m?.note, 140) })).filter((m: Row) => m.name).slice(0, 8)
+  // Nobody pays for a seat without knowing where it is
+  if (row.status === 'open' && !row.venue) throw new Oops('Add the venue before you open this for booking. Guests need to know where it is before they pay.')
   if (e.kit) row.kit = cleanKit(e.kit)
   if (e.run) row.run = cleanRun(e.run)
   if (!isDate(row.date)) throw new Oops('Choose the date.')
@@ -144,7 +146,7 @@ export async function guestView(s: Store, token: string, env: Env) {
   const p = await me(s, token)
   const { ed, pass, booking, coming } = await current(s, p, env)
   const base = { first: first(p.name), member: p.status === 'attended', stopped: !!p.no_invites, tonight: await tonightFor(s, p, env), ...(await extrasFor(s, p, env)) }
-  const list = (es: Row[]) => es.map(e => ({ id: e.id, theme: e.theme, date: e.date }))
+  const list = (es: Row[]) => es.map(e => ({ id: e.id, theme: e.theme, date: e.date, venue: e.venue }))
   if (!ed) return { ...base, edition: null, next: list(coming) }
 
   const from = pass?.invited_by ? await one(s, 'people', { id: pass.invited_by }) : null
