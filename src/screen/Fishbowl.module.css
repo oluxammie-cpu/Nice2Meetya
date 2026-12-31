@@ -1,4 +1,4 @@
-.page { position: fixed; inset: 0; background: var(--noir); color: #fff; display: flex; flex-direction: column; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.page { min-height: 100vh; background: var(--noir); color: #fff; display: flex; flex-direction: column; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .brand { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.1em; font-size: 20px; color: var(--gold); }
 .score { display: flex; gap: 14px; font-size: 14px; color: var(--white-35); }

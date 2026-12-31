@@ -161,3 +161,8 @@ export const THEMES = [
   },
 ]
 export const kitFor = word => { const t = THEMES.find(x => x.word === word); return t && { first: t.prompts.openers[0], second: t.prompts.deep[0], pairs: t.pairs, spies: word === 'Enough' ? ENOUGH : SPIES } }
+// What the Reunion asks, year after year. The moments are chosen fresh each December.
+export const REUNION = {
+  word: 'Your year in one word', toast: "To someone in this room, or a win from your year", promise: 'By next December, I will have…',
+  story: "One true, surprising thing from your year that you're happy to have read out. Leave your name off; the table will guess.",
+}

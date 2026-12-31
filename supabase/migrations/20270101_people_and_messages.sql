@@ -27,6 +27,7 @@ create table if not exists people (
   note          text not null default '',
   attended      jsonb not null default '[]',         -- [{ "label": "The Reunion", "date": "2026-12-29" }]
   no_invites    boolean not null default false,
+  asked_at      timestamptz,                         -- they asked for an invitation or their link, and are waiting
   created_at    timestamptz not null default now(),
   unique (organiser_id, phone)
 );

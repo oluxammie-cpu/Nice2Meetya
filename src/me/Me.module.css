@@ -45,3 +45,7 @@ textarea + .main, .quoteBox + .main { margin-top: 20px; }
 .notice { background: var(--gold); color: var(--noir); border-radius: 8px; font-size: 18px; font-weight: 500; line-height: 1.4; padding: 14px 16px; margin-bottom: 20px; }
 .question { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 30px; line-height: 1.18; margin-bottom: 20px; }
 .spy { border: 1px solid #5a4c25; border-radius: 10px; margin-bottom: 20px; padding: 0 16px; } .spy summary { color: var(--gold); font-size: 17px; padding: 16px 0; cursor: pointer; }
+.asked { margin-bottom: 22px; }
+.choices { display: grid; gap: 12px; margin-bottom: 18px; } .choices button { background: none; color: #fff; border: 1px solid #5a4c25; border-radius: 12px; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 26px; line-height: 1.15; min-height: 84px; padding: 14px 18px; cursor: pointer; }
+.choices button[aria-pressed=true] { background: var(--gold); color: var(--noir); border-color: var(--gold); }
+.mine { font-family: 'Cormorant Garamond', serif; font-size: 30px; line-height: 1.2; color: var(--gold); overflow-wrap: anywhere; } .shown { font-family: 'Bebas Neue', sans-serif; font-size: 48px; line-height: 1.05; color: var(--gold); margin-bottom: 14px; }

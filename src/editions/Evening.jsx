@@ -5,134 +5,106 @@ import { people as peopleCall } from '../people/api.js'
 import { first, NAME, LINK, fill } from '../people/lib.js'
 import { standing, longDate, dayMonth, naira, nameOf } from '../../supabase/functions/_shared/terms.ts'
 import { PRACTICE } from '../lib/backend.js'
-import { THEMES, KINDS, kitFor } from '../library/themes.js'
+import { PARTS } from '../../supabase/functions/_shared/parts.ts'
+import { Prepare, Part } from './Prepare.jsx'
 import s from '../people/People.module.css'
 
 const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-// What each part of the evening is, and about how long it should run
-const PARTS = { doors: ['Arrivals and games', 105], tables: ['First tables', 35], topics: ['Second tables', 25], pairs: ['This or That', 15], dinner: ['Dinner at the long table', 100], closing: ['Closing question', 15] }
-const ORDER = Object.keys(PARTS)
-const toLines = pairs => (pairs || []).map(p => p.join(' / ')).join('\n')
-const toPairs = v => v.split('\n').map(l => l.split('/').map(x => x.trim())).filter(p => p.length === 2 && p[0] && p[1])
-
-const Part = ({ title, state, children }) => <details className={s.part}><summary className={s.row}><span className={s.name}>{title}</span><span className={state ? s.gold : s.meta}>{state || 'To add'}</span></summary><div className={s.open}>{children}</div></details>
-
-// The questions, pairs, missions and topics. Filled from a theme, then changed as the host likes.
-const LINKS = [['playlist', 'Playlist'], ['menti', 'Mentimeter, where people vote'], ['menti_present', 'Mentimeter, your presenter page'], ['menti_embed', 'Mentimeter results, to show on the TV'], ['afterroom', 'After-room on WhatsApp']]
-function Prepare({ ed, act, last }) {
-  const start = k => ({ first: k.first || '', second: k.second || '', pairs: toLines(k.pairs), spies: k.spies || [], notes: k.notes || {} })
-  const [f, setF] = useState(start(ed.kit || {})), [topics, setTopics] = useState([0, 1, 2, 3].map(i => ed.table_topics[i] || '')), [from, setFrom] = useState(THEMES.some(t => t.word === ed.theme) ? ed.theme : ''), [saved, setSaved] = useState(true), [links, setLinks] = useState(Object.keys(ed.links || {}).length ? ed.links : last)
-  const put = patch => { setF(x => ({ ...x, ...patch })); setSaved(false) }, theme = THEMES.find(t => t.word === from), pairs = toPairs(f.pairs), named = topics.filter(t => t.trim())
-  const spy = (i, patch) => put({ spies: f.spies.map((m, j) => (j === i ? { ...m, ...patch } : m)) })
-  const Ask = ({ k }) => theme && <Field label={`Or take one from ${theme.word}`}><select className={s.input} value="" onChange={e => put({ [k]: e.target.value })}><option value="" disabled>Choose a question</option>{Object.entries(KINDS).map(([g, label]) => <optgroup key={g} label={label}>{theme.prompts[g].map(q => <option key={q}>{q}</option>)}</optgroup>)}</select></Field>
-  const save = async () => { if (await act('kit', { kit: { ...f, pairs } }) && await act('table_topics', { topics }) && await act('links', { links })) setSaved(true) }
-  return <>
-    <Field label="Start from one of your themes"><select className={s.input} value={from} onChange={e => { setFrom(e.target.value); put({ ...start(kitFor(e.target.value)), notes: f.notes }) }}><option value="" disabled>Choose a theme</option>{THEMES.map(t => <option key={t.word} value={t.word}>{t.word}{t.word === 'Enough' ? ' (June 2026)' : ''}</option>)}</select></Field>
-    <Part title="Questions" state={f.first && 'Ready'}>
-      <Field label="At the first table"><textarea className={s.input} rows={3} maxLength={300} value={f.first} onChange={e => put({ first: e.target.value })} /></Field>{Ask({ k: 'first' })}
-      <Field label="At the second table, if there are no topics"><textarea className={s.input} rows={3} maxLength={300} value={f.second} onChange={e => put({ second: e.target.value })} /></Field>{Ask({ k: 'second' })}
-    </Part>
-    <Part title="Topics for the second table" state={named.length > 1 && some(named.length, 'topic')}>
-      <p className={s.note}>People choose one as they come in. With none, the second table is mixed like the first.</p>
-      {topics.map((t, i) => <Field key={i} label={`Table ${i + 1}`}><input className={s.input} value={t} maxLength={80} onChange={e => { setTopics(topics.map((x, j) => (j === i ? e.target.value : x))); setSaved(false) }} /></Field>)}
-    </Part>
-    <Part title="This or That" state={pairs.length > 0 && some(pairs.length, 'pair')}>
-      <Field label="One pair on each line, with a / between them"><textarea className={s.input} rows={8} value={f.pairs} onChange={e => put({ pairs: e.target.value })} /></Field>
-    </Part>
-    <Part title="Spy missions" state={f.spies.length > 0 && some(f.spies.length, 'mission')}>
-      {f.spies.map((m, i) => <div key={i} style={{ marginBottom: 20 }}><Field label={`Mission ${i + 1}`}><input className={s.input} value={m.title} maxLength={60} placeholder="Its name" onChange={e => spy(i, { title: e.target.value })} /></Field><textarea className={s.input} aria-label={`What mission ${i + 1} asks`} rows={5} maxLength={500} value={m.brief} onChange={e => spy(i, { brief: e.target.value })} /><button className={s.plain} onClick={() => put({ spies: f.spies.filter((_, j) => j !== i) })}>Remove this mission</button></div>)}
-      {f.spies.length < 6 && <button className={s.second} style={{ marginBottom: 10 }} onClick={() => put({ spies: [...f.spies, { title: '', brief: '' }] })}>Add a mission</button>}
-    </Part>
-    <Part title="Playlist, Mentimeter and links" state={LINKS.some(([k]) => links[k]) && some(LINKS.filter(([k]) => links[k]).length, 'link')}>
-      {LINKS.map(([k, label]) => <Field key={k} label={label}><input className={s.input} type="url" inputMode="url" value={links[k] || ''} onChange={e => { setLinks({ ...links, [k]: e.target.value }); setSaved(false) }} /></Field>)}
-    </Part>
-    <Part title="Your notes for each part" state={Object.values(f.notes).some(Boolean) && 'Ready'}>
-      <p className={s.note}>What to say, what to play, what not to forget. Only you see these.</p>
-      {ORDER.map(k => <Field key={k} label={PARTS[k][0]}><textarea className={s.input} rows={3} maxLength={1500} value={f.notes[k] || ''} onChange={e => put({ notes: { ...f.notes, [k]: e.target.value } })} /></Field>)}
-    </Part>
-    {!saved && <button className={s.main} style={{ marginTop: 20 }} onClick={save}>Save</button>}
-  </>
-}
-
 export function Evening({ ed, data, people, run, openScreen }) {
-  const [now, setNow] = useState(Date.now()), [tick, setTick] = useState(Date.now()), [line, setLine] = useState('')
+  const [now, setNow] = useState(Date.now()), [tick, setTick] = useState(Date.now()), [line, setLine] = useState(''), [ask, setAsk] = useState({ q: '', options: '' })
   const person = id => people.find(p => p.id === id)
   const booked = data.bookings.filter(b => b.edition_id === ed.id && b.status === 'reserved' && person(b.person_id)).sort((a, b) => !!a.arrived_at - !!b.arrived_at || person(a.person_id).name.localeCompare(person(b.person_id).name))
-  const here = booked.filter(b => b.arrived_at), asks = here.filter(b => b.ask), kit = { pairs: [], spies: [], ...ed.kit }, spies = here.filter(b => b.mission != null && kit.spies[b.mission])
-  const live = ed.stage && ed.stage !== 'done'
-  // Every phone, the room's screen and this page stay in step while the evening is on
+  const here = booked.filter(b => b.arrived_at), asks = here.filter(b => b.ask), kit = { pairs: [], spies: [], moments: [], notes: {}, ...ed.kit }, spies = here.filter(b => b.mission != null && kit.spies[b.mission])
+  const on = ed.stage && ed.stage !== 'done', live = data.live?.edition_id === ed.id ? data.live : { count: 0 }
+  // Every phone, the TV and this page stay in step while the evening is on
   useEffect(() => {
-    if (!live) return
+    if (!on) return
     let lock = null, off = false
     navigator.wakeLock?.request('screen').then(l => { if (off) l.release(); else lock = l }).catch(() => {})
-    const t = setInterval(() => { if (!document.hidden) { run('overview'); setNow(Date.now()) } }, 10000)
+    const t = setInterval(() => { if (!document.hidden) { run('overview'); setNow(Date.now()) } }, 6000)
     return () => { off = true; clearInterval(t); lock?.release?.() }
-  }, [live])
+  }, [on])
   useEffect(() => setNow(Date.now()), [ed.stage_at])
   useEffect(() => { if (!ed.timer_ends_at) return; setTick(Date.now()); const t = setInterval(() => setTick(Date.now()), 1000); return () => clearInterval(t) }, [ed.timer_ends_at])
-  const act = (action, body = {}) => run(action, { edition_id: ed.id, ...body }), to = stage => act('stage', { stage })
-  const links = ed.links || {}, left = ed.timer_ends_at ? Math.max(0, Math.ceil((Date.parse(ed.timer_ends_at) - tick) / 1000)) : 0, lost = booked.filter(b => person(b.person_id).phone)
-  const Out = ({ k, children }) => links[k] && <a className={s.line} href={PRACTICE ? undefined : links[k]} target="_blank" rel="noreferrer">{children}</a>
-  const screen = <button className={s.second} style={{ marginBottom: 10 }} onClick={() => (openScreen ? openScreen(ed.screen_key) : window.open(`/room/${ed.screen_key}`, '_blank', 'noopener'))}>Open the room's screen</button>
+  const act = (action, body = {}) => run(action, { edition_id: ed.id, ...body })
+  const open = what => (openScreen ? openScreen(what) : window.open(what === 'fishbowl' ? '/fishbowl' : `/room/${ed.screen_key}`, '_blank', 'noopener'))
+  const site = PRACTICE ? 'maisondeslesnobles.com' : window.location.host
+  const screen = <><button className={s.second} onClick={() => open('screen')}>Open the TV screen</button><p className={s.meta} style={{ textAlign: 'center', margin: '8px 0 18px' }}>{site}/room/{ed.screen_key}</p></>
 
   if (!ed.stage) return <>
     <Prepare ed={ed} act={act} last={[...data.editions].reverse().find(e => e.id !== ed.id && Object.keys(e.links || {}).length)?.links || {}} />
     <h3 className={s.sec}>On the day</h3>
     {screen}
-    <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => to('doors')}>Open the doors</Sure>
+    <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => act('stage', { stage: 'doors' })}>Open the doors</Sure>
     {!booked.length && <p className={s.empty}>No one has reserved yet.</p>}
   </>
   if (ed.stage === 'done') return <><p className={s.count}><span className={s.big}>{here.length}</span> came</p><p className={s.note}>The evening has ended. Everyone who came is now a member, and can see the people they sat with.</p></>
 
-  const round = { tables: 1, topics: 2 }[ed.stage], seated = n => data.seats.some(x => x.edition_id === ed.id && x.round === n), seats = data.seats.filter(x => x.edition_id === ed.id && x.round === round), nos = [...new Set(seats.map(x => x.table_no))].sort((a, b) => a - b)
+  // One button moves the evening on. It skips anything that was never filled in.
+  const seated = n => data.seats.some(x => x.edition_id === ed.id && x.round === n)
+  const usable = k => ({ pairs: kit.pairs.length > 0, moments: kit.moments.length > 0, word: !!kit.word, stories: live.stories?.length > 0 })[k] ?? true
+  const at = ed.run.indexOf(ed.stage), next = ed.run.slice(at + 1).find(usable), after = ed.run.slice(at + 1).find(k => usable(k) && !['tables', 'topics'].includes(k))
+  const back = ed.run.slice(0, at).reverse().find(k => (k === 'tables' ? seated(1) : k === 'topics' ? seated(2) : usable(k)))
+  const move = k => (k === 'tables' ? act('draw', { round: 1 }) : k === 'topics' ? act('draw', { round: 2 }) : act('stage', { stage: k }))
+  const round = { tables: 1, topics: 2 }[ed.stage], seats = data.seats.filter(x => x.edition_id === ed.id && x.round === round), nos = [...new Set(seats.map(x => x.table_no))].sort((a, b) => a - b)
   const [part, mins] = PARTS[ed.stage], ran = ed.stage_at ? Math.max(0, Math.floor((now - Date.parse(ed.stage_at)) / 60000)) : 0, known = !PRACTICE && ed.stage_at
-  const pair = kit.pairs[ed.pair_no], rest = kit.pairs.length > 0 ? 'pairs' : 'dinner'
-  const before = ORDER.slice(0, ORDER.indexOf(ed.stage)).reverse().find(k => k === 'tables' ? seated(1) : k === 'topics' ? seated(2) : k === 'pairs' ? kit.pairs.length : true)
+  const left = ed.timer_ends_at ? Math.max(0, Math.ceil((Date.parse(ed.timer_ends_at) - tick) / 1000)) : 0, few = ['tables', 'topics'].includes(next) && here.length < 4
+  const i = ed.item_no, items = ed.stage === 'stories' ? live.stories || [] : kit[ed.stage] || [], m = ed.stage === 'moments' ? items[i] : null
+  const Split = ({ options }) => <div className={s.split}>{options.map((o, n) => <p key={o}><span>{o}</span><b>{live.split?.[n] || 0}</b></p>)}</div>
+  const Words = () => <p className={s.note}>{live.words?.length ? live.words.map(([w, n]) => (n > 1 ? `${w} (${n})` : w)).join(', ') : 'Waiting for the first word'}</p>
+  const more = ['pairs', 'moments', 'stories'].includes(ed.stage) && i < items.length - 1
+  const Step = () => <>{more && <button className={s.main} style={{ marginTop: 16 }} onClick={() => act('item', { no: i + 1 })}>Next one</button>}{i > 0 && <button className={s.plain} onClick={() => act('item', { no: i - 1 })}>Previous one</button>}</>
+
   return <>
     <h3 className={s.sec} style={{ marginTop: 0 }}>{part}</h3>
     <p className={ran > mins && known ? s.late : s.lead} style={{ textAlign: 'left', marginTop: -6 }}>{known ? `${some(ran, 'minute')} in; plan for ${mins}` : `Plan for ${mins} minutes`}</p>
+    {kit.notes[ed.stage] && <p className={s.bubble}>{kit.notes[ed.stage]}</p>}
 
-    {kit.notes?.[ed.stage] && <p className={s.bubble}>{kit.notes[ed.stage]}</p>}
-    {ed.stage === 'doors' && <><p className={s.count}><span className={s.big}>{here.length}</span> of {booked.length} are in</p>
-      <button className={s.main} disabled={here.length < 4} onClick={() => act('draw', { round: 1 })}>Draw the first tables</button>
-      <Sure className={s.plain} ask="Skip the small tables and keep everyone at one long table tonight?" yes="Yes, one long table" onYes={() => to(rest)}>Keep everyone at one table</Sure></>}
-    {ed.stage === 'tables' && <>{kit.first && <p className={s.bubble}>{kit.first}</p>}<button className={s.main} onClick={() => act('draw', { round: 2 })}>Change tables</button></>}
-    {ed.stage === 'topics' && <>{!ed.table_topics.length && kit.second && <p className={s.bubble}>{kit.second}</p>}<button className={s.main} onClick={() => to(rest)}>{rest === 'pairs' ? 'Start This or That' : 'Dinner is served'}</button></>}
-    {ed.stage === 'pairs' && pair && <><p className={s.note}>Everyone moves to the side they pick. Ask one person on each side to defend it.</p>
-      <p className={s.meta}>{ed.pair_no + 1} of {kit.pairs.length}</p><h2 className={s.h}>{pair[0]} or {pair[1]}?</h2>
-      {ed.pair_no < kit.pairs.length - 1 && <button className={s.main} onClick={() => act('pair', { no: ed.pair_no + 1 })}>Next pair</button>}
-      <button className={ed.pair_no < kit.pairs.length - 1 ? s.second : s.main} onClick={() => to('dinner')}>Dinner is served</button></>}
-    {ed.stage === 'dinner' && <button className={s.main} onClick={() => to('closing')}>Ask the closing question</button>}
-    {ed.stage === 'closing' && <><p className={s.note}>{data.answered[ed.id] || 0} of {here.length} have answered who they would have liked more time with. Their answers stay private; they shape the coffee groups.</p>
-      <Sure className={s.main} ask="End the evening? Everyone who came becomes a member and sees the people they sat with." yes="End the evening" onYes={() => act('end')}>End the evening</Sure></>}
-
-    {round && nos.map(no => <section key={no} className={s.table} style={no === nos[0] ? { marginTop: 14 } : undefined}><h3>Table {no}{round === 2 && ed.table_topics[no - 1] ? `: ${ed.table_topics[no - 1]}` : ''}</h3><p>{seats.filter(x => x.table_no === no).map(x => person(x.person_id)?.name).sort().join(', ')}</p></section>)}
+    {ed.stage === 'doors' && <><p className={s.count}><span className={s.big}>{here.length}</span> of {booked.length} are in</p>{live.stories && <p className={s.lead}>{some(live.stories.length, 'story', 'stories')} sent in</p>}</>}
+    {ed.stage === 'word' && <><h2 className={s.h}>{kit.word}</h2><Words /></>}
+    {ed.stage === 'pairs' && items[i] && <><p className={s.meta} style={{ marginBottom: 6 }}>{i + 1} of {items.length}, {some(live.count, 'vote')}</p><h2 className={s.h}>{items[i][0]} or {items[i][1]}?</h2><Split options={items[i]} /><Step /></>}
+    {m && <><p className={s.meta} style={{ marginBottom: 6 }}>{i + 1} of {items.length}</p><h2 className={s.h}>{m.h}</h2>
+      {m.kind === 'guess' && <><p className={s.note}>{m.ask} {some(live.count, 'guess', 'guesses')} in.</p>{ed.reveal ? <p className={s.bubble}>{m.show}{live.closest?.length > 0 && `. Closest: ${list(live.closest)}`}</p> : <button className={s.second} onClick={() => act('reveal')}>Show the answer</button>}</>}
+      {(m.kind !== 'guess' || ed.reveal) && <p className={s.note}>{m.q}</p>}{m.kind === 'side' && <Split options={[m.a, m.b]} />}{m.note && <p className={s.meta} style={{ lineHeight: 1.5, marginTop: 14 }}>{m.note}</p>}<Step /></>}
+    {ed.stage === 'stories' && <><p className={s.meta} style={{ marginBottom: 8 }}>{Math.min(i + 1, items.length)} of {items.length}</p><p className={s.bubble}>{items[i]}</p><p className={s.note}>Read it out and take three or four guesses, then let the owner own up.</p><Step /></>}
+    {ed.stage === 'fishbowl' && <><p className={s.note}>Two teams, one phone passed round. It keeps the score and the 60-second turns.</p><button className={s.second} style={{ marginBottom: 10 }} onClick={() => open('fishbowl')}>Open Fishbowl on this phone</button></>}
+    {ed.stage === 'toast' && <h2 className={s.h}>{kit.toast || 'Raise a glass'}</h2>}
+    {ed.stage === 'promise' && <p className={s.note}>They write on their phones. It's locked before it leaves them, so nobody can read it, you included.</p>}
+    {round && nos.map(no => <section key={no} className={s.table}><h3>Table {no}{round === 2 && ed.table_topics[no - 1] ? `: ${ed.table_topics[no - 1]}` : ''}</h3><p>{seats.filter(x => x.table_no === no).map(x => person(x.person_id)?.name).sort().join(', ')}</p></section>)}
     {round && <Sure className={s.plain} ask="Draw these tables again? People may have to move." yes="Draw again" onYes={() => act('draw', { round })}>Draw these again</Sure>}
+    {ed.stage === 'closing' && <p className={s.note}>{data.answered[ed.id] || 0} of {here.length} have answered who they would have liked more time with. Their answers stay private; they shape the coffee groups.</p>}
+
+    {next && <button className={more ? s.second : s.main} style={{ margin: '14px 0 10px' }} disabled={few} onClick={() => move(next)}>Next: {PARTS[next][0].toLowerCase()}</button>}
+    {few && <p className={s.note}>Tables can be drawn once four people are in.</p>}
+    {ed.stage === 'doors' && next !== after && after && <Sure className={s.plain} ask="Skip the small tables and keep everyone at one table tonight?" yes="Yes, one table" onYes={() => move(after)}>Keep everyone at one table</Sure>}
+    {ed.stage === 'closing' && <Sure className={s.main} ask="End the evening? Everyone who came becomes a member and sees the people they sat with." yes="End the evening" onYes={() => act('end')}>End the evening</Sure>}
 
     {ed.stage === 'dinner' && <>{spies.length > 0 && <><h3 className={s.sec}>Spies, reveal yourselves</h3><p className={s.note}>They share what they found, never who.</p>{spies.map(b => <div key={b.id} className={s.row} style={{ cursor: 'default' }}><span className={s.who}><span>{person(b.person_id).name}</span><span className={s.meta}>{kit.spies[b.mission].title}</span></span></div>)}</>}
-      <h3 className={s.sec}>Asks to read out</h3>
-      {asks.map(b => <label key={b.id} className={s.pick}><input type="checkbox" checked={b.ask_read} onChange={e => run('ask_read', { booking_id: b.id, read: e.target.checked })} /><span className={s.who}><span className={b.ask_read ? s.done : ''}>{b.ask}</span><span className={s.meta}>{person(b.person_id).name}</span></span></label>)}
-      {!asks.length && <p className={s.empty}>No one here has written one.</p>}</>}
+      {asks.length > 0 && <><h3 className={s.sec}>Asks to read out</h3>
+        {asks.map(b => <label key={b.id} className={s.pick}><input type="checkbox" checked={b.ask_read} onChange={e => run('ask_read', { booking_id: b.id, read: e.target.checked })} /><span className={s.who}><span className={b.ask_read ? s.done : ''}>{b.ask}</span><span className={s.meta}>{person(b.person_id).name}</span></span></label>)}</>}</>}
 
     {['doors', 'tables'].includes(ed.stage) && kit.spies.length > 0 && <><h3 className={s.sec}>Spy missions</h3>
       {spies.map(b => <div key={b.id} className={s.row} style={{ cursor: 'default' }}><span className={s.who}><span>{person(b.person_id).name}</span><span className={s.meta}>{kit.spies[b.mission].title}</span></span></div>)}
       {spies.length < kit.spies.length && <button className={s.second} style={{ marginTop: 12 }} disabled={here.length < 4} onClick={() => act('missions')}>{spies.length ? 'Give out the rest' : 'Give out the missions'}</button>}</>}
 
-    {['doors', 'tables', 'topics'].includes(ed.stage) && <><h3 className={s.sec}>Tap people in as they come</h3>
-      {booked.map(b => { const p = person(b.person_id), now = standing(b, b.paid, ed.date, ed.date)
-        return <label key={b.id} className={s.pick}><input type="checkbox" checked={!!b.arrived_at} onChange={e => act('arrived', { booking_id: b.id, here: e.target.checked })} /><span className={s.who}><span>{p.name}</span>{now.left > 0 && <span className={s.late} style={{ textAlign: 'left' }}>{naira(now.left)} still to pay</span>}</span></label> })}</>}
+    {ed.stage !== 'closing' && here.length < booked.length || ed.stage === 'doors' ? <><h3 className={s.sec}>Tap people in as they come</h3>
+      {(ed.stage === 'doors' ? booked : booked.filter(b => !b.arrived_at)).map(b => { const p = person(b.person_id), owes = standing(b, b.paid, ed.date, ed.date)
+        return <label key={b.id} className={s.pick}><input type="checkbox" checked={!!b.arrived_at} onChange={e => act('arrived', { booking_id: b.id, here: e.target.checked })} /><span className={s.who}><span>{p.name}</span>{owes.left > 0 && <span className={s.late} style={{ textAlign: 'left' }}>{naira(owes.left)} still to pay</span>}</span></label> })}</> : null}
 
     <h3 className={s.sec}>The room</h3>
-    <div className={s.actions}><Out k="playlist">Playlist</Out><Out k="menti_present">Mentimeter</Out><a className={s.line} href={PRACTICE ? undefined : '/fishbowl'} target="_blank" rel="noreferrer">Fishbowl</a><Out k="afterroom">After-room</Out></div>
+    {ed.links?.playlist && <a className={s.second} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', marginBottom: 10 }} href={PRACTICE ? undefined : ed.links.playlist} target="_blank" rel="noreferrer">Playlist</a>}
     {screen}
-    {links.menti && <button className={ed.menti_on ? s.main : s.second} style={{ marginBottom: 10 }} onClick={() => act('menti', { on: !ed.menti_on })}>{ed.menti_on ? 'Close the vote on phones and the TV' : 'Put the Mentimeter vote on phones and the TV'}</button>}
     {left > 0 ? <div className={s.task} style={{ justifyContent: 'space-between', marginBottom: 14 }}><span className={s.big}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span><button className={s.line} onClick={() => act('timer', { minutes: 0 })}>Stop</button></div>
-      : <Field label="Start a countdown on the TV"><select className={s.input} value="" onChange={e => act('timer', { minutes: Number(e.target.value) })}><option value="" disabled>Choose how long</option>{[1, 2, 5, 10, 15, 20, 25, 35].map(m => <option key={m} value={m}>{some(m, 'minute')}</option>)}</select></Field>}
-    {ed.stage !== 'closing' && lost.length > 0 && <Field label="Send someone their link again"><select className={s.input} value="" onChange={e => { const p = person(e.target.value); openWhatsApp(fill(`Hi ${NAME}, here's your page for tonight: ${LINK}`, p), p.phone) }}><option value="" disabled>Choose a person</option>{lost.map(b => <option key={b.id} value={b.person_id}>{person(b.person_id).name}</option>)}</select></Field>}
-    {ed.notice ? <><p className={s.bubble}>{ed.notice}</p><button className={s.plain} onClick={() => act('notice', { notice: '' })}>Take this line down</button></>
-      : <><Field label="Say something on every phone and the screen"><input className={s.input} value={line} maxLength={160} onChange={e => setLine(e.target.value)} /></Field>{line.trim() && <button className={s.main} onClick={async () => { if (await act('notice', { notice: line })) setLine('') }}>Show it</button>}</>}
-    {before && <Sure className={s.plain} ask={`Go back to ${PARTS[before][0].toLowerCase()}?`} yes="Go back" onYes={() => to(before)}>Back a step</Sure>}
+      : <Field label="Start a countdown on the TV"><select className={s.input} value="" onChange={e => act('timer', { minutes: Number(e.target.value) })}><option value="" disabled>Choose how long</option>{[1, 2, 5, 10, 15, 20, 25, 35].map(x => <option key={x} value={x}>{some(x, 'minute')}</option>)}</select></Field>}
+    {ed.asking ? <section className={s.table}><h3>You asked the room</h3><p style={{ marginBottom: 12 }}>{ed.asking.q}</p>{ed.asking.options.length ? <Split options={ed.asking.options} /> : <Words />}<button className={s.main} style={{ marginTop: 14 }} onClick={() => act('ask_room', { q: '' })}>Close the question</button></section>
+      : <Part title="Ask the room a question" state="Phones and TV"><Field label="Your question"><input className={s.input} maxLength={200} value={ask.q} onChange={e => setAsk({ ...ask, q: e.target.value })} /></Field>
+        <Field label="Choices, one on each line. Leave empty for one-word answers"><textarea className={s.input} rows={4} value={ask.options} onChange={e => setAsk({ ...ask, options: e.target.value })} /></Field>
+        <button className={s.main} disabled={!ask.q.trim()} onClick={async () => { if (await act('ask_room', { q: ask.q, options: ask.options.split('\n') })) setAsk({ q: '', options: '' }) }}>Ask it</button></Part>}
+    {ed.notice ? <div style={{ marginTop: 16 }}><p className={s.bubble}>{ed.notice}</p><button className={s.plain} onClick={() => act('notice', { notice: '' })}>Take this line down</button></div>
+      : <Part title="Say something" state="Phones and TV"><Field label="One line"><input className={s.input} value={line} maxLength={160} onChange={e => setLine(e.target.value)} /></Field><button className={s.main} disabled={!line.trim()} onClick={async () => { if (await act('notice', { notice: line })) setLine('') }}>Show it</button></Part>}
+    <Part title="Send someone their link" state="WhatsApp"><Field label="Who can't find it?"><select className={s.input} value="" onChange={e => { const p = person(e.target.value); openWhatsApp(fill(`Hi ${NAME}, here's your page for tonight: ${LINK}`, p), p.phone) }}><option value="" disabled>Choose a person</option>{booked.map(b => <option key={b.id} value={b.person_id}>{person(b.person_id).name}</option>)}</select></Field></Part>
+    {back && <div style={{ marginTop: 16 }}><Sure className={s.plain} ask={`Go back to ${PARTS[back][0].toLowerCase()}?`} yes="Go back" onYes={() => act('stage', { stage: back })}>Back a step</Sure></div>}
   </>
 }
 

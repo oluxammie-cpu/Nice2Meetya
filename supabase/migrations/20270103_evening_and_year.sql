@@ -1,12 +1,14 @@
 -- The evening itself and everything between evenings. Needs the two before it. Adds only.
-alter table editions add column if not exists stage text not null default '' check (stage in ('','doors','tables','topics','pairs','dinner','closing','done'));
+alter table editions add column if not exists stage text not null default '' check (stage in ('','doors','word','moments','tables','topics','pairs','dinner','stories','fishbowl','toast','promise','closing','done'));
+alter table editions add column if not exists run jsonb not null default '["doors","tables","topics","pairs","dinner","closing"]'; -- the running order
 alter table editions add column if not exists stage_at timestamptz;
 alter table editions add column if not exists kit jsonb not null default '{}';          -- the questions, This or That pairs and spy missions
-alter table editions add column if not exists pair_no int not null default 0;
+alter table editions add column if not exists item_no int not null default 0;           -- which pair, moment or story is up
+alter table editions add column if not exists reveal boolean not null default false;    -- the answer to a guess is showing
 alter table editions add column if not exists notice text not null default '';          -- a line for every phone and the room's screen
-alter table editions add column if not exists screen_key text not null unique default replace(gen_random_uuid()::text, '-', '');
-alter table editions add column if not exists links jsonb not null default '{}';        -- playlist, Mentimeter and after-room
-alter table editions add column if not exists menti_on boolean not null default false;  -- phones and the screen are showing the vote
+alter table editions add column if not exists screen_key text not null unique default left(gen_random_uuid()::text, 8); -- short enough to type on a TV
+alter table editions add column if not exists links jsonb not null default '{}';        -- playlist and after-room
+alter table editions add column if not exists asking jsonb;                             -- a question the host has put to the room
 alter table editions add column if not exists timer_ends_at timestamptz;
 alter table bookings add column if not exists mission int;                              -- which spy mission is theirs, if any
 alter table editions add column if not exists table_topics jsonb not null default '[]';
@@ -38,6 +40,24 @@ create table if not exists bonds ( -- what came of meeting someone; the host see
   other_id uuid not null references people(id) on delete cascade,
   what text not null check (what in ('touch','business','advice','referral')),
   unique (person_id, other_id)
+);
+create table if not exists answers ( -- votes, words, guesses and stories; one each, and changeable
+  id uuid primary key default gen_random_uuid(),
+  organiser_id uuid not null references organisers(id) on delete cascade,
+  edition_id uuid not null references editions(id) on delete cascade,
+  person_id uuid not null references people(id) on delete cascade,
+  key text not null, value text not null,
+  unique (edition_id, person_id, key)
+);
+create table if not exists promises ( -- a private commitment, scrambled on the person's own phone; we never hold the key
+  id uuid primary key default gen_random_uuid(),
+  organiser_id uuid not null references organisers(id) on delete cascade,
+  edition_id uuid not null references editions(id) on delete cascade,
+  person_id uuid not null references people(id) on delete cascade,
+  lead text not null default '', cipher text not null, iv text not null,
+  progress int check (progress between 1 and 5),
+  written_at timestamptz not null default now(),
+  unique (edition_id, person_id)
 );
 create table if not exists coffees (
   id uuid primary key default gen_random_uuid(),
@@ -84,7 +104,7 @@ create table if not exists topics (
 );
 
 do $$ declare t text; begin
-  foreach t in array array['seats','wishes','bonds','coffees','coffee_people','plans','posts','headings','topics'] loop
+  foreach t in array array['answers','promises','seats','wishes','bonds','coffees','coffee_people','plans','posts','headings','topics'] loop
     execute format('alter table %I enable row level security', t);
     execute format('revoke all on %I from anon, authenticated', t);
     execute format('grant all on %I to service_role', t);

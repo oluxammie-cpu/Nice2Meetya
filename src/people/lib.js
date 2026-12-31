@@ -20,6 +20,7 @@ export function groups(list) {
   const last = lastEdition(list)
   const g = [
     ['all', 'Everyone', () => true],
+    ['asked', 'Waiting to hear from you', p => !!p.asked_at],
     ['waitlist', 'Waitlist', p => p.status === 'waitlist'],
     ['invited', 'Invited', p => p.status === 'invited'],
     ['attended', 'Attended', p => p.status === 'attended'],

@@ -3,16 +3,12 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { host, MOCK } from '../reg/api.js'
 import { Login } from '../reg/HostReg.jsx'
-import HostView from '../components/HostView.jsx'
 import s from '../reg/Host.module.css'
 import h from './HostHome.module.css'
 
 export default function HostHome() {
   const [state, setState] = useState('checking') // checking · out · denied · in
   const [me, setMe] = useState(null)
-  const [reunion, setReunion] = useState(null)
-  const [quarterly, setQuarterly] = useState(null)
-  const [open, setOpen] = useState(false)
 
   async function check() {
     if (!MOCK) {
@@ -22,11 +18,6 @@ export default function HostHome() {
     try {
       const o = await host('whoami')
       setMe(o.me || null)
-      setReunion(o.edition || null)
-      if (!MOCK) {
-        const { data: ev } = await supabase.from('events').select('edition').eq('active', true).maybeSingle()
-        setQuarterly(ev || null)
-      }
       setState('in')
     } catch {
       setState('denied')
@@ -48,7 +39,6 @@ export default function HostHome() {
 
   if (state === 'checking') return <div className={s.page}><div className={s.col}><p className={s.sub} style={{ textAlign: 'center', marginTop: '30vh' }}>One moment</p></div></div>
   if (state === 'out') return <div className={s.page}><Login redirect="/host" /></div>
-  if (state === 'in' && (open || window.location.pathname.startsWith('/host/live'))) return <HostView />
 
   return (
     <div className={s.page}>
@@ -96,15 +86,9 @@ export default function HostHome() {
             </li>
             <li>
               <a className={h.event} href="/host/ix">
-                <span className={h.title}>{reunion ? `${reunion.title} · ${reunion.theme}` : 'The Reunion'}</span>
-                <span className={h.what}>Invites, guest list and food orders</span>
+                <span className={h.title}>The 2026 Reunion</span>
+                <span className={h.what}>The record: who came, what they ordered and what was paid</span>
               </a>
-            </li>
-            <li>
-              <button className={h.event} onClick={() => setOpen(true)}>
-                <span className={h.title}>{quarterly?.edition || 'Quarterly edition'}</span>
-                <span className={h.what}>The console used up to the 2026 Reunion</span>
-              </button>
             </li>
           </ul>
           <button className={h.link} onClick={signOut}>Sign out</button>

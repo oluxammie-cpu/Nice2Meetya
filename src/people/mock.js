@@ -32,7 +32,7 @@ export async function people(action, b) {
   }
   if (action === 'remove_message') T.messages = T.messages.filter(m => m.id !== b.id)
   const log = (person_id, title, body, channel) => { T.sends = [{ id: 's' + n++, person_id, title, body, channel, sent_at: getToday() + 'T10:00:00Z' }, ...T.sends] }
-  if (action === 'log_whatsapp') log(b.person_id, b.title, b.body, 'whatsapp')
+  if (action === 'log_whatsapp') { log(b.person_id, b.title, b.body, 'whatsapp'); await store.set('people', { id: b.person_id }, { asked_at: null }) }
   if (action === 'send_email') { b.person_ids.forEach(id => log(id, b.subject, b.body, 'email')); return wait({ sent: b.person_ids, failed: [] }, 400) }
   return overview()
 }

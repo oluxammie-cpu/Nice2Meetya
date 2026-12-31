@@ -11,11 +11,18 @@
 .no { font-family: 'Bebas Neue', sans-serif; font-size: clamp(64px, 8vw, 150px); line-height: .9; color: var(--gold); min-width: .6em; }
 .tables h2 { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(24px, 2.5vw, 46px); line-height: 1.1; margin-bottom: .2em; }
 .tables section div p { font-size: clamp(18px, 2.1vw, 42px); line-height: 1.35; }
-.pair { width: 100%; display: grid; grid-template-columns: 1fr 1fr; animation: rise .5s ease both; }
-.pair p { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(34px, 6vw, 116px); line-height: 1.05; display: flex; align-items: center; justify-content: center; min-height: 42vh; padding: 0 2vw; overflow-wrap: break-word; min-width: 0; }
-.pair p + p { border-left: 1px solid #5a4c25; color: var(--gold); }
 .notice { background: var(--gold); color: #0A0A0A; font-weight: 500; font-size: clamp(20px, 2.4vw, 44px); text-align: center; border-radius: 12px; padding: 2vh 3vw; }
 .top { display: flex; justify-content: space-between; align-items: center; min-height: clamp(48px, 6vw, 110px); }
 .clock, .last { font-family: 'Bebas Neue', sans-serif; font-size: clamp(48px, 6vw, 110px); line-height: 1; color: var(--gold-light); } .last { color: #ff9c7d; }
 .qr { background: #fff; border-radius: 16px; padding: 14px; width: min(34vh, 60vw); } .qr svg { display: block; width: 100%; height: auto; }
-.embed { width: 100%; flex: 1; min-height: 70vh; border: 0; border-radius: 14px; background: #fff; }
+.ask { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(34px, 5vw, 96px); line-height: 1.05; }
+.head { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(34px, 4.8vw, 92px); line-height: 1.06; max-width: 22em; text-wrap: balance; }
+.pair { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; animation: rise .5s ease both; }
+.pair div { border: 1px solid #3a3220; border-radius: 22px; padding: 4vh 2vw 3vh; min-width: 0; } .pair .ahead { border-color: var(--gold); background: #17140b; }
+.pair p { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(28px, 4.4vw, 86px); line-height: 1.05; overflow-wrap: break-word; }
+.pair b { display: block; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: clamp(60px, 9vw, 180px); line-height: 1.1; color: var(--gold); }
+.bars { width: 100%; max-width: 1300px; display: grid; gap: 2.4vh; text-align: left; } .bars div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 3.4em; gap: 2vw; align-items: center; font-size: clamp(18px, 2.1vw, 40px); }
+.bars span { height: 1.8vh; background: #242424; border-radius: 1vh; overflow: hidden; } .bars i { display: block; height: 100%; background: var(--gold); transition: width .5s ease; } .bars b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 1.4em; color: var(--gold-light); text-align: right; }
+.cloud { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .3em .8em; max-width: 1400px; font-family: 'Cormorant Garamond', serif; font-size: clamp(20px, 2.4vw, 46px); line-height: 1.1; } .cloud span:first-child { color: var(--gold); }
+.shown { font-family: 'Bebas Neue', sans-serif; font-size: clamp(60px, 8vw, 160px); line-height: 1; color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .pair { animation: none; } }

@@ -1,13 +1,18 @@
 // The evening: arriving, the two small tables, the closing question, and who met whom.
 import { Oops, text, one, type Row, type Store, type Env } from './core.ts'
-import { nameOf, longDate } from './terms.ts'
+import { nameOf, longDate, addDays } from './terms.ts'
+import { PARTS } from './parts.ts'
 
 /* ─────────── What goes with the theme ─────────── */
-export const PARTS = ['doors', 'tables', 'topics', 'pairs', 'dinner', 'closing']
-const LINKS: Row = { playlist: 'playlist', menti: 'Mentimeter voting', menti_present: 'Mentimeter presenter', menti_embed: 'Mentimeter results', afterroom: 'after-room' }
+const list = (v: unknown) => (Array.isArray(v) ? v : [])
+const num = (v: unknown) => { const n = Number(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 && n < 1e12 ? n : 0 }
+
+/** Arrivals always open the evening and the closing question always ends it; the rest is the host's choice. */
+export const cleanRun = (v: unknown) => ['doors', ...new Set(list(v).filter((k: string) => k in PARTS && k !== 'doors' && k !== 'closing')), 'closing'] as string[]
+
 export function cleanLinks(l: Row) {
   const out: Row = {}
-  for (const [k, name] of Object.entries(LINKS)) {
+  for (const [k, name] of [['playlist', 'playlist'], ['afterroom', 'after-room']]) {
     let v = text(l?.[k], 500)
     if (!v) continue
     if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(v)) v = 'https://' + v
@@ -17,13 +22,45 @@ export function cleanLinks(l: Row) {
   return out
 }
 export function cleanKit(k: Row) {
-  const list = (v: unknown) => (Array.isArray(v) ? v : [])
   return {
-    first: text(k.first), second: text(k.second), notes: Object.fromEntries(PARTS.map(p => [p, text(k.notes?.[p], 1500)]).filter(x => x[1])),
-    pairs: list(k.pairs).map((p: unknown) => list(p).map(x => text(x, 60))).filter(p => p.length === 2 && p[0] && p[1]).slice(0, 12),
-    spies: list(k.spies).map((m: Row) => ({ title: text(m?.title, 60), brief: text(m?.brief, 500) })).filter(m => m.title && m.brief).slice(0, 6),
+    first: text(k.first), second: text(k.second), word: text(k.word, 120), story: text(k.story), toast: text(k.toast, 160), promise: text(k.promise, 120),
+    notes: Object.fromEntries(Object.keys(PARTS).map(p => [p, text(k.notes?.[p], 1500)]).filter(x => x[1])),
+    pairs: list(k.pairs).map((p: unknown) => list(p).map(x => text(x, 60))).filter((p: string[]) => p.length === 2 && p[0] && p[1]).slice(0, 12),
+    spies: list(k.spies).map((m: Row) => ({ title: text(m?.title, 60), brief: text(m?.brief, 500) })).filter((m: Row) => m.title && m.brief).slice(0, 6),
+    moments: list(k.moments).map((m: Row) => ({
+      kind: ['side', 'guess'].includes(m?.kind) ? m.kind : 'talk', h: text(m?.h, 160), q: text(m?.q), note: text(m?.note, 600),
+      ...(m?.kind === 'side' ? { a: text(m.a, 40), b: text(m.b, 40) } : {}), ...(m?.kind === 'guess' ? { ask: text(m.ask, 200), answer: num(m.answer), show: text(m.show, 60) } : {}),
+    })).filter((m: Row) => m.h && (m.kind !== 'side' || (m.a && m.b)) && (m.kind !== 'guess' || (m.ask && m.answer))).slice(0, 30),
   }
 }
+
+/* ─────────── What the room is being asked right now ─────────── */
+export function askedNow(ed: Row): Row | null {
+  const k = ed.kit || {}, i = ed.item_no || 0
+  if (ed.asking) return { key: 'ask-' + ed.asking.n, kind: ed.asking.options?.length ? 'choice' : 'word', q: ed.asking.q, options: ed.asking.options || [] }
+  if (ed.stage === 'doors' && (ed.run || []).includes('stories')) return { key: 'story', kind: 'story', q: k.story, options: [] }
+  if (ed.stage === 'word') return { key: 'word', kind: 'word', q: k.word, options: [] }
+  if (ed.stage === 'pairs' && k.pairs?.[i]) return { key: 'pair-' + i, kind: 'choice', q: 'This or That?', options: k.pairs[i], no: i + 1, of: k.pairs.length }
+  const m = ed.stage === 'moments' && k.moments?.[i]
+  if (m) return { key: 'moment-' + i, kind: m.kind === 'side' ? 'choice' : m.kind === 'guess' && !ed.reveal ? 'guess' : 'talk', head: m.h, q: m.kind === 'guess' && !ed.reveal ? m.ask : m.q, options: m.kind === 'side' ? [m.a, m.b] : [], shown: m.kind === 'guess' && ed.reveal ? m.show : '', no: i + 1, of: k.moments.length }
+  return null
+}
+
+const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w)
+/** Totals only: never who said what. The one exception is the closest guess, whose name is called out. */
+async function tally(s: Store, ed: Row, now: Row | null) {
+  const all = await s.all('answers', { edition_id: ed.id }), mine = now ? all.filter(x => x.key === now.key) : []
+  const out: Row = { count: mine.length }
+  if (now?.kind === 'choice') out.split = now.options.map((_: string, i: number) => mine.filter(x => x.value === String(i)).length)
+  if (now?.kind === 'word') { const c: Row = {}; for (const x of mine) c[x.value] = (c[x.value] || 0) + 1; out.words = Object.entries(c).sort((a: any, b: any) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 30).map(([w, n]) => [cap(w), n]) }
+  if (now?.shown && mine.length) {
+    const answer = ed.kit.moments[ed.item_no].answer, gap = (x: Row) => Math.abs(Number(x.value) - answer), best = Math.min(...mine.map(gap))
+    out.closest = await Promise.all(mine.filter(x => gap(x) === best).slice(0, 3).map(async x => text((await one(s, 'people', { id: x.person_id }))?.name).split(/\s+/)[0]))
+  }
+  if ((ed.run || []).includes('stories')) out.stories = all.filter(x => x.key === 'story').sort((a, b) => a.id.localeCompare(b.id)).map(x => x.value)
+  return out
+}
+export const liveTally = (s: Store, ed: Row) => tally(s, ed, askedNow(ed))
 
 /* ─────────── Putting people into groups ─────────── */
 const key = (a: string, b: string) => (a < b ? a + b : b + a)
@@ -103,7 +140,7 @@ async function arrive(s: Store, ed: Row, b: Row, env: Env) {
 /* ─────────── The host ─────────── */
 export async function eveningHost(s: Store, org: string, b: Row, env: Env) {
   const mine = async () => { const e = await one(s, 'editions', { id: b.edition_id, organiser_id: org }); if (!e) throw new Oops('That edition is not on your list.'); return e }
-  const to = (ed: Row, stage: string) => s.set('editions', { id: ed.id }, { stage, stage_at: env.now, notice: '', pair_no: 0, menti_on: false, timer_ends_at: null })
+  const to = (ed: Row, stage: string) => s.set('editions', { id: ed.id }, { stage, stage_at: env.now, notice: '', item_no: 0, reveal: false, asking: null, timer_ends_at: null })
   switch (b.action) {
     case 'table_topics': { const ed = await mine(); await s.set('editions', { id: ed.id }, { table_topics: [...new Set((Array.isArray(b.topics) ? b.topics : []).map((t: unknown) => text(t, 80)).filter(Boolean))].slice(0, 6) }); return true }
     case 'arrived': {
@@ -115,16 +152,27 @@ export async function eveningHost(s: Store, org: string, b: Row, env: Env) {
     }
     case 'draw': { const ed = await mine(), round = b.round === 2 ? 2 : 1; await draw(s, ed, round); await to(ed, round === 2 ? 'topics' : 'tables'); return true }
     case 'stage': { const ed = await mine(); 
-      if (!PARTS.includes(b.stage)) throw new Oops('Unknown action')
+      if (!(b.stage in PARTS)) throw new Oops('Unknown action')
       if (ROUND[b.stage] && !(await s.all('seats', { edition_id: ed.id, round: ROUND[b.stage] })).length) throw new Oops("Those tables haven't been drawn yet.")
-      if (b.stage === 'pairs' && !ed.kit?.pairs?.length) throw new Oops('Add some This or That pairs first.')
+      if (['pairs', 'moments'].includes(b.stage) && !ed.kit?.[b.stage]?.length) throw new Oops(b.stage === 'pairs' ? 'Add some This or That pairs first.' : 'Add some moments first.')
       await to(ed, b.stage); return true
     }
     case 'kit': { const ed = await mine(); await s.set('editions', { id: ed.id }, { kit: cleanKit(b.kit || {}) }); return true }
     case 'links': { const ed = await mine(); await s.set('editions', { id: ed.id }, { links: cleanLinks(b.links || {}) }); return true }
-    case 'menti': { const ed = await mine(); if (b.on && !ed.links?.menti) throw new Oops('Add the Mentimeter voting link first.'); await s.set('editions', { id: ed.id }, { menti_on: !!b.on }); return true }
+    case 'run': { const ed = await mine(); await s.set('editions', { id: ed.id }, { run: cleanRun(b.run) }); return true }
+    case 'ask_room': { // any question, any time: one word back, or a choice
+      const ed = await mine(), q = text(b.q, 200), options = [...new Set(list(b.options).map((o: unknown) => text(o, 60)).filter(Boolean))].slice(0, 6)
+      if (!q) { await s.set('editions', { id: ed.id }, { asking: null }); return true }
+      if (options.length === 1) throw new Oops('Give them at least two choices, or none for one word.')
+      const used = (await s.all('answers', { edition_id: ed.id })).map(x => Number(x.key.match(/^ask-(\d+)$/)?.[1] || 0))
+      await s.set('editions', { id: ed.id }, { asking: { n: Math.max(0, ed.asking?.n || 0, ...used) + 1, q, options } }); return true
+    }
     case 'timer': { const ed = await mine(), m = Math.round(Number(b.minutes)); await s.set('editions', { id: ed.id }, { timer_ends_at: m > 0 && m <= 180 ? new Date(Date.parse(env.clock || env.now) + m * 60000).toISOString() : null }); return true }
-    case 'pair': { const ed = await mine(), n = Math.round(Number(b.no)); if (n >= 0 && n < (ed.kit?.pairs?.length || 0)) await s.set('editions', { id: ed.id }, { pair_no: n }); return true }
+    case 'item': {
+      const ed = await mine(), n = Math.round(Number(b.no)), of = ed.stage === 'stories' ? (await s.all('answers', { edition_id: ed.id, key: 'story' })).length : ed.kit?.[ed.stage]?.length || 0
+      if (n >= 0 && n < of) await s.set('editions', { id: ed.id }, { item_no: n, reveal: false }); return true
+    }
+    case 'reveal': { const ed = await mine(); await s.set('editions', { id: ed.id }, { reveal: true }); return true }
     case 'notice': { const ed = await mine(); await s.set('editions', { id: ed.id }, { notice: text(b.notice, 160) }); return true }
     case 'missions': { // one person each; members first, since they know how it goes
       const ed = await mine(), here = (await s.all('bookings', { edition_id: ed.id, status: 'reserved' })).filter(x => x.arrived_at), n = ed.kit?.spies?.length || 0
@@ -154,7 +202,8 @@ export async function eveningHost(s: Store, org: string, b: Row, env: Env) {
 
 /* ─────────── The guest ─────────── */
 async function theirs(s: Store, p: Row, env: Env) {
-  const eds = (await s.all('editions', { organiser_id: p.organiser_id, status: 'open' })).filter(e => e.stage !== 'done' && (e.stage || e.date === env.today))
+  const eds = (await s.all('editions', { organiser_id: p.organiser_id, status: 'open' })).filter(e => e.stage !== 'done' && (e.date === env.today || (e.stage && e.date >= addDays(env.today, -1)))) // one left open by mistake never blocks the next
+    .sort((a, b) => (b.date === env.today ? 1 : 0) - (a.date === env.today ? 1 : 0))
   for (const ed of eds) { const b = await one(s, 'bookings', { edition_id: ed.id, person_id: p.id, status: 'reserved' }); if (b) return { ed, b } }
   return null
 }
@@ -163,30 +212,35 @@ export async function tonightFor(s: Store, p: Row, env: Env) {
   const t = await theirs(s, p, env)
   if (!t) return null
   const { ed, b } = t, name = async (id: string) => (await one(s, 'people', { id }))?.name || ''
-  const base = { stage: ed.stage || 'doors', here: !!b.arrived_at, name: nameOf(ed as any), venue: ed.venue, topics: (ed.table_topics || []).length > 1 ? ed.table_topics : [], later: b.later_topic, notice: ed.notice || '', menti: ed.menti_on ? ed.links?.menti || null : null, afterroom: ed.stage === 'closing' ? ed.links?.afterroom || null : null }
+  const base = { stage: ed.stage || 'doors', here: !!b.arrived_at, name: nameOf(ed as any), venue: ed.venue, topics: (ed.run || []).includes('topics') && (ed.table_topics || []).length > 1 ? ed.table_topics : [], tables: (ed.run || []).includes('tables'), later: b.later_topic, notice: ed.notice || '', afterroom: ed.stage === 'closing' ? ed.links?.afterroom || null : null }
   if (!b.arrived_at) return base
   const round = ROUND[ed.stage], seats = round ? await s.all('seats', { edition_id: ed.id, round }) : [], mine = seats.find(x => x.person_id === p.id)
   const table = mine ? { no: mine.table_no, topic: round === 2 ? (ed.table_topics || [])[mine.table_no - 1] || '' : '', people: (await Promise.all(seats.filter(x => x.table_no === mine.table_no && x.person_id !== p.id).map(x => name(x.person_id)))).sort() } : null
+  const now = askedNow(ed), ask = now && { ...now, mine: (await one(s, 'answers', { edition_id: ed.id, person_id: p.id, key: now.key }))?.value ?? null }
+  const reading = ed.stage === 'stories' ? (await tally(s, ed, null)).stories?.[ed.item_no] || '' : '', say = ed.stage === 'toast' ? ed.kit?.toast || '' : '', promise = ed.stage === 'promise' ? { edition_id: ed.id, lead: ed.kit?.promise || '' } : null, written = !!promise && !!(await one(s, 'promises', { edition_id: ed.id, person_id: p.id }))
   const spy = !['closing'].includes(ed.stage) && b.mission != null ? ed.kit?.spies?.[b.mission] || null : null
   const question = round === 1 ? ed.kit?.first || '' : round === 2 && !table?.topic ? ed.kit?.second || '' : ''
-  if (ed.stage !== 'closing') return { ...base, table, spy, question }
+  if (ed.stage !== 'closing') return { ...base, table, spy, question, ask, reading, say, promise, written }
   const answered = (await s.all('wishes', { edition_id: ed.id, person_id: p.id })).length > 0
   const room = answered ? [] : await Promise.all((await s.all('bookings', { edition_id: ed.id, status: 'reserved' })).filter(x => x.arrived_at && x.person_id !== p.id).map(async x => ({ id: x.person_id, name: await name(x.person_id) })))
-  return { ...base, table, answered, room: room.sort((a, b) => a.name.localeCompare(b.name)) }
+  return { ...base, ask: ed.asking ? ask : null, answered, room: room.sort((a, b) => a.name.localeCompare(b.name)) }
 }
 
 /** What the room's screen shows. Its key opens this and nothing else. */
 export async function screenView(s: Store, k: unknown, env: Env) {
-  const ed = text(k, 80).length >= 16 ? await one(s, 'editions', { screen_key: text(k, 80) }) : null
+  const ed = text(k, 80).length >= 8 ? await one(s, 'editions', { screen_key: text(k, 80) }) : null
   if (!ed) throw new Oops("This screen link isn't one of ours.")
-  const stage = ed.stage || 'doors', round = ROUND[stage], pairs = ed.kit?.pairs || [], base = { stage, name: nameOf(ed as any), about: ed.about, notice: ed.notice || '', ends: ed.timer_ends_at }
-  if (ed.menti_on && ed.links?.menti) return { ...base, menti: ed.links.menti, embed: ed.links.menti_embed || null }
+  const stage = ed.stage || 'doors', round = ROUND[stage], now = askedNow(ed), base = { stage, name: nameOf(ed as any), about: ed.about, notice: ed.notice || '', ends: ed.timer_ends_at }
+  if (ed.asking || ['word', 'pairs', 'moments'].includes(stage)) { const { stories: _, ...t } = await tally(s, ed, now); return { ...base, ask: now, ...t } }
+  if (stage === 'stories') { const all = (await tally(s, ed, null)).stories || []; return { ...base, reading: all[ed.item_no] || '', no: ed.item_no + 1, of: all.length } }
+  if (stage === 'toast') return { ...base, say: ed.kit?.toast || '' }
+  if (stage === 'promise') return { ...base, lead: ed.kit?.promise || '' }
+  if (stage === 'doors' && now) return { ...base, sent: (await tally(s, ed, now)).count }
   if (round) {
     const seats = await s.all('seats', { edition_id: ed.id, round }), nos = [...new Set(seats.map(x => x.table_no))].sort((a, b) => a - b)
     const tables = await Promise.all(nos.map(async no => ({ no, topic: round === 2 ? (ed.table_topics || [])[no - 1] || '' : '', people: (await Promise.all(seats.filter(x => x.table_no === no).map(async x => (await one(s, 'people', { id: x.person_id }))?.name || ''))).sort() })))
     return { ...base, tables, question: round === 1 ? ed.kit?.first || '' : tables.some(t => t.topic) ? '' : ed.kit?.second || '' }
   }
-  if (stage === 'pairs') return { ...base, pair: pairs[ed.pair_no] || null, no: ed.pair_no + 1, of: pairs.length }
   if (stage === 'done') { const next = (await s.all('editions', { organiser_id: ed.organiser_id, status: 'open' })).filter(e => e.date > ed.date).sort((a, b) => a.date.localeCompare(b.date))[0]; return { ...base, afterroom: ed.links?.afterroom || null, next: next ? longDate(next.date) + (next.theme ? `: ${next.theme}` : '') : '' } }
   return base
 }
@@ -224,7 +278,8 @@ export async function extrasFor(s: Store, p: Row, env: Env) {
     const others = (await s.all('coffee_people', { coffee_id: it.id })).filter(x => x.person_id !== p.id && x.answer !== 'no')
     coffee = { id: it.id, date: it.date, time: it.at_time, place: it.place, answer: c.answer, people: await Promise.all(others.map(async x => text((await one(s, 'people', { id: x.person_id }))?.name).split(/\s+/)[0])) }
   }
-  return { met: await met(s, p), coffee }
+  const kept = (await s.all('promises', { person_id: p.id })).sort((a, b) => String(b.written_at).localeCompare(String(a.written_at)))[0]
+  return { met: await met(s, p), coffee, promise: kept ? { id: kept.id, lead: kept.lead, cipher: kept.cipher, iv: kept.iv, progress: kept.progress, written: String(kept.written_at).slice(0, 10) } : null }
 }
 
 export async function eveningGuest(s: Store, p: Row, a: Row, env: Env) {
@@ -242,6 +297,27 @@ export async function eveningGuest(s: Store, p: Row, a: Row, env: Env) {
       if (free.length) await s.set('bookings', { id: free[Math.floor(Math.random() * free.length)].id }, { mission: no })
       return true
     }
+    case 'answer': {
+      const t = await theirs(s, p, env), now = t?.b.arrived_at ? askedNow(t.ed) : null
+      if (!t || !now || now.key !== a.key || now.kind === 'talk') throw new Oops('That question has closed.')
+      let v = text(a.value, 240)
+      if (now.kind === 'choice' && !(v in now.options)) throw new Oops('Pick one of the choices.')
+      if (now.kind === 'word') v = v.split(/\s+/)[0].slice(0, 24).toLowerCase()
+      if (now.kind === 'guess') v = String(num(v) || '')
+      if (!v) throw new Oops(now.kind === 'guess' ? 'Type a number.' : 'Write something first.')
+      const w = { edition_id: t.ed.id, person_id: p.id, key: now.key }
+      if (!(await s.set('answers', w, { value: v })).length) await s.add('answers', { ...w, organiser_id: p.organiser_id, value: v })
+      return true
+    }
+    case 'promise': { // arrives already scrambled by their phone
+      const t = await theirs(s, p, env), ok = (v: unknown, max: number) => typeof v === 'string' && v.length <= max && /^[A-Za-z0-9_-]+$/.test(v)
+      if (!t?.b.arrived_at || t.ed.stage !== 'promise') throw new Oops('This part of the evening has passed.')
+      if (!ok(a.cipher, 8000) || !ok(a.iv, 64)) throw new Oops('Something went wrong locking it. Try again.')
+      if (await one(s, 'promises', { edition_id: t.ed.id, person_id: p.id })) throw new Oops('Yours is already locked in.')
+      await s.add('promises', { organiser_id: p.organiser_id, edition_id: t.ed.id, person_id: p.id, lead: t.ed.kit?.promise || '', cipher: a.cipher, iv: a.iv, written_at: env.now })
+      return true
+    }
+    case 'progress': { const n = Math.round(Number(a.progress)); if (n >= 1 && n <= 5) await s.set('promises', { id: a.id, person_id: p.id }, { progress: n }); return true }
     case 'later_topic': {
       const t = await theirs(s, p, env)
       if (t && (t.ed.table_topics || []).includes(a.topic)) await s.set('bookings', { id: t.b.id }, { later_topic: a.topic })

@@ -9,15 +9,13 @@ import EditionsApp from './editions/EditionsApp.jsx'
 import { CalendarApp, AfterRoomApp, TopicsApp } from './year/YearApps.jsx'
 import RoomScreen from './screen/RoomScreen.jsx'
 import MeApp from './me/MeApp.jsx'
-import CommitApp from './commit/CommitApp.jsx'
-import ScreenView from './screen/ScreenView.jsx'
+import JoinApp from './join/JoinApp.jsx'
 import Fishbowl from './screen/Fishbowl.jsx'
 import './index.css'
 
 const path = window.location.pathname
 const Root = path.startsWith('/ix') ? RegApp
-           : path.startsWith('/c/') ? CommitApp
-           : path.startsWith('/screen') ? ScreenView
+           : path.startsWith('/join') ? JoinApp
            : path.startsWith('/fishbowl') ? Fishbowl
            : path.startsWith('/me/') ? MeApp
            : path.startsWith('/room/') ? RoomScreen

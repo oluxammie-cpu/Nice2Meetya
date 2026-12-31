@@ -83,3 +83,6 @@ textarea.input { resize: vertical; }
 .table p { font-size: 17px; line-height: 1.6; }
 .menu:focus-visible, .day:focus-visible, .month button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
 .part summary { list-style: none; } .part summary::-webkit-details-marker { display: none; } .part summary:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+.split p { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; font-size: 17px; border-bottom: 1px solid #1f1f1f; padding: 8px 0; } .split b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 34px; line-height: 1; color: var(--gold); }
+.order { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #1f1f1f; min-height: 54px; } .order > span { flex: 1; font-size: 17px; }
+.order button { background: none; border: none; color: var(--gold); font-size: 20px; width: 44px; height: 44px; cursor: pointer; } .order button:disabled { color: #4a4a4a; cursor: default; }

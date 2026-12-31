@@ -4,7 +4,7 @@ import { waLink } from '../reg/api.js'
 import { PRACTICE } from '../lib/backend.js'
 import { mine } from '../editions/api.js'
 import { pageLink } from '../people/lib.js'
-import { Tonight, Met, Coffee, Suggest } from './Evening.jsx'
+import { Tonight, Met, Coffee, Suggest, Commitment } from './Evening.jsx'
 import { longDate, dayMonth, naira, cardFee, halfOf, lagosToday } from '../../supabase/functions/_shared/terms.ts'
 import s from './Me.module.css'
 
@@ -156,13 +156,13 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
   }
   const back = () => show('home')
 
-  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.member && ['Suggest something to talk about', 'suggest']].filter(Boolean)
+  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.promise && ['Your commitment', 'promise'], v.member && ['Suggest something to talk about', 'suggest']].filter(Boolean)
   const More = () => links.length > 0 && <div className={s.dates}>{links.map(([t, to, n]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{n || '→'}</span></button>)}</div>
   const live = v?.tonight?.here && v.tonight.stage !== 'done'
   // Tables and the closing question appear without anyone having to reload
   useEffect(() => {
     if (!live) return
-    const t = setInterval(() => { if (!document.hidden) mine(token, 'load').then(setV).catch(() => {}) }, 10000)
+    const t = setInterval(() => { if (!document.hidden) mine(token, 'load').then(setV).catch(() => {}) }, 5000)
     return () => clearInterval(t)
   }, [live, token])
 
@@ -171,8 +171,9 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
     if (view === 'gave') return <Gave g={v.gave} back={back} />
     if (view === 'passed') return <Gave g={v.gave} passed back={back} />
     if (view === 'met' && v.met.length) return <Met v={v} act={act} back={back} />
+    if (view === 'promise' && v.promise) return <Commitment v={v} act={act} token={token} back={back} />
     if (view === 'suggest') return <Suggest act={act} back={back} />
-    if (v.tonight && view !== 'pay') return <Tonight v={v} act={act} pay={() => show('pay')} busy={busy} />
+    if (v.tonight && view !== 'pay') return <Tonight v={v} act={act} pay={() => show('pay')} busy={busy} token={token} />
     if (v.stopped) return <><h1 className={s.h1}>Understood, {v.first}.</h1><p className={s.body}>We won't send you any more invitations. If you change your mind, this page is still yours.</p><button className={s.plain} onClick={() => act('come_back')}>I've changed my mind</button></>
     if (!v.edition) return <><Coffee v={v} act={act} /><h1 className={s.h1}>We'll be in touch, {v.first}.</h1>
       <p className={s.body}>{v.next.length ? "You'll hear from us before seats open for the next one. These are the dates we have so far." : "You'll hear from us when the next date is set."}</p>

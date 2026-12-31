@@ -42,7 +42,7 @@ export default function Fishbowl() {
   })
   const skip = () => setG(x => ({ ...x, bowl: [...x.bowl.slice(1), x.bowl[0]] }))
   const nextRound = () => setG(x => ({ ...x, round: x.round + 1, bowl: shuffle(ITEMS), roundOver: false }))
-  const reset = () => { if (window.confirm('Start Fishbowl again from round 1? The scores go back to zero.')) setG(fresh()) }
+  const [sure, setSure] = useState(false), reset = () => { if (sure || g.done) { setG(fresh()); setSure(false) } else { setSure(true); setTimeout(() => setSure(false), 4000) } }
 
   const [a, b] = g.scores
   return (
@@ -86,7 +86,7 @@ export default function Fishbowl() {
         </main>
       )}
 
-      {!playing && !g.done && <button className={s.reset} onClick={reset}>Start over</button>}
+      {!playing && !g.done && <button className={s.reset} onClick={reset}>{sure ? 'Tap again to clear the scores' : 'Start over'}</button>}
     </div>
   )
 }

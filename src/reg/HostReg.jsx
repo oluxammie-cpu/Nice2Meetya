@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import Tonight from './Tonight'
 import { supabase } from '../lib/supabase.js'
 import { host, MOCK, naira, alumniLink, waLink } from './api.js'
 import s from './Host.module.css'
@@ -438,49 +437,6 @@ function Kitchen({ data }) {
   </>
 }
 
-/* ─────────── Commitments ─────────── */
-function Commitments({ from }) {
-  const [st, setSt] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-  useEffect(() => { host('commitment_stats').then(setSt).catch(e => setNote(e.message)) }, [])
-  async function invite() {
-    setBusy(true); setNote('')
-    try {
-      const r = await host('commitments_invite')
-      setSt(r.stats)
-      setNote(`${r.sent} emailed${r.failed ? ` · ${r.failed} failed` : ''}`)
-    } catch (e) { setNote(e.message) }
-    setBusy(false)
-  }
-  if (!st) return note ? <p className={s.err}>{note}</p> : <p className={s.empty}>Loading…</p>
-  const nudge = p => `Hi ${first(p.name)}, it's ${from}. Your 2027 commitment page is waiting: ${window.location.origin}/c/${p.token}\n\nOnly you can read what you write there.`
-  return <>
-    <div className={s.stats}>
-      <div><b>{st.written}</b><span>written</span></div>
-      <div><b>{st.invited}</b><span>emailed</span></div>
-      <div><b>{st.seats}</b><span>confirmed seats</span></div>
-      <div><b>{st.latest ? (st.latest.average ?? '–') : '–'}</b><span>last check-in</span></div>
-    </div>
-    <p className={s.note}>The morning after the Reunion, email everyone who paid a link to write down their 2027 commitment. What they write is locked on their phone; nobody here can read it, so you only ever see counts.</p>
-    <button className="btn btn-gold" style={{ width: '100%', margin: '14px 0 6px' }} disabled={busy} onClick={invite}>
-      {busy ? 'Sending…' : st.invited ? 'Email anyone not yet sent' : 'Email everyone their commitment link'}
-    </button>
-    {note && <p className={s.note}>{note}</p>}
-    {st.pending.length > 0 && <>
-      <p className={s.count} style={{ marginTop: 26 }}>{st.pending.length} haven't written theirs</p>
-      <ul className={s.list}>
-        {st.pending.map(p => (
-          <li key={p.token} className={s.row}>
-            <div className={s.who}><span className={s.name}>{p.name}</span></div>
-            <a className="btn btn-ghost btn-sm" target="_blank" rel="noreferrer" href={waLink(nudge(p), p.phone)}>Nudge</a>
-          </li>
-        ))}
-      </ul>
-    </>}
-  </>
-}
-
 /* ─────────── Setup ─────────── */
 function Setup({ data, act }) {
   const ed = data.edition
@@ -557,13 +513,13 @@ function Setup({ data, act }) {
 }
 
 /* ─────────── Shell ─────────── */
-const TABS = ['Invites', 'Room', 'Kitchen', 'Tonight', 'Commitments', 'Setup']
+const TABS = ['Room', 'Kitchen', 'Invites', 'Setup']
 
 export default function HostReg() {
   const [authed, setAuthed] = useState(MOCK)
   const [checking, setChecking] = useState(!MOCK)
   const [data, setData] = useState(null)
-  const [tab, setTab] = useState('Invites')
+  const [tab, setTab] = useState('Room')
   const [err, setErr] = useState('')
 
   useEffect(() => {
@@ -602,9 +558,7 @@ export default function HostReg() {
           {tab === 'Invites' && <Invites data={data} act={act} />}
           {tab === 'Room' && <Room data={data} act={act} />}
           {tab === 'Kitchen' && <Kitchen data={data} />}
-          {tab === 'Tonight' && <Tonight data={data} act={act} />}
           {tab === 'Setup' && <Setup data={data} act={act} />}
-          {tab === 'Commitments' && <Commitments from={first(data.me?.name) || 'Sam'} />}
         </>}
       </div>
     </div>

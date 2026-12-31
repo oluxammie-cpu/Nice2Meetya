@@ -5,12 +5,14 @@ import PeopleApp from '../people/PeopleApp.jsx'
 import EditionsApp from '../editions/EditionsApp.jsx'
 import { CalendarApp, AfterRoomApp, TopicsApp } from '../year/YearApps.jsx'
 import RoomScreen from '../screen/RoomScreen.jsx'
+import JoinApp from '../join/JoinApp.jsx'
+import Fishbowl from '../screen/Fishbowl.jsx'
 import MeApp from '../me/MeApp.jsx'
 import { setToday } from './db.js'
 import '../index.css'
 import s from './Practice.module.css'
 
-const WHO = [['host', 'The host'], ['tolu', 'Tolu, a guest'], ['bayo', 'Bayo, a member'], ['kemi', 'Kemi, booked'], ['screen', "The room's screen"]]
+const WHO = [['host', 'The host'], ['tolu', 'Tolu, a guest'], ['bayo', 'Bayo, a member'], ['kemi', 'Kemi, booked'], ['screen', 'The TV'], ['join', 'Someone new'], ['fishbowl', 'Fishbowl']]
 const DAYS = [['2027-02-21', '21 February'], ['2027-02-23', '23 February'], ['2027-03-15', '15 March'], ['2027-03-22', '22 March'], ['2027-03-28', 'The evening'], ['2027-04-02', '2 April']]
 const PLACES = { calendar: CalendarApp, editions: EditionsApp, people: PeopleApp, afterroom: AfterRoomApp, topics: TopicsApp }
 function Practice() {
@@ -23,8 +25,8 @@ function Practice() {
       <label><span>See the site as</span><select value={who} onChange={e => setWho(e.target.value)}>{WHO.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       <label><span>Pretend today is</span><select value={day} onChange={e => setDay(e.target.value)}>{DAYS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
     </div>
-    {who === 'screen' ? <RoomScreen roomKey="practice-screen-momentum" /> : who !== 'host' ? <MeApp key={who} token={`practice-page-${who}`} today={day} />
-      : <Place key={day + at.join()} nav={nav} today={day} openScreen={() => setWho('screen')} start={at[1] ? [at[1], at[2]] : undefined} />}
+    {who === 'screen' ? <RoomScreen roomKey="practice-momentum" /> : who === 'join' ? <JoinApp /> : who === 'fishbowl' ? <Fishbowl /> : who !== 'host' ? <MeApp key={who} token={`practice-page-${who}`} today={day} />
+      : <Place key={day + at.join()} nav={nav} today={day} openScreen={setWho} start={at[1] ? [at[1], at[2]] : undefined} />}
   </>
 }
 ReactDOM.createRoot(document.getElementById('root')).render(<Practice />)

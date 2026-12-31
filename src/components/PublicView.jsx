@@ -3,12 +3,12 @@ import { useEffect, useRef } from 'react'
 const EVENING = [
   { name: 'Arrive',        desc: 'The room is already chosen. You only have to walk in.' },
   { name: 'Rounds',        desc: 'Structured conversations with people you would not have met otherwise. We move you; you bring yourself.' },
-  { name: 'Dinner',        desc: 'Ordered ahead and served together, so nothing interrupts the talk.' },
+  { name: 'Dinner',        desc: 'Everyone together at one long table. Dinner comes with your seat.' },
   { name: 'The Afterroom', desc: "The conversation starts at the event. It doesn't end there." },
 ]
 import styles from './PublicView.module.css'
 
-export default function PublicView({ goGate }) {
+export default function PublicView() {
   const bokehRef = useRef(null)
 
   useEffect(() => {
@@ -54,9 +54,7 @@ export default function PublicView({ goGate }) {
           A curated encounter for people who have built something.
         </p>
         <div className={`${styles.ctaRow} fade-up delay-3`}>
-          <button className="btn btn-gold" onClick={() => goGate('guest')}>
-            I'm Attending Tonight
-          </button>
+          <a className="btn btn-gold" style={{ textDecoration: 'none' }} href="/join">Ask for a seat</a>
           <button className="btn btn-ghost" onClick={() => {
             document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' })
           }}>
@@ -106,17 +104,17 @@ export default function PublicView({ goGate }) {
       {/* COMMUNITY */}
       <div className={styles.communityBand}>
         <h2 className={styles.communityHeadline}>
-          THE REUNION<br />
-          <span>2026</span>
+          AT THE TABLE<br />
+          <span>IN 2027</span>
         </h2>
-        <p className={styles.communitySub}>An evening of good company as the year turns.</p>
+        <p className={styles.communitySub}>Four evenings in Lagos, each with its own theme.</p>
         <div className={styles.badgeRow}>
-          {['Lagos', 'December', 'By invitation'].map(b => (
+          {['Lagos', 'Dinner included', 'By invitation'].map(b => (
             <span key={b} className={styles.badge}>{b}</span>
           ))}
         </div>
         <p className={styles.communitySub} style={{ marginTop: '24px', marginBottom: 0 }}>
-          Seats are by invitation, extended by the people already in the room.
+          Most people come through someone already in the room. If you don't know anyone yet, ask us.
         </p>
       </div>
 

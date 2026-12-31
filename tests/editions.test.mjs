@@ -23,7 +23,7 @@ store.drop = async (t, w) => { await db.query(`delete from ${t} where ${cond(w)}
 const raw = { add: store.add, set: store.set }, flat = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : v]))
 store.add = (t, r) => raw.add(t, flat(r)); store.set = (t, w, p) => raw.set(t, w, flat(p))
 let n = 0, paidAt = {}, bad = new Set()
-const env = { today: '2027-02-22', get now() { return env.today + 'T10:00:00.000Z' }, phone: v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 ? '234' + d.slice(1) : d.length === 13 ? d : null }, code: k => 'c'.repeat(k - 4) + String(++n).padStart(4, '0'),
+const env = { today: '2027-02-22', get now() { return env.today + 'T10:00:00.000Z' }, phone: v => C.normPhone(v), code: k => 'c'.repeat(k - 4) + String(++n).padStart(4, '0'),
   pay: { start: async p => { paidAt[p.reference] = p.amount; return 'url' }, check: async r => ({ ok: !bad.has(r), amount: paidAt[r] }) } }
 const org = (await store.all('organisers', {}))[0].id, host = b => C.hostAction(store, org, b, env)
 const who = async name => (await store.all('people', { name }))[0]
@@ -178,18 +178,42 @@ test('questions, pairs, missions and the screen all follow the one console', asy
   const spy = gs.find(g => g.id === m[0].person_id), plain = gs.find(g => !m.some(b => b.person_id === g.id)); assert.ok((await load(spy)).tonight.spy.title); assert.equal((await load(plain)).tonight.spy, null)
   await go(spy, 'pass_mission'); m = await spies(); assert.equal(m.length, 2); assert.ok(!m.some(b => b.person_id === spy.id))
   await act('notice', { notice: 'Move in' }); assert.equal((await shown()).notice, 'Move in'); await act('draw', { round: 1 }); let v = await shown(); assert.equal(v.question, 'Why?'); assert.equal(v.notice, ''); assert.equal(v.tables.flatMap(t => t.people).length, 6); assert.equal((await load(gs[0])).tonight.question, 'Why?')
-  await act('stage', { stage: 'pairs' }); await act('pair', { no: 1 }); await act('pair', { no: 9 }); assert.deepEqual((await shown()).pair, ['D', 'E']); await act('stage', { stage: 'tables' }); assert.equal((await shown()).stage, 'tables')
+  await act('stage', { stage: 'pairs' }); await act('item', { no: 1 }); await act('item', { no: 9 }); assert.deepEqual((await shown()).ask.options, ['D', 'E']); await act('stage', { stage: 'tables' }); assert.equal((await shown()).stage, 'tables')
   v = JSON.stringify(await shown()); assert.ok(!/token|phone|mission|@/.test(v)); for (const key of ['', undefined, 'x'.repeat(32)]) await no(() => C.guestAction(store, { action: 'screen', key }, env), /one of ours/)
   await store.drop('seats', { edition_id: e.id }); await act('stage', { stage: 'dinner' }); await act('end'); assert.equal((await store.all('seats', { edition_id: e.id })).length, 6); assert.match((await shown()).stage, /done/)
 })
-test('playlist, Mentimeter, countdown and after-room reach the right places', async () => {
+test('playlist, countdown and after-room reach the right places', async () => {
   env.today = '2027-12-04'; const e = await store.add('editions', { organiser_id: org, date: '2027-12-04', status: 'open' }), p = room[0], act = (action, x = {}) => host({ action, edition_id: e.id, ...x }), shown = () => C.guestAction(store, { action: 'screen', key: e.screen_key }, env)
   await store.add('bookings', { organiser_id: org, edition_id: e.id, person_id: p.id, status: 'reserved', price_kobo: 100, deposit_kobo: 100, half_days: 14, move_days: 7, full_days: 2, share: 'all' }); await go(p, 'here')
-  await no(() => act('menti', { on: true }), /voting link first/); for (const bad of ['javascript:alert(1)', 'http://x.com', 'https://x.com/"><b>', 'my playlist']) await no(() => act('links', { links: { playlist: bad } }), /doesn't look right/)
-  await act('links', { links: { menti: 'menti.com/abc', afterroom: 'https://chat.whatsapp.com/x', playlist: 'https://p.com', other: 'https://no.com' } }); await act('menti', { on: true })
-  assert.equal((await load(p)).tonight.menti, 'https://menti.com/abc'); let v = await shown(); assert.equal(v.menti, 'https://menti.com/abc'); assert.ok(!JSON.stringify(v).includes('p.com'))
+  for (const bad of ['javascript:alert(1)', 'http://x.com', 'https://x.com/"><b>', 'my playlist']) await no(() => act('links', { links: { playlist: bad } }), /doesn't look right/)
+  await act('links', { links: { afterroom: 'https://chat.whatsapp.com/x', playlist: 'p.com/list', other: 'https://no.com' } }); let v = await shown(); assert.ok(!JSON.stringify(v).includes('p.com'))
   await act('timer', { minutes: 10 }); assert.equal(new Date((await shown()).ends).toISOString(), '2027-12-04T10:10:00.000Z'); await act('kit', { kit: { notes: { doors: 'Low music', bad: 'x' } } })
-  let o = await act('stage', { stage: 'closing' }); assert.deepEqual(o.editions.find(x => x.id === e.id).kit.notes, { doors: 'Low music' }); v = await load(p); assert.equal(v.tonight.menti, null); assert.equal(v.tonight.afterroom, 'https://chat.whatsapp.com/x'); assert.equal((await shown()).ends, null); assert.ok(!JSON.stringify(v).includes('Low music'))
+  let o = await act('stage', { stage: 'closing' }); assert.deepEqual(o.editions.find(x => x.id === e.id).kit.notes, { doors: 'Low music' }); v = await load(p); assert.equal(v.tonight.afterroom, 'https://chat.whatsapp.com/x'); assert.equal((await shown()).ends, null); assert.ok(!JSON.stringify(v).includes('Low music'))
+})
+test('one number, however it is typed, is one person', async () => {
+  for (const v of ['08031234567', '+234 803 123 4567', '+234 (0)803 123 4567', '2340803 1234567', '00234 8031234567', '8031234567', '0803-123-4567']) assert.equal(C.normPhone(v), '2348031234567', v)
+  assert.equal(C.normPhone('+44 7700 900123'), '447700900123'); for (const v of ['', '0803', '23480312', 'abc', '234803123456789']) assert.equal(C.normPhone(v), null, v)
+  const n = async () => (await store.all('people', { organiser_id: org })).length, before = await n(), ask = x => C.guestAction(store, { action: 'ask_in', ...x }, env)
+  const known = await ask({ name: 'B. Martins', phone: '+234 (0)801 000 0001' }); assert.equal(await n(), before); const b = await store.all('people', { phone: '2348010000001' }); assert.equal(b[0].name, 'Bayo Martins'); assert.ok(b[0].asked_at)
+  const fresh = await ask({ name: 'New Person', phone: '0809 111 2222', work: 'Baker', through: 'Bayo' }); assert.equal(await n(), before + 1); assert.deepEqual(known, fresh); await ask({ name: 'Again', phone: '2348091112222' }); assert.equal(await n(), before + 1)
+  await ask({ name: 'Robot', phone: '08099998888', website: 'x' }); assert.equal(await n(), before + 1); await no(() => ask({ name: 'x', phone: '12' }), /look right/)
+})
+test('the Reunion runs from the same page: stories, moments, words, toast and private commitments', async () => {
+  env.today = '2027-12-28'; const e = await store.add('editions', { organiser_id: org, date: '2027-12-28', status: 'open', theme: 'The Reunion' }), gs = room.slice(0, 5), act = (action, x = {}) => host({ action, edition_id: e.id, ...x }), shown = () => C.guestAction(store, { action: 'screen', key: e.screen_key }, env)
+  for (const p of gs) { await store.add('bookings', { organiser_id: org, edition_id: e.id, person_id: p.id, status: 'reserved', price_kobo: 100, deposit_kobo: 100, half_days: 14, move_days: 7, full_days: 2, share: 'all' }) }
+  let o = await act('run', { run: ['dinner', 'moments', 'nonsense', 'moments', 'stories', 'word', 'promise', 'closing', 'doors', 'toast'] }); assert.deepEqual(o.editions.find(x => x.id === e.id).run, ['doors', 'dinner', 'moments', 'stories', 'word', 'promise', 'toast', 'closing'])
+  await act('kit', { kit: { story: 'Tell us', word: 'Your year', promise: 'I will', toast: 'To us', moments: [{ kind: 'side', h: 'H1', q: 'Q1', a: 'Yes', b: 'No' }, { kind: 'guess', h: 'H2', q: 'Q2', ask: 'How many?', answer: '2,000', show: '2 billion', note: 'secret note' }, { kind: 'side', h: 'broken' }] } })
+  for (const p of gs) await go(p, 'here'); await go(gs[0], 'answer', { key: 'story', value: 'I moved house twice' }); let v = await go(gs[0], 'answer', { key: 'story', value: 'I moved house' }); assert.equal(v.tonight.ask.mine, 'I moved house'); await go(gs[1], 'answer', { key: 'story', value: 'I sold a car' })
+  o = await act('stage', { stage: 'moments' }); assert.equal(o.live.stories.length, 2); assert.ok(!JSON.stringify(o.live).includes(gs[0].id)); await no(() => go(gs[0], 'answer', { key: 'story', value: 'late' }), /closed/)
+  await go(gs[0], 'answer', { key: 'moment-0', value: '0' }); await go(gs[1], 'answer', { key: 'moment-0', value: '1' }); await go(gs[1], 'answer', { key: 'moment-0', value: '0' }); await no(() => go(gs[2], 'answer', { key: 'moment-0', value: '7' }), /one of the choices/); assert.deepEqual((await shown()).split, [2, 0])
+  await act('item', { no: 1 }); await go(gs[0], 'answer', { key: 'moment-1', value: '1,900' }); await go(gs[1], 'answer', { key: 'moment-1', value: '50' }); let t = await shown(); assert.equal(t.count, 2); assert.ok(!JSON.stringify(t).match(/2 billion|2000|secret|Guest/)); assert.ok(!JSON.stringify(await load(gs[2])).match(/2 billion|2000|secret note/))
+  await act('reveal'); t = await shown(); assert.equal(t.ask.shown, '2 billion'); assert.deepEqual(t.closest, ['Guest0']); await no(() => go(gs[2], 'answer', { key: 'moment-1', value: '3' }), /closed/)
+  await act('stage', { stage: 'stories' }); t = await shown(); assert.equal(t.of, 2); await act('item', { no: 1 }); await act('item', { no: 5 }); assert.equal((await shown()).no, 2)
+  await act('stage', { stage: 'word' }); for (const [i, w] of ['Hope', 'hope ', 'Tired out', 'Rest', 'Hope'].entries()) await go(gs[i], 'answer', { key: 'word', value: w }); assert.deepEqual((await shown()).words, [['Hope', 3], ['Rest', 1], ['Tired', 1]])
+  await act('ask_room', { q: 'More wine?', options: ['Yes', 'No', 'Yes'] }); await go(gs[0], 'answer', { key: 'ask-1', value: '1' }); assert.deepEqual((await shown()).split, [0, 1]); await act('ask_room', { q: '' }); await act('ask_room', { q: 'One word?' }); assert.equal((await shown()).ask.key, 'ask-2'); await act('ask_room', { q: '' })
+  await no(() => go(gs[0], 'promise', { cipher: 'abc', iv: 'def' }), /passed/); await act('stage', { stage: 'promise' }); await no(() => go(gs[0], 'promise', { cipher: 'plain words here!', iv: 'x' }), /went wrong/); v = await go(gs[0], 'promise', { cipher: 'abc', iv: 'def' }); assert.equal(v.tonight.written, true); await no(() => go(gs[0], 'promise', { cipher: 'abc', iv: 'def' }), /already/)
+  await go(gs[1], 'progress', { id: v.promise.id, progress: 5 }); await go(gs[0], 'progress', { id: v.promise.id, progress: 3 }); assert.equal((await load(gs[0])).promise.progress, 3); assert.equal((await load(gs[1])).promise, null); assert.ok(!('promises' in await host({ action: 'overview' })))
+  await act('end'); assert.equal((await load(gs[0])).met.filter(m => m.date === '2027-12-28').length, 4)
 })
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0

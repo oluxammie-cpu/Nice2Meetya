@@ -7,3 +7,4 @@ async function practice(who, body) {
 }
 export const editions = (action, body = {}) => (PRACTICE ? practice('host', { action, ...body }) : invoke('editions', { action, ...body }))
 export const mine = (token, action, body = {}) => (PRACTICE ? practice('guest', { action, token, ...body }) : invoke('me', { action, token, ...body }))
+export const ask = (action, body = {}) => (PRACTICE ? practice('guest', { action, ...body }) : invoke('me', { action, ...body })) // no private link needed

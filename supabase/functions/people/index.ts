@@ -90,6 +90,7 @@ Deno.serve(async req => {
         const own = must(await db.from('people').select('id').eq('id', b.person_id).eq('organiser_id', me.org).maybeSingle())
         if (!own) return fail('Person not found.', 404)
         must(await db.from('message_sends').insert({ organiser_id: me.org, person_id: b.person_id, title: text(b.title, 80), body: text(b.body, 4000), channel: 'whatsapp', sent_by: me.name }))
+        must(await db.from('people').update({ asked_at: null }).eq('id', b.person_id).eq('organiser_id', me.org))
         return await overview(me)
       }
 

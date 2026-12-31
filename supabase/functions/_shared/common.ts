@@ -23,16 +23,7 @@ export const db = createClient(
 )
 
 /** Normalise Nigerian numbers to 234XXXXXXXXXX. Returns null if invalid. */
-export function normPhone(input: string): string | null {
-  let d = String(input || '').replace(/\D/g, '')
-  if (d.startsWith('00')) d = d.slice(2)
-  if (d.startsWith('0') && d.length === 11) d = '234' + d.slice(1)
-  if (d.length === 10 && /^[789]/.test(d)) d = '234' + d
-  if (/^234[789]\d{9}$/.test(d)) return d
-  // allow international numbers for diaspora guests
-  if (d.length >= 10 && d.length <= 15 && !d.startsWith('0')) return d
-  return null
-}
+export { normPhone } from './core.ts'
 
 export function token(len = 10) {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789' // no look-alikes

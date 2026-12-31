@@ -1,10 +1,10 @@
 // Everything editions and bookings do, kept apart from where the data lives.
 // The server gives it the real database and Paystack; the practice copy gives it memory and pretend payments.
 import { addDays, deadlines, leastNow, standing, cardFee, longDate } from './terms.ts'
-import { eveningHost, eveningGuest, tonightFor, extrasFor, cleanKit, screenView } from './evening_core.ts'
+import { eveningHost, eveningGuest, tonightFor, extrasFor, cleanKit, cleanRun, screenView, liveTally } from './evening_core.ts'
 import { yearHost, yearGuest, noteTopic } from './year_core.ts'
 import { Oops, text, one, isDate, type Row, type Store, type Env } from './core.ts'
-export { Oops, type Store, type Env, type Pay } from './core.ts'
+export { Oops, normPhone, type Store, type Env, type Pay } from './core.ts'
 
 const first = (n: string) => text(n).split(/\s+/)[0]
 const goodEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)
@@ -28,8 +28,9 @@ export async function hostOverview(s: Store, org: string) {
   for (const x of wishes) (answered[x.edition_id] ||= new Set()).add(x.person_id)
   for (const x of bonds) kept[x.what] = (kept[x.what] || 0) + 1
   editions.sort((a, b) => a.date.localeCompare(b.date))
+  const on = editions.filter(e => e.stage && e.stage !== 'done').sort((a, b) => b.date.localeCompare(a.date))[0]
   return {
-    editions, passes, bookings: bookings.map(b => ({ ...b, paid: paidOn(payments, b.id) })), seats, kept,
+    editions, passes, live: on ? { edition_id: on.id, ...(await liveTally(s, on)) } : null, bookings: bookings.map(b => ({ ...b, paid: paidOn(payments, b.id) })), seats, kept,
     answered: Object.fromEntries(Object.entries(answered).map(([k, v]) => [k, (v as Set<string>).size])), coffees, cups, plans, posts, topics, headings,
   }
 }
@@ -47,6 +48,7 @@ export async function saveEdition(s: Store, org: string, e: Row) {
     status: ['draft', 'open', 'closed'].includes(e.status) ? e.status : 'draft',
   }
   if (e.kit) row.kit = cleanKit(e.kit)
+  if (e.run) row.run = cleanRun(e.run)
   if (!isDate(row.date)) throw new Oops('Choose the date.')
   for (const k of ['opens_members', 'opens_waitlist']) if (row[k] && !isDate(row[k])) throw new Oops('Check the dates seats open.')
   for (const [k, [lo, hi, name]] of Object.entries(LIMITS)) {
@@ -321,10 +323,27 @@ export async function passOn(s: Store, a: Row, env: Env) {
 
 export { addDays }
 
+/** Anyone may ask to come. A number we know is never added again, and the answer never says whether we knew it. */
+async function askIn(s: Store, b: Row, env: Env) {
+  const name = text(b.name, 120), phone = env.phone(b.phone)
+  if (b.website) return { ok: true } // a box people can't see; only robots fill it
+  if (!name) throw new Oops('Add your name.')
+  if (!phone) throw new Oops("That phone number doesn't look right.")
+  const org = await one(s, 'organisers', { name: 'Nice2Meetya!' })
+  if (!org) throw new Oops("We can't take requests just now.")
+  const all = await s.all('people', { organiser_id: org.id }), hour = Date.parse(env.now) - 3600000
+  if (all.filter(p => p.asked_at && Date.parse(p.asked_at) > hour).length >= 60) throw new Oops("We've had a lot of requests. Please try again in an hour.")
+  const known = all.find(p => p.phone === phone)
+  if (known) await s.set('people', { id: known.id }, { asked_at: env.now })
+  else await s.add('people', { organiser_id: org.id, name, phone, work: text(b.work), came_through: text(b.through, 120), status: 'waitlist', asked_at: env.now })
+  return { ok: true }
+}
+
 export async function guestAction(s: Store, b: Row, env: Env) {
   let extra: Row = {}
   switch (b.action) {
     case 'load': break
+    case 'ask_in': return await askIn(s, b, env)
     case 'screen': return await screenView(s, b.key, env) // the room's screen; opens nothing but that evening
     case 'pay': return await startPayment(s, b, env)
     case 'check': { // back from Paystack; the reference must belong to this page's owner

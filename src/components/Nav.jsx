@@ -36,31 +36,15 @@ function HouseMark() {
   )
 }
 
-export default function Nav({ view, goGate, goPublic }) {
-  const isHost  = view === 'host'
-  const isGuest = view === 'guest'
-
+export default function Nav() {
   return (
     <nav className={styles.nav}>
-      <div className={styles.brand} onClick={goPublic}>
+      <a className={styles.brand} href="/" style={{ textDecoration: 'none' }}>
         <HouseMark />
         <span className={styles.brandText}>NICE2<span>MEETYA!</span></span>
-      </div>
+      </a>
       <div className={styles.right}>
-        {!isGuest && !isHost && (
-          <button className={`btn btn-ghost ${styles.hideSm}`} style={{padding:'8px 16px'}} onClick={() => goGate('guest')}>
-            Tonight's Event
-          </button>
-        )}
-        {isHost ? (
-          <button className="btn btn-ghost" style={{padding:'8px 16px'}} onClick={goPublic}>
-            Back
-          </button>
-        ) : (
-          <a className="btn btn-gold" style={{padding:'8px 16px', textDecoration:'none'}} href="/host">
-            Host Panel
-          </a>
-        )}
+        <a className="btn btn-gold" style={{ padding: '8px 16px', textDecoration: 'none' }} href="/host">Host</a>
       </div>
     </nav>
   )
