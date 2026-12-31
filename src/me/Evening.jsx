@@ -1,6 +1,6 @@
 // The guest's phone on the night, and the people they have met
 import { useEffect, useState } from 'react'
-import { waLink } from '../reg/api.js'
+import { waLink } from '../lib/wa.js'
 import { PRACTICE } from '../lib/backend.js'
 import { longDate, naira } from '../../supabase/functions/_shared/terms.ts'
 import { lock, unlock, keepKey, findKey } from '../lib/lock.js'

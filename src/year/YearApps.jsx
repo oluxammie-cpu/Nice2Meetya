@@ -5,7 +5,8 @@ import { PRACTICE } from '../lib/backend.js'
 import { Login } from '../reg/HostReg.jsx'
 import { Field, Sure, HostNav, goTo, some } from '../host/ui.jsx'
 import { people as peopleCall } from '../people/api.js'
-import { editions as call } from '../editions/api.js'
+import { editions as call } from '../editions/hostApi.js'
+import { useSignedIn, recall, keep } from '../host/session.js'
 import { calendar } from '../../supabase/functions/_shared/calendar.ts'
 import { addDays, longDate, dayMonth, lagosToday } from '../../supabase/functions/_shared/terms.ts'
 import { TOPICS } from '../../supabase/functions/_shared/starters.ts'
@@ -14,22 +15,16 @@ import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
 
 function Shell({ at, nav, children }) {
-  const [authed, setAuthed] = useState(PRACTICE), [checking, setChecking] = useState(!PRACTICE)
-  const [data, setData] = useState(null), [people, setPeople] = useState(null), [err, setErr] = useState('')
-  useEffect(() => {
-    if (PRACTICE) return
-    supabase.auth.getSession().then(({ data }) => { setAuthed(!!data.session); setChecking(false) })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setAuthed(!!session))
-    return () => sub.subscription.unsubscribe()
-  }, [])
+  const { authed, checking } = useSignedIn()
+  const [data, setData] = useState(() => recall('editions')), [people, setPeople] = useState(() => recall('people')?.people || null), [err, setErr] = useState('')
   async function run(action, body) {
     setErr('')
-    try { const r = await call(action, body); setData(r); return r }
+    try { const r = await call(action, body); setData(keep('editions', r)); return r }
     catch (e) { setErr(e.message); window.scrollTo(0, 0); return null }
   }
-  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setPeople(r.people)).catch(e => setErr(e.message)) } }, [authed])
+  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setPeople(keep('people', r).people)).catch(e => setErr(e.message)) } }, [authed])
   if (checking) return null
-  if (!authed) return <div className={h.page}><Login redirect={`/host/${at}`} /></div>
+  if (!authed) return <div className={h.page}><Login redirect="/host" /></div>
   return <div className={h.page}><div className={h.col}>
     <HostNav at={at} nav={nav} />
     {err && <p className={s.err} role="alert">{err}</p>}
@@ -87,7 +82,7 @@ function Calendar({ data, run, nav, today }) {
     <h3 className={s.sec}>{day ? longDate(day) : month === today.slice(0, 7) ? 'Coming up' : monthName(month)}</h3>
     {shown.length ? items(shown) : <p className={s.empty}>Nothing here.</p>}
     <button className={s.second} style={{ marginTop: 20 }} onClick={() => { setDate(day || today); setAdding(true) }}>Add something</button>
-    {!nav && <p className={s.foot}><a href="/host/ix">The 2026 Reunion</a><button onClick={() => supabase.auth.signOut().then(() => window.location.assign('/host'))}>Sign out</button></p>}
+    {!PRACTICE && <p className={s.foot}><a href="/host/ix">The 2026 Reunion</a><button onClick={() => supabase.auth.signOut().then(() => window.location.assign('/host'))}>Sign out</button></p>}
   </>
 }
 export const CalendarApp = ({ nav, today = lagosToday() }) => <Shell at="calendar" nav={nav}>{p => <Calendar {...p} nav={nav} today={today} />}</Shell>
@@ -138,7 +133,7 @@ function Topic({ t, headings, from, run }) {
 }
 const Votes = ({ g, run }) => { const [v, setV] = useState(g.votes ?? ''); return <Field label={g.name}><input className={s.input} inputMode="numeric" placeholder="Votes" value={v} onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={() => String(v) !== String(g.votes ?? '') && run('votes', { id: g.id, votes: v })} /></Field> }
 
-const asking = `Good evening, good people. I'm putting our next evening together and I'd rather we talk about what you actually care about.\n\nHere are a few to start us off: ${TOPICS.slice(0, 5).map(t => t[0].toLowerCase() + t.slice(1)).join('; ').replace('japa', 'Japa').replace('children in lagos', 'children in Lagos')}.\n\nWhich of these should we get into, and what did I miss? You can tell me here or tap it on your own page.`
+const asking = `Good evening, good people. I'm putting our next evening together and I'd rather we talk about what you actually care about.\n\nHere are a few to start us off:\n${TOPICS.slice(0, 5).map(t => `• ${t}`).join('\n')}\n\nWhich of these should we get into, and what did I miss? You can tell me here or tap it on your own page.`
 function Topics({ data, people, run, today }) {
   const [message, setMessage] = useState(asking), [words, setWords] = useState(''), [copied, setCopied] = useState(''), [edition, setEdition] = useState('')
   const who = id => people.find(p => p.id === id)?.name, size = g => data.topics.filter(t => t.heading_id === g.id).length

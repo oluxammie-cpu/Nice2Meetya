@@ -6,7 +6,7 @@ import { kitFor } from '../library/themes.js'
 const reunion = [{ label: 'The Reunion', date: '2026-12-29' }], june = [{ label: 'Edition VIII', date: '2026-06-27' }]
 export const ORG = 'org'
 let n = 100
-const P = (id, name, status, work, area, extra = {}) => ({ id: 'p' + id, organiser_id: ORG, name, phone: '2348010000' + String(id).padStart(3, '0'), email: '', status, work, help: '', meet: '', area, came_through: '', note: '', attended: [], no_invites: false, asked_at: null, token: 'practice-page-' + name.split(' ')[0].toLowerCase(), ...extra })
+const P = (id, name, status, work, area, extra = {}) => ({ id: 'p' + id, organiser_id: ORG, name, phone: '2348010000' + String(id).padStart(3, '0'), email: '', status, work, help: '', meet: '', area, story: work, came_through: '', note: '', attended: [], no_invites: false, asked_at: null, token: 'practice-page-' + name.split(' ')[0].toLowerCase(), ...extra })
 const terms = { price_kobo: 4500000, deposit_kobo: 1000000, half_days: 14, move_days: 7, full_days: 2 }
 const E = (id, theme, date, extra = {}) => ({ id, organiser_id: ORG, theme, about: '', stage: '', table_topics: [], kit: {}, mains: [], serving: 'buffet', member_price_kobo: null, item_no: 0, reveal: false, asking: null, run: STYLES.theme.run, notice: '', links: {}, timer_ends_at: null, stage_at: null, screen_key: 'practice-' + (theme || id).toLowerCase(), date, doors: '4pm', dinner: '7pm', venue: 'The Sojourner by Genesis, Ikeja GRA', ...terms, seats: 20, guests_each: 1, opens_members: null, opens_waitlist: null, status: 'open', ...extra })
 
@@ -51,7 +51,7 @@ export const T = {
   T.payments.push({ id: 'yy' + i, organiser_id: ORG, booking_id: 'bb' + i, amount_kobo: 4500000, fee_kobo: 0, reference: 'n2e-p' + i, status: 'paid', paid_at: '2027-02-22T10:00:00Z' })
 })
 const DEFAULTS = {
-  people: () => ({ email: '', work: '', help: '', meet: '', area: '', came_through: '', note: '', attended: [], no_invites: false, asked_at: null, status: 'waitlist', token: 'practice-page-' + ++n + '-xxxx' }),
+  people: () => ({ email: '', work: '', story: '', help: '', meet: '', area: '', came_through: '', note: '', attended: [], no_invites: false, asked_at: null, status: 'waitlist', token: 'practice-page-' + ++n + '-xxxx' }),
   passes: () => ({ invited_by: null, line: '', answer: '', later_id: null, sent_at: null }),
   bookings: () => ({ share: '', topic: '', ask: '', prepared: false, moved_from: null, mission: null, arrived_at: null, later_topic: '', main: '', diet: '', ask_read: false }),
   promises: () => ({ progress: null }), coffees: () => ({ date: null, at_time: '', place: '' }), coffee_people: () => ({ answer: '' }), posts: () => ({ posted_at: null, replies: null }),

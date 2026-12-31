@@ -1,11 +1,16 @@
-import { supabase } from './supabase.js'
 // Practice mode: on when no backend is configured, or forced with VITE_REG_MOCK=1
-export const PRACTICE = import.meta.env.VITE_REG_MOCK === '1' || !import.meta.env.VITE_SUPABASE_URL
+const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_ANON_KEY
+export const PRACTICE = import.meta.env.VITE_REG_MOCK === '1' || !url
 
-export async function invoke(fn, body) {
-  const { data, error } = await supabase.functions.invoke(fn, { body })
-  if (!error) return data
-  let message = 'Connection problem. Try again.'
-  try { message = (await error.context.json()).error || message } catch { /* keep the plain message */ }
-  throw new Error(message)
+// The functions run beside the database, in Ireland. Left alone they run near the visitor and cross the sea for every lookup.
+const REGION = 'eu-west-1'
+export async function invoke(fn, body, jwt = '') {
+  let r
+  try {
+    r = await fetch(`${url}/functions/v1/${fn}?forceFunctionRegion=${REGION}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}) }, body: JSON.stringify(body) })
+  } catch { throw new Error('Connection problem. Try again.') }
+  const data = await r.json().catch(() => null)
+  if (r.ok && data) return data
+  if (r.status === 401 && jwt) window.dispatchEvent(new Event('not-a-host'))
+  throw new Error(data?.error || 'Connection problem. Try again.')
 }

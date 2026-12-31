@@ -148,7 +148,7 @@ const opensOn = (p: Row, pass: Row | null, ed: Row) => (p.status === 'attended' 
 export async function guestView(s: Store, token: string, env: Env) {
   const p = await me(s, token)
   const { ed, pass, booking, coming, dates } = await current(s, p, env)
-  const base = { card: { name: p.name, work: p.work }, first: first(p.name), member: p.status === 'attended', stopped: !!p.no_invites, tonight: await tonightFor(s, p, env), ...(await extrasFor(s, p, env)) }
+  const base = { card: { name: p.name, work: p.work, story: p.story || p.work }, first: first(p.name), member: p.status === 'attended', stopped: !!p.no_invites, tonight: await tonightFor(s, p, env), ...(await extrasFor(s, p, env)) }
   const list = (es: Row[]) => es.map(e => ({ id: e.id, theme: e.theme, date: e.date, venue: e.venue }))
   if (!ed) return { ...base, edition: null, next: list(coming), dates: list(dates) }
 
@@ -249,7 +249,9 @@ async function mySeat(s: Store, token: string, env: Env) {
 export async function saveAnswers(s: Store, a: Row, env: Env) {
   const { p, b } = await mySeat(s, a.token, env)
   if (!['all', 'work', 'none'].includes(a.share)) throw new Oops('Choose what the people you sit with can see.')
-  await s.set('people', { id: p.id }, { work: text(a.work) || p.work, help: text(a.help) || p.help, meet: text(a.meet) || p.meet })
+  // Their words are kept as they wrote them. If the host has summarised them, the summary stays.
+  const story = text(a.work) || p.story || p.work
+  await s.set('people', { id: p.id }, { story, work: p.work && p.work !== p.story ? p.work : story, help: text(a.help) || p.help, meet: text(a.meet) || p.meet })
   await s.set('bookings', { id: b.id }, { share: a.share, ...(a.diet != null ? { diet: text(a.diet, 200) } : {}) })
 }
 
@@ -354,7 +356,7 @@ async function askIn(s: Store, b: Row, env: Env) {
   if (all.filter(p => p.asked_at && Date.parse(p.asked_at) > hour).length >= 60) throw new Oops("We've had a lot of requests. Please try again in an hour.")
   const known = all.find(p => p.phone === phone)
   if (known) await s.set('people', { id: known.id }, { asked_at: env.now })
-  else await s.add('people', { organiser_id: org.id, name, phone, work: text(b.work), came_through: b.been ? 'Says they have been before' : text(b.through, 120), status: 'waitlist', asked_at: env.now })
+  else await s.add('people', { organiser_id: org.id, name, phone, work: text(b.work), story: text(b.work), came_through: b.been ? 'Says they have been before' : text(b.through, 120), status: 'waitlist', asked_at: env.now })
   return { ok: true }
 }
 

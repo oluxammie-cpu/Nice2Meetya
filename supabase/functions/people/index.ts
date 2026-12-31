@@ -66,6 +66,20 @@ Deno.serve(async req => {
         return await overview(me)
       }
 
+      // Who came to one past evening; the list given is the whole list, so unticking someone takes it off
+      case 'mark_came': {
+        const label = text(b.label, 60), date = String(b.date || ''), ids = new Set(Array.isArray(b.ids) ? b.ids : [])
+        if (!label || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return fail('Say which evening, and when it was.')
+        const all = must(await db.from('people').select('id, status, attended').eq('organiser_id', me.org)) as any[]
+        const same = (a: any) => a.label === label && a.date === date
+        const change = all.filter(p => ids.has(p.id) !== (p.attended || []).some(same))
+        for (let i = 0; i < change.length; i += 10) await Promise.all(change.slice(i, i + 10).map(async p => {
+          const rest = (p.attended || []).filter((a: any) => !same(a))
+          must(await db.from('people').update(ids.has(p.id) ? { status: 'attended', attended: [...rest, { label, date }] } : { attended: rest }).eq('id', p.id).eq('organiser_id', me.org))
+        }))
+        return await overview(me)
+      }
+
       case 'remove_person': {
         const gone = await db.from('people').delete().eq('id', b.id).eq('organiser_id', me.org)
         if (gone.error?.code === '23503') return fail("They have a booking or a payment on record, so they can't be removed.")

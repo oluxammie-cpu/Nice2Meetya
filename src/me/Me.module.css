@@ -59,3 +59,4 @@ textarea + .main, .quoteBox + .main { margin-top: 20px; }
 .tiles button[aria-pressed=true] { background: var(--gold); border-color: var(--gold); color: var(--noir); }
 .card b { display: block; font-size: 18px; font-weight: 500; } .card span { display: block; font-size: 15px; color: #a8a8a8; margin-top: 3px; } .card em { display: block; font-style: normal; font-size: 15px; color: var(--gold); margin-top: 10px; }
 .two { display: grid; gap: 12px; margin-bottom: 20px; } .two button { background: #15130e; border: 1px solid #5a4c25; border-radius: 10px; color: #fff; text-align: left; padding: 18px; font: inherit; font-size: 15px; line-height: 1.45; cursor: pointer; } .two b { display: block; font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 26px; line-height: 1.15; color: var(--gold); margin-bottom: 4px; }
+.room300 { display: block; color: #a8a8a8; font-size: 14px; margin-top: 6px; }

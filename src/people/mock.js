@@ -21,6 +21,10 @@ export async function people(action, b) {
     if (T.people.some(p => p.phone === phone && p.id !== b.person.id)) throw new Error('Someone else on your list has that number.')
     await store.set('people', { id: b.person.id }, { ...b.person, phone })
   }
+  if (action === 'mark_came') {
+    const same = a => a.label === b.label && a.date === b.date
+    for (const p of T.people) { const rest = (p.attended || []).filter(a => !same(a)); if (b.ids.includes(p.id)) { p.status = 'attended'; p.attended = [...rest, { label: b.label, date: b.date }] } else p.attended = rest }
+  }
   if (action === 'remove_person') {
     if (T.bookings.some(x => x.person_id === b.id)) throw new Error("They have a booking or a payment on record, so they can't be removed.")
     T.people = T.people.filter(p => p.id !== b.id); T.passes = T.passes.filter(p => p.person_id !== b.id)

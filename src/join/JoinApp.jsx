@@ -1,6 +1,7 @@
 // Anyone may ask to come. The same page helps a member who has lost their link.
 import { useState } from 'react'
 import { ask } from '../editions/api.js'
+import { Long } from '../me/Long.jsx'
 import s from '../me/Me.module.css'
 
 const Ask = ({ label, children }) => <label className={s.f}><span>{label}</span>{children}</label>
@@ -24,7 +25,7 @@ export default function JoinApp() {
         <p className={s.body}>{been ? "Use the number you came with last time and Sam will send your page." : 'We keep the room small, so Sam, who hosts, speaks to everyone before their first evening.'}</p>
         <Ask label="Your name"><input className={s.input} autoComplete="name" value={f.name} onChange={up('name')} /></Ask>
         <Ask label="Your WhatsApp number"><input className={s.input} type="tel" autoComplete="tel" value={f.phone} onChange={up('phone')} /></Ask>
-        {!been && <><Ask label="What do you do?"><input className={s.input} value={f.work} onChange={up('work')} /></Ask>
+        {!been && <><Long label="What do you do?" value={f.work} onChange={up('work')} />
         <Ask label="How did you learn about Nice2Meetya!"><input className={s.input} value={f.through} onChange={up('through')} /></Ask></>}
         <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={up('website')} style={{ position: 'absolute', left: -9999 }} />
         {err && <p className={s.err} role="alert">{err}</p>}

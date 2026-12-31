@@ -1,11 +1,12 @@
 // A guest's own page: the invitation, the seat, paying as it suits them, and what to know before the evening.
 import { useEffect, useRef, useState } from 'react'
-import { waLink } from '../reg/api.js'
+import { waLink } from '../lib/wa.js'
 import { PRACTICE } from '../lib/backend.js'
 import { mine } from '../editions/api.js'
 import { pageLink } from '../people/lib.js'
 import { Tonight, Met, Coffee, Suggest, Sharing, Commitment } from './Evening.jsx'
 import { longDate, dayMonth, naira, cardFee, halfOf, lagosToday } from '../../supabase/functions/_shared/terms.ts'
+import { Long } from './Long.jsx'
 import s from './Me.module.css'
 
 const Chair = () => <svg className={s.chair} viewBox="75 0 192 176" role="img" aria-label="A single gold chair"><ellipse cx="171" cy="164" rx="96" ry="9" fill="#C9A84C" opacity=".13" /><path d="M139 98 L134 163 M203 98 L208 163" stroke="#8F7433" strokeWidth="6" strokeLinecap="round" /><path d="M150 112 L148 152 M192 112 L194 152" stroke="#5E4C22" strokeWidth="5" strokeLinecap="round" /><path d="M139 92 C134 60 133 34 141 18 C146 8 196 8 201 18 C209 34 208 60 203 92 Z" fill="#C9A84C" /><path d="M150 88 C146 62 145 40 151 27 C155 20 187 20 191 27 C197 40 196 62 192 88 Z" fill="#B3933F" /><path d="M129 97 C129 86 137 83 147 83 L195 83 C205 83 213 86 213 97 C213 109 206 112 196 112 L146 112 C136 112 129 109 129 97 Z" fill="#E0C06A" /></svg>
@@ -76,12 +77,12 @@ function Gave({ g, passed, back }) {
 }
 
 function Questions({ v, act, back }) {
-  const buffet = v.edition.serving !== 'choose', [f, setF] = useState({ work: v.card.work || '', help: '', meet: '', share: '', ...(buffet ? { diet: v.booking.diet } : {}) }), up = k => e => setF({ ...f, [k]: e.target.value })
+  const buffet = v.edition.serving !== 'choose', [f, setF] = useState({ work: v.card.story || '', help: '', meet: '', share: '', ...(buffet ? { diet: v.booking.diet } : {}) }), up = k => e => setF({ ...f, [k]: e.target.value })
   return <>
     <h1 className={s.h2}>Your seat is held. Help us place you well.</h1>
-    <Ask label="What do you do?"><input className={s.input} value={f.work} onChange={up('work')} /></Ask>
-    <Ask label="What do people come to you for?"><input className={s.input} value={f.help} onChange={up('help')} /></Ask>
-    <Ask label="Who would you like to meet?"><input className={s.input} value={f.meet} onChange={up('meet')} /></Ask>
+    <Long label="What do you do?" value={f.work} onChange={up('work')} />
+    <Long label="What do your friends and contacts always call you for?" value={f.help} onChange={up('help')} />
+    <Long label="Who would you like to meet?" value={f.meet} onChange={up('meet')} />
     {buffet && <Ask label="Anything you don't eat? We'll tell the kitchen."><input className={s.input} maxLength={200} value={f.diet} onChange={up('diet')} /></Ask>}
     <Ask label="Afterwards, everyone you shared a table with can find you on their own page. What should it show?"><select className={s.input} value={f.share} onChange={up('share')}><option value="">Choose one</option><option value="all">My name, work and WhatsApp</option><option value="work">My name and work</option><option value="none">Nothing</option></select></Ask>
     <button className={s.main} disabled={!f.share} onClick={() => act('answers', f)}>Done</button>

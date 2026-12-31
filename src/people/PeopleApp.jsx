@@ -1,25 +1,26 @@
 // People: everyone on the list, from the waitlist to regulars, and the messages you send them.
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase.js'
 import { Login, readPeople, readVcf, canPickContacts } from '../reg/HostReg.jsx'
 import { Field, Sure, SendQueue, HostNav, some } from '../host/ui.jsx'
-import { people as call, MOCK } from './api.js'
-import { first, prettyPhone, STATUS, AREAS, NAME, LINK, fill, shortDate, groups } from './lib.js'
+import { people as call } from './api.js'
+import { useSignedIn, recall, keep } from '../host/session.js'
+import { READY } from '../library/messages.js'
+import { first, prettyPhone, STATUS, AREAS, NAME, LINK, fill, shortDate, groups, record } from './lib.js'
 import h from '../reg/Host.module.css'
 import s from './People.module.css'
 
 /* ─────────── Everyone ─────────── */
-function List({ data, group, setGroup, open, openAdd }) {
+function List({ data, group, setGroup, open, openAdd, openCame, waiting }) {
   const [q, setQ] = useState('')
-  const all = groups(data.people), g = all.find(x => x.key === group) || all[0]
+  const all = groups(data.people), g = all.find(x => x.key === (waiting ? 'waitlist' : group)) || all[0]
   const words = q.trim().toLowerCase()
   const rows = g.people.filter(p => !words || [p.name, prettyPhone(p.phone), p.phone, p.work, p.help, p.meet].join(' ').toLowerCase().includes(words))
   return <>
-    <Field label="Show">
+    {!waiting && <Field label="Show">
       <select className={s.input} value={g.key} onChange={e => setGroup(e.target.value)}>
         {all.map(x => <option key={x.key} value={x.key}>{x.label} ({x.people.length})</option>)}
       </select>
-    </Field>
+    </Field>}
     <div className={s.bar}>
       <input className={s.input} type="search" aria-label="Search by name, number or work" placeholder="Search by name or work" value={q} onChange={e => setQ(e.target.value)} />
       <button className={s.line} onClick={openAdd}>Add</button>
@@ -28,17 +29,37 @@ function List({ data, group, setGroup, open, openAdd }) {
       {rows.map(p => (
         <li key={p.id}><button className={s.row} onClick={() => open(p.id)}>
           <span className={s.who}><span className={s.name}>{p.name}</span><span className={s.meta}>{p.work || prettyPhone(p.phone)}</span></span>
-          <span className={p.status === 'attended' ? s.gold : s.meta}>{STATUS[p.status]}</span>
+          <span className={p.status === 'attended' ? s.gold : s.meta}>{waiting ? (p.asked_at ? 'Asked for a seat' : p.came_through ? `Through ${first(p.came_through)}` : '') : record(p)}</span>
         </button></li>
       ))}
     </ul>
-    {!rows.length && <p className={s.empty}>{words ? 'No one matches that.' : 'No one here yet.'}</p>}
+    {!rows.length && <p className={s.empty}>{words ? 'No one matches that.' : waiting ? 'No one is waiting yet. Tap Add to bring in the people on your WhatsApp waitlist; anyone who asks for a seat on the site shows up here too.' : 'No one here yet.'}</p>}
+    {!waiting && <button className={s.plain} style={{ marginTop: 12 }} onClick={openCame}>Mark who came to an evening</button>}
+  </>
+}
+
+/* ─────────── Who came to what ─────────── */
+function Came({ data, run, done }) {
+  const all = data.people, seen = [...new Map(all.flatMap(p => p.attended || []).map(a => [a.label + a.date, a])).values()].sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const [which, setWhich] = useState(''), [name, setName] = useState(''), [date, setDate] = useState(''), [ids, setIds] = useState([]), [q, setQ] = useState('')
+  const old = seen[Number(which)], label = which === 'new' ? name.trim() : old?.label || '', on = which === 'new' ? date : old?.date || ''
+  function pick(v) { setWhich(v); setQ(''); const e = seen[Number(v)]; setIds(v !== '' && v !== 'new' ? all.filter(p => (p.attended || []).some(a => a.label === e.label && a.date === e.date)).map(p => p.id) : []) }
+  const flip = id => setIds(ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])
+  return <>
+    <h2 className={s.h}>Who came?</h2>
+    <Field label="The evening"><select className={s.input} value={which} onChange={e => pick(e.target.value)}><option value="">Choose one</option>{seen.map((a, i) => <option key={i} value={i}>{a.label}, {shortDate(a.date)} {String(a.date).slice(0, 4)}</option>)}<option value="new">One that isn't here</option></select></Field>
+    {which === 'new' && <><Field label="What was it called?"><input className={s.input} maxLength={60} value={name} onChange={e => setName(e.target.value)} /></Field>
+      <Field label="When? A close guess will do"><input className={s.input} type="date" value={date} onChange={e => setDate(e.target.value)} /></Field></>}
+    {which !== '' && <>
+      <input className={s.input} type="search" aria-label="Search by name" placeholder="Search by name" value={q} onChange={e => setQ(e.target.value)} />
+      <div style={{ margin: '8px 0 20px' }}>{all.filter(p => p.name.toLowerCase().includes(q.trim().toLowerCase())).map(p => <label key={p.id} className={s.pick}><input type="checkbox" checked={ids.includes(p.id)} onChange={() => flip(p.id)} /><span>{p.name}</span></label>)}</div>
+      <button className={s.main} disabled={!label || !on || (which === 'new' && !ids.length)} onClick={async () => { if (await run('mark_came', { label, date: on, ids })) done(`${some(ids.length, 'person', 'people')} marked for ${label}.`) }}>Save, {some(ids.length, 'person', 'people')}</button></>}
   </>
 }
 
 /* ─────────── Add people ─────────── */
-function Add({ run, done }) {
-  const [status, setStatus] = useState('waitlist')
+function Add({ run, done, as }) {
+  const [status, setStatus] = useState(as || 'waitlist')
   const [paste, setPaste] = useState('')
   const [found, setFound] = useState(null)
   const typed = paste.trim() ? readPeople(paste).people : []
@@ -93,8 +114,9 @@ function Person({ p, data, run, write, close }) {
     <Field label="Where they stand"><select className={s.input} value={edit.status} onChange={up('status')}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
     <Field label="Phone"><input className={s.input} type="tel" value={edit.phone} onChange={up('phone')} /></Field>
     <Field label="Email"><input className={s.input} type="email" value={edit.email} onChange={up('email')} /></Field>
-    <Field label="What they do"><input className={s.input} value={edit.work} onChange={up('work')} /></Field>
-    <Field label="People come to them for"><input className={s.input} value={edit.help} onChange={up('help')} /></Field>
+    <Field label="What they do, as others see it"><input className={s.input} maxLength={300} value={edit.work} onChange={up('work')} /></Field>
+    {p.story && p.story !== edit.work && <><p className={s.label}>In their own words</p><div className={s.bubble} style={{ marginBottom: 20 }}>{p.story}</div></>}
+    <Field label="People call them for"><input className={s.input} value={edit.help} onChange={up('help')} /></Field>
     <Field label="Would like to meet"><input className={s.input} value={edit.meet} onChange={up('meet')} /></Field>
     <Field label="Lives on"><select className={s.input} value={edit.area} onChange={up('area')}><option value="">Not known</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></Field>
     <Field label="Came through"><input className={s.input} value={edit.came_through} onChange={up('came_through')} /></Field>
@@ -109,7 +131,7 @@ function Person({ p, data, run, write, close }) {
   const facts = [
     ['Phone', prettyPhone(p.phone)], ['Email', p.email],
     ['Came to', (p.attended || []).map(a => a.label).join(', ')], ['Came through', p.came_through],
-    ['People come to them for', p.help], ['Would like to meet', p.meet], ['Your own note', p.note],
+    ['In their own words', p.story !== p.work && p.story], ['People call them for', p.help], ['Would like to meet', p.meet], ['Your own note', p.note],
   ].filter(f => f[1])
   return <>
     <h2 className={s.h}>{p.name}</h2>
@@ -126,12 +148,12 @@ function Person({ p, data, run, write, close }) {
 
 /* ─────────── Saved messages ─────────── */
 function Saved({ data, open }) {
+  const mine = new Set(data.messages.map(m => m.title.toLowerCase())), ready = READY.filter(m => !mine.has(m.title.toLowerCase()))
+  const row = m => <li key={m.id || m.title}><button className={s.row} onClick={() => open(m)}><span className={s.who}><span className={s.name}>{m.title}</span><span className={`${s.meta} ${s.clip}`}>{m.body}</span></span></button></li>
   return <>
     <button className={s.main} onClick={() => open(null)}>Write a message</button>
-    <ul className={s.list}>
-      {data.messages.map(m => <li key={m.id}><button className={s.row} onClick={() => open(m)}><span className={s.who}><span className={s.name}>{m.title}</span><span className={`${s.meta} ${s.clip}`}>{m.body}</span></span></button></li>)}
-    </ul>
-    {!data.messages.length && <p className={s.empty}>Messages you save will be here.</p>}
+    {data.messages.length > 0 && <><h3 className={s.sec}>Yours</h3><ul className={s.list}>{data.messages.map(row)}</ul></>}
+    {ready.length > 0 && <><h3 className={s.sec}>Ready to use</h3><ul className={s.list}>{ready.map(row)}</ul></>}
   </>
 }
 
@@ -140,7 +162,7 @@ function Compose({ data, message, person, run, close, reload }) {
   const all = groups(data.people)
   const [title, setTitle] = useState(message?.title || '')
   const [body, setBody] = useState(message?.body || (person ? `Hi ${NAME}, ` : ''))
-  const [to, setTo] = useState(person ? 'one' : 'waitlist')
+  const [to, setTo] = useState(person ? 'one' : all.some(g => g.key === message?.to) ? message.to : message?.to ? 'attended' : 'waitlist')
   const [by, setBy] = useState('whatsapp')
   const [again, setAgain] = useState('no')
   const [queue, setQueue] = useState(null) // the ids to go through, fixed when you start
@@ -211,54 +233,48 @@ function Compose({ data, message, person, run, close, reload }) {
       : <button className={s.main} disabled={!text || !ready.length} onClick={() => { setQueue(ready.map(p => p.id)); setResult('') }}>
           {ready.length ? `WhatsApp ${who}` : 'No one left to send to'}</button>}
     <button className={s.plain} disabled={!text || !title.trim() || savedNow} onClick={keep}>{savedNow ? 'Saved' : 'Save for next time'}</button>
-    {message && <Sure className={s.danger} ask={`Delete "${message.title}"?`} yes="Delete it" onYes={async () => { if (await run('remove_message', { id: message.id })) close('Deleted.') }}>Delete this message</Sure>}
+    {message?.id && <Sure className={s.danger} ask={`Delete "${message.title}"?`} yes="Delete it" onYes={async () => { if (await run('remove_message', { id: message.id })) close('Deleted.') }}>Delete this message</Sure>}
   </>
 }
 
 /* ─────────── Shell ─────────── */
 export default function PeopleApp({ nav }) {
-  const [authed, setAuthed] = useState(MOCK)
-  const [checking, setChecking] = useState(!MOCK)
-  const [data, setData] = useState(null)
+  const { authed, checking } = useSignedIn()
+  const [data, setData] = useState(() => recall('people'))
   const [err, setErr] = useState('')
   const [said, setSaid] = useState('')
   const [group, setGroup] = useState('all')
   const [view, setView] = useState({ name: 'list' })
 
-  useEffect(() => {
-    if (MOCK) return
-    supabase.auth.getSession().then(({ data }) => { setAuthed(!!data.session); setChecking(false) })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setAuthed(!!session))
-    return () => sub.subscription.unsubscribe()
-  }, [])
-
   // Every change goes through here: the fresh list comes back, or the reason it didn't work
   async function run(action, body) {
     setErr('')
-    try { const r = await call(action, body); setData(r); return r }
+    try { const r = await call(action, body); setData(keep('people', r)); return r }
     catch (e) { setErr(e.message); if (typeof window.scrollTo === 'function') window.scrollTo(0, 0); return null }
   }
   useEffect(() => { if (authed) run('overview') }, [authed])
   const go = (v, message = '') => { setErr(''); setSaid(message); setView(v); window.scrollTo(0, 0) }
 
   if (checking) return null
-  if (!authed) return <div className={h.page}><Login redirect="/host/people" /></div>
+  if (!authed) return <div className={h.page}><Login redirect="/host" /></div>
 
   const person = view.id && data?.people.find(p => p.id === view.id)
-  const top = view.name === 'list' || view.name === 'saved'
-  const back = view.back || { name: view.name === 'compose' ? 'saved' : 'list' }
+  const top = ['list', 'waitlist', 'saved'].includes(view.name)
+  const back = view.back || { name: view.name === 'compose' ? 'saved' : view.as ? 'waitlist' : 'list' }
   return (
     <div className={h.page}><div className={h.col}>
       <HostNav at="people" nav={nav} />
-      {!top && <button className={s.back} onClick={() => go(back)}>← {back.name === 'saved' ? 'Messages' : back.name === 'person' ? 'Back' : 'Everyone'}</button>}
+      {!top && <button className={s.back} onClick={() => go(back)}>← {back.name === 'saved' ? 'Messages' : back.name === 'person' ? 'Back' : back.name === 'waitlist' ? 'Waitlist' : 'Everyone'}</button>}
       {top && <nav className={s.tabs}>
-        {[['list', 'Everyone'], ['saved', 'Messages']].map(([k, label]) => <button key={k} className={view.name === k ? s.on : ''} aria-current={view.name === k ? 'page' : undefined} onClick={() => go({ name: k })}>{label}</button>)}
+        {[['list', 'Everyone'], ['waitlist', 'Waitlist'], ['saved', 'Messages']].map(([k, label]) => <button key={k} className={view.name === k ? s.on : ''} aria-current={view.name === k ? 'page' : undefined} onClick={() => go({ name: k })}>{label}</button>)}
       </nav>}
       {err && <p className={s.err} role="alert">{err}</p>}
       {said && <p className={s.ok} role="status">{said}</p>}
       {!data ? !err && <p className={s.empty}>One moment</p> : <>
-        {view.name === 'list' && <List data={data} group={group} setGroup={setGroup} open={id => go({ name: 'person', id })} openAdd={() => go({ name: 'add' })} />}
-        {view.name === 'add' && <Add run={run} done={m => go({ name: 'list' }, m)} />}
+        {view.name === 'list' && <List data={data} group={group} setGroup={setGroup} open={id => go({ name: 'person', id })} openAdd={() => go({ name: 'add', as: 'attended' , back: { name: 'list' } })} openCame={() => go({ name: 'came' })} />}
+        {view.name === 'waitlist' && <List key="w" waiting data={data} open={id => go({ name: 'person', id, as: 1 })} openAdd={() => go({ name: 'add', as: 'waitlist', back: { name: 'waitlist' } })} />}
+        {view.name === 'came' && <Came data={data} run={run} done={m => go({ name: 'list' }, m)} />}
+        {view.name === 'add' && <Add run={run} as={view.as} done={m => go(view.back, m)} />}
         {view.name === 'person' && person && <Person key={person.id} p={person} data={data} run={run} close={m => go({ name: 'list' }, m)} write={p => go({ name: 'compose', person: p, back: view })} />}
         {view.name === 'saved' && <Saved data={data} open={m => go({ name: 'compose', message: m })} />}
         {view.name === 'compose' && <Compose data={data} message={view.message} person={view.person} run={run} reload={() => run('overview')} close={m => go({ name: 'saved' }, m)} />}

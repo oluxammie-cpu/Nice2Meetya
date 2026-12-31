@@ -1,6 +1,6 @@
 // Pieces the host pages share
 import { useState } from 'react'
-import { waLink } from '../reg/api.js'
+import { waLink } from '../lib/wa.js'
 import { PRACTICE } from '../lib/backend.js'
 import { first } from '../people/lib.js'
 import s from '../people/People.module.css'

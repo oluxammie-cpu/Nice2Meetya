@@ -1,12 +1,11 @@
 // Editions: the date, the price and its rules, who is invited and who has paid.
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase.js'
-import { PRACTICE } from '../lib/backend.js'
 import { Login } from '../reg/HostReg.jsx'
 import { Field, Sure, SendQueue, HostNav, some, openWhatsApp } from '../host/ui.jsx'
 import { people as peopleCall } from '../people/api.js'
 import { first, groups, NAME, LINK, fill } from '../people/lib.js'
-import { editions as call } from './api.js'
+import { editions as call } from './hostApi.js'
+import { useSignedIn, recall, keep } from '../host/session.js'
 import { THEMES, kitFor } from '../library/themes.js'
 import { Part } from './Prepare.jsx'
 import { Evening, After } from './Evening.jsx'
@@ -199,29 +198,22 @@ function Tell({ ed, data, people, done }) {
 }
 
 /* ─────────── Shell ─────────── */
-const asked = new URLSearchParams(window.location.search)
-export default function EditionsApp({ nav, openScreen, today = lagosToday(), start = [asked.get('open') || '', asked.get('tab') || 'bookings'] }) {
-  const [authed, setAuthed] = useState(PRACTICE), [checking, setChecking] = useState(!PRACTICE)
-  const [data, setData] = useState(null), [people, setPeople] = useState(null)
+export default function EditionsApp({ nav, openScreen, today = lagosToday(), start = ['', 'bookings'] }) {
+  const { authed, checking } = useSignedIn()
+  const [data, setData] = useState(() => recall('editions')), [people, setPeople] = useState(() => recall('people')?.people || null)
   const [err, setErr] = useState(''), [said, setSaid] = useState('')
   const [id, setId] = useState(start[0]), [tab, setTab] = useState(start[1])
 
-  useEffect(() => {
-    if (PRACTICE) return
-    supabase.auth.getSession().then(({ data }) => { setAuthed(!!data.session); setChecking(false) })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setAuthed(!!session))
-    return () => sub.subscription.unsubscribe()
-  }, [])
   async function run(action, body) {
     setErr('')
-    try { const r = await call(action, body); setData(r); return r }
+    try { const r = await call(action, body); setData(keep('editions', r)); return r }
     catch (e) { setErr(e.message); window.scrollTo(0, 0); return null }
   }
-  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setPeople(r.people)).catch(e => setErr(e.message)) } }, [authed])
+  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setPeople(keep('people', r).people)).catch(e => setErr(e.message)) } }, [authed])
   const go = (to, t = 'bookings', message = '') => { setErr(''); setSaid(message); setId(to); setTab(t); window.scrollTo(0, 0) }
 
   if (checking) return null
-  if (!authed) return <div className={h.page}><Login redirect="/host/editions" /></div>
+  if (!authed) return <div className={h.page}><Login redirect="/host" /></div>
   const ed = id === 'new' ? BLANK : data?.editions.find(e => e.id === id)
   return <div className={h.page}><div className={h.col}>
     <HostNav at="editions" nav={nav} />

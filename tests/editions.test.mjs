@@ -10,7 +10,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table hosts(email text primary key, name text not null, created_at timestamptz default now()); insert into hosts values ('sam@x','Sam');`)
 await db.exec(mig('20261104000000_edition_registration.sql'))
 await db.exec(`insert into alumni(name,phone) values ('Bayo Martins','2348010000001'),('Kemi Lawal','2348010000002')`)
-for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql']) await db.exec(mig(f))
+for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql']) await db.exec(mig(f))
 
 const fix = r => { for (const k in r) if (r[k] instanceof Date) r[k] = k === 'date' || k.startsWith('opens_') ? r[k].toISOString().slice(0, 10) : r[k].toISOString(); return r }
 const cond = (w, n = 0) => Object.keys(w).map((k, i) => `"${k}"=$${i + 1 + n}`).join(' and ') || 'true'
@@ -254,6 +254,11 @@ test('an announced date can be picked but not paid for or moved to, and a buffet
   v = await go(p, 'not_now', { answer: later }); assert.equal(v.edition, null); assert.equal((await store.all('passes', { person_id: p.id })).at(-1).later_id, later); await no(() => pay(p, 10000), /no seat/); await go(p, 'come_back')
   await pay(p, 10000); await no(() => go(p, 'move', { edition_id: later }), /still to come/); v = await go(p, 'dinner', { diet: 'Pork' }); assert.equal(v.booking.diet, 'Pork'); assert.equal(v.booking.main, ''); assert.equal(v.booking.owes, 1500000)
   await go(p, 'suggest', { words: 'Rest without guilt' }); v = await go(p, 'suggest', { words: 'Rest without guilt', off: true }); assert.ok(!v.picked.includes('Rest without guilt'))
+})
+test("a guest's story is kept, and the host's summary of it stays", async () => {
+  env.today = '2029-01-06'; const p = room[4], me = async () => (await store.all('people', { id: p.id }))[0], say = work => go(p, 'answers', { work, share: 'all' })
+  await store.set('people', { id: p.id }, { work: '', story: '' }); await say('A long story'); assert.equal((await me()).work, 'A long story'); await say('A longer story'); assert.equal((await me()).work, 'A longer story')
+  await store.set('people', { id: p.id }, { work: 'Architect' }); const v = await say('The longest story'); assert.equal((await me()).work, 'Architect'); assert.equal((await me()).story, 'The longest story'); assert.equal(v.card.work, 'Architect')
 })
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0
