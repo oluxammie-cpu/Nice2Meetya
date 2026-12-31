@@ -6,6 +6,7 @@ import HostReg from './reg/HostReg.jsx'
 import HostHome from './host/HostHome.jsx'
 import PeopleApp from './people/PeopleApp.jsx'
 import EditionsApp from './editions/EditionsApp.jsx'
+import { CalendarApp, AfterRoomApp, TopicsApp } from './year/YearApps.jsx'
 import MeApp from './me/MeApp.jsx'
 import CommitApp from './commit/CommitApp.jsx'
 import ScreenView from './screen/ScreenView.jsx'
@@ -20,6 +21,9 @@ const Root = path.startsWith('/ix') ? RegApp
            : path.startsWith('/me/') ? MeApp
            : path.startsWith('/host/editions') ? EditionsApp
            : path.startsWith('/host/people') ? PeopleApp
+           : path.startsWith('/host/calendar') ? CalendarApp
+           : path.startsWith('/host/afterroom') ? AfterRoomApp
+           : path.startsWith('/host/topics') ? TopicsApp
            : path.startsWith('/host/ix') ? HostReg
            : path.startsWith('/host') ? HostHome
            : App

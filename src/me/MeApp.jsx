@@ -4,11 +4,11 @@ import { waLink } from '../reg/api.js'
 import { PRACTICE } from '../lib/backend.js'
 import { mine } from '../editions/api.js'
 import { pageLink } from '../people/lib.js'
+import { Tonight, Met, Coffee, Suggest } from './Evening.jsx'
 import { longDate, dayMonth, naira, cardFee, halfOf, lagosToday } from '../../supabase/functions/_shared/terms.ts'
 import s from './Me.module.css'
 
 const WORDS = { 12: 'Twelve', 15: 'Fifteen', 16: 'Sixteen', 18: 'Eighteen', 20: 'Twenty', 24: 'Twenty-four', 25: 'Twenty-five', 28: 'Twenty-eight', 30: 'Thirty' }
-const short = title => title.replace(/ edition$/i, '')
 const Chair = () => <svg className={s.chair} viewBox="75 0 192 176" role="img" aria-label="A single gold chair"><ellipse cx="171" cy="164" rx="96" ry="9" fill="#C9A84C" opacity=".13" /><path d="M139 98 L134 163 M203 98 L208 163" stroke="#8F7433" strokeWidth="6" strokeLinecap="round" /><path d="M150 112 L148 152 M192 112 L194 152" stroke="#5E4C22" strokeWidth="5" strokeLinecap="round" /><path d="M139 92 C134 60 133 34 141 18 C146 8 196 8 201 18 C209 34 208 60 203 92 Z" fill="#C9A84C" /><path d="M150 88 C146 62 145 40 151 27 C155 20 187 20 191 27 C197 40 196 62 192 88 Z" fill="#B3933F" /><path d="M129 97 C129 86 137 83 147 83 L195 83 C205 83 213 86 213 97 C213 109 206 112 196 112 L146 112 C136 112 129 109 129 97 Z" fill="#E0C06A" /></svg>
 const Facts = ({ rows }) => <dl className={s.facts}>{rows.filter(r => r[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 const Ask = ({ label, children }) => <label className={s.f}><span>{label}</span>{children}</label>
@@ -140,7 +140,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
 
   async function act(action, body, then = 'home', message = '') {
     setBusy(true); setErr('')
-    try { const r = await mine(token, action, body); setV(r); show(action === 'give' ? 'gave' : action === 'pass_on' ? 'passed' : then, message) }
+    try { const r = await mine(token, action, body); setV(r); if (then !== 'stay') show(action === 'give' ? 'gave' : action === 'pass_on' ? 'passed' : then, message) }
     catch (e) { setErr(e.message); window.scrollTo(0, 0) }
     setBusy(false)
   }
@@ -156,15 +156,29 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
   }
   const back = () => show('home')
 
+  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.member && ['Suggest something to talk about', 'suggest']].filter(Boolean)
+  const More = () => links.length > 0 && <div className={s.dates}>{links.map(([t, to, n]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{n || '→'}</span></button>)}</div>
+  const live = v?.tonight?.here && v.tonight.stage !== 'done'
+  // Tables and the closing question appear without anyone having to reload
+  useEffect(() => {
+    if (!live) return
+    const t = setInterval(() => { if (!document.hidden) mine(token, 'load').then(setV).catch(() => {}) }, 10000)
+    return () => clearInterval(t)
+  }, [live, token])
+
   const body = () => {
     if (!v) return !err && <p className={s.body}>One moment</p>
     if (view === 'gave') return <Gave g={v.gave} back={back} />
     if (view === 'passed') return <Gave g={v.gave} passed back={back} />
+    if (view === 'met' && v.met.length) return <Met v={v} act={act} back={back} />
+    if (view === 'suggest') return <Suggest act={act} back={back} />
+    if (v.tonight && view !== 'pay') return <Tonight v={v} act={act} pay={() => show('pay')} busy={busy} />
     if (v.stopped) return <><h1 className={s.h1}>Understood, {v.first}.</h1><p className={s.body}>We won't send you any more invitations. If you change your mind, this page is still yours.</p><button className={s.plain} onClick={() => act('come_back')}>I've changed my mind</button></>
-    if (!v.edition) return <><h1 className={s.h1}>We'll be in touch, {v.first}.</h1>
+    if (!v.edition) return <><Coffee v={v} act={act} /><h1 className={s.h1}>We'll be in touch, {v.first}.</h1>
       <p className={s.body}>{v.next.length ? "You'll hear from us before seats open for the next one. These are the dates we have so far." : "You'll hear from us when the next date is set."}</p>
-      <Facts rows={v.next.map(e => [short(e.title), longDate(e.date)])} />
-      <button className={s.plain} onClick={() => act('come_back')}>Show me my invitation again</button></>
+      <Facts rows={v.next.map(e => [longDate(e.date), e.theme || 'Theme to come'])} />
+      <More />
+      {v.next.length > 0 && <button className={s.plain} onClick={() => act('come_back')}>Show me my invitation again</button>}</>
 
     const e = v.edition, b = v.booking
     if (view === 'give' && v.give?.left) return <Give v={v} act={act} back={back} />
@@ -183,15 +197,17 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
         <Chair />
         <h1 className={s.h1}>{v.first}, we kept a seat for you.</h1>
         {v.from?.line && <><p className={s.quote}>“{v.from.line}”</p><p className={s.by}>{v.from.name}</p></>}
+        {e.theme && <div className={s.theme}><h2>{e.theme}</h2>{e.about && <p>{e.about}</p>}</div>}
         <p className={s.body}>{WORDS[e.seats] || e.seats} people who have built something with their lives, round one long dinner table. Hosted by Samuel Olarinde.</p>
-        <Facts rows={[['When', `${longDate(e.date)}, ${e.doors}`], ['Where', e.venue || 'We’ll tell you soon'], ['Theme', e.theme], ['Price', `${naira(e.price)}, dinner included`]]} />
+        <Facts rows={[['When', `${longDate(e.date)}, ${e.doors}`], ['Where', e.venue || 'We’ll tell you soon'], ['Price', `${naira(e.price)}, dinner included`]]} />
         {v.full ? <p className={s.body}>Every seat for this one is taken. Pick another date below and you'll hear from us first.</p>
           : v.opens ? <p className={s.body}>{v.opens === 'soon' ? "Seats aren't open yet; we'll tell you as soon as they are." : `Seats open on ${longDate(v.opens)}. Come back to this page then; it's yours.`}</p>
           : <><button className={s.main} onClick={() => show('reserve')}>Reserve my seat</button>
             <p className={s.small}>{v.least >= e.price ? `${naira(e.price)} now, since we're so close to the day` : `${naira(v.least)} now, the rest on or before ${longDate(v.deadlines.full)}`}</p></>}
-        <button className={s.quiet} onClick={() => show('later')}>{short(e.title)} doesn't work for me</button>
+        <button className={s.quiet} onClick={() => show('later')}>{dayMonth(e.date)} doesn't work for me</button>
         {v.give && v.give.left > 0 && !v.full && <button className={s.second} onClick={() => show('give')}>Give someone a seat</button>}
         {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
+        <Coffee v={v} act={act} /><More />
       </>
     }
 
@@ -208,6 +224,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
       {next && <button className={s.main} onClick={() => show(next[1])}>{next[0]}</button>}
       <div className={s.dates}>{also.map(([t, to, done]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{done ? 'Done' : '→'}</span></button>)}</div>
       {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
+      <Coffee v={v} act={act} /><More />
       {b.canGive && <button className={s.quiet} onClick={() => show('change')}>My plans have changed</button>}
     </>
   }

@@ -39,8 +39,10 @@ export function SendQueue({ people, words, sent, done }) {
   </>
 }
 
-const PLACES = [['people', 'People'], ['editions', 'Editions']]
-export const HostNav = ({ at, nav }) => <nav className={s.places} aria-label="Host pages">
-  {PLACES.filter(([k]) => k !== at).map(([k, label]) => <a key={k} href={`/host/${k}`} onClick={nav && (e => { e.preventDefault(); nav(k) })}>{label}</a>)}
-  {!nav && <a href="/host">Home</a>}
-</nav>
+const PLACES = [['calendar', 'Calendar'], ['editions', 'Editions'], ['people', 'People'], ['afterroom', 'After-room'], ['topics', 'Topics']]
+export const goTo = (nav, place, id = '', tab = '') => (nav ? nav(place, id, tab) : window.location.assign(place ? `/host/${place}${id ? `?open=${id}&tab=${tab}` : ''}` : '/host'))
+export const HostNav = ({ at, nav }) => <select className={s.menu} aria-label="Go to another page" value="" onChange={e => goTo(nav, e.target.value === 'home' ? '' : e.target.value)}>
+  <option value="" disabled>Menu</option>
+  {PLACES.filter(([k]) => k !== at).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+  {!nav && <option value="home">Home</option>}
+</select>

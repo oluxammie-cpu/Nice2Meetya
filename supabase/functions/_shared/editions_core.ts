@@ -1,26 +1,13 @@
 // Everything editions and bookings do, kept apart from where the data lives.
 // The server gives it the real database and Paystack; the practice copy gives it memory and pretend payments.
 import { addDays, deadlines, leastNow, standing, cardFee, longDate } from './terms.ts'
+import { eveningHost, eveningGuest, tonightFor, extrasFor } from './evening_core.ts'
+import { yearHost, yearGuest, noteTopic } from './year_core.ts'
+import { Oops, text, one, isDate, type Row, type Store, type Env } from './core.ts'
+export { Oops, type Store, type Env, type Pay } from './core.ts'
 
-export class Oops extends Error {} // a problem the person can read and act on
-
-type Row = Record<string, any>
-export type Store = {
-  all(table: string, where: Row): Promise<Row[]>
-  add(table: string, row: Row): Promise<Row>
-  set(table: string, where: Row, patch: Row): Promise<Row[]> // answers with the rows it changed
-}
-export type Pay = {
-  start(p: { email: string; amount: number; reference: string; token: string }): Promise<string>
-  check(reference: string): Promise<{ ok: boolean; amount: number }>
-}
-export type Env = { today: string; now: string; pay: Pay; phone(v: unknown): string | null; code(n: number): string }
-
-const text = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max)
 const first = (n: string) => text(n).split(/\s+/)[0]
 const goodEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)
-const isDate = (d: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && !Number.isNaN(Date.parse(String(d)))
-const one = async (s: Store, t: string, w: Row) => (await s.all(t, w))[0] || null
 const HOLD = 30 * 60000 // a seat is kept this long while someone is at the payment page
 
 const paidOn = (payments: Row[], id: string) => payments.filter(p => p.booking_id === id && p.status === 'paid').reduce((t, p) => t + p.amount_kobo, 0)
@@ -34,9 +21,17 @@ async function seatsTaken(s: Store, ed: Row, env: Env, except = '') {
 /* ─────────── The host ─────────── */
 export async function hostOverview(s: Store, org: string) {
   const w = { organiser_id: org }
-  const [editions, passes, bookings, payments] = await Promise.all([s.all('editions', w), s.all('passes', w), s.all('bookings', w), s.all('payments', w)])
+  const [editions, passes, bookings, payments, seats, wishes, bonds, coffees, cups, plans, posts, topics, headings] = await Promise.all(
+    ['editions', 'passes', 'bookings', 'payments', 'seats', 'wishes', 'bonds', 'coffees', 'coffee_people', 'plans', 'posts', 'topics', 'headings'].map(t => s.all(t, w)))
+  // Who someone would have liked more time with, and who they kept in touch with, is theirs. The host gets totals only.
+  const answered: Row = {}, kept: Row = {}
+  for (const x of wishes) (answered[x.edition_id] ||= new Set()).add(x.person_id)
+  for (const x of bonds) kept[x.what] = (kept[x.what] || 0) + 1
   editions.sort((a, b) => a.date.localeCompare(b.date))
-  return { editions, passes, bookings: bookings.map(b => ({ ...b, paid: paidOn(payments, b.id) })) }
+  return {
+    editions, passes, bookings: bookings.map(b => ({ ...b, paid: paidOn(payments, b.id) })), seats, kept,
+    answered: Object.fromEntries(Object.entries(answered).map(([k, v]) => [k, (v as Set<string>).size])), coffees, cups, plans, posts, topics, headings,
+  }
 }
 
 const LIMITS: Record<string, [number, number, string]> = {
@@ -47,11 +42,10 @@ const LIMITS: Record<string, [number, number, string]> = {
 
 export async function saveEdition(s: Store, org: string, e: Row) {
   const row: Row = {
-    title: text(e.title, 80), theme: text(e.theme, 80), date: String(e.date || ''), doors: text(e.doors, 20), dinner: text(e.dinner, 20),
+    theme: text(e.theme, 80), about: text(e.about, 200), date: String(e.date || ''), doors: text(e.doors, 20), dinner: text(e.dinner, 20),
     venue: text(e.venue, 160), opens_members: e.opens_members || null, opens_waitlist: e.opens_waitlist || null,
     status: ['draft', 'open', 'closed'].includes(e.status) ? e.status : 'draft',
   }
-  if (!row.title) throw new Oops('Give the edition a name.')
   if (!isDate(row.date)) throw new Oops('Choose the date.')
   for (const k of ['opens_members', 'opens_waitlist']) if (row[k] && !isDate(row[k])) throw new Oops('Check the dates seats open.')
   for (const [k, [lo, hi, name]] of Object.entries(LIMITS)) {
@@ -124,7 +118,7 @@ async function me(s: Store, token: string) {
 async function current(s: Store, p: Row, env: Env) {
   const w = { organiser_id: p.organiser_id, person_id: p.id }
   const [eds, passes, bookings] = await Promise.all([s.all('editions', { organiser_id: p.organiser_id, status: 'open' }), s.all('passes', w), s.all('bookings', w)])
-  const coming = eds.filter(e => e.date >= env.today).sort((a, b) => a.date.localeCompare(b.date))
+  const coming = eds.filter(e => e.date >= env.today && e.stage !== 'done').sort((a, b) => a.date.localeCompare(b.date))
   const booking = (ed: Row) => bookings.find(b => b.edition_id === ed.id && b.status === 'reserved') || bookings.find(b => b.edition_id === ed.id && b.status === 'started') || null
   const pass = (ed: Row) => passes.find(x => x.edition_id === ed.id) || null
   // Their next seat first, then an invitation they haven't put off, then the next edition if they've been before
@@ -142,8 +136,8 @@ const opensOn = (p: Row, pass: Row | null, ed: Row) => (p.status === 'attended' 
 export async function guestView(s: Store, token: string, env: Env) {
   const p = await me(s, token)
   const { ed, pass, booking, coming } = await current(s, p, env)
-  const base = { first: first(p.name), member: p.status === 'attended', stopped: !!p.no_invites }
-  const list = (es: Row[]) => es.map(e => ({ id: e.id, title: e.title, date: e.date }))
+  const base = { first: first(p.name), member: p.status === 'attended', stopped: !!p.no_invites, tonight: await tonightFor(s, p, env), ...(await extrasFor(s, p, env)) }
+  const list = (es: Row[]) => es.map(e => ({ id: e.id, theme: e.theme, date: e.date }))
   if (!ed) return { ...base, edition: null, next: list(coming) }
 
   const from = pass?.invited_by ? await one(s, 'people', { id: pass.invited_by }) : null
@@ -161,7 +155,7 @@ export async function guestView(s: Store, token: string, env: Env) {
   const dl = deadlines(ed.date, terms as any)
   return {
     ...base,
-    edition: { id: ed.id, title: ed.title, theme: ed.theme, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, seats: ed.seats },
+    edition: { id: ed.id, theme: ed.theme, about: ed.about, date: ed.date, doors: ed.doors, dinner: ed.dinner, venue: ed.venue, price: terms.price_kobo, deposit: terms.deposit_kobo, seats: ed.seats },
     from: from ? { name: from.name, line: pass!.line } : null,
     opens: shut(opens, env.today) ? opens || 'soon' : null,
     full: !reserved && await seatsTaken(s, ed, env, p.id) >= ed.seats,
@@ -169,7 +163,7 @@ export async function guestView(s: Store, token: string, env: Env) {
     booking: reserved ? {
       paid, ...standing(reserved as any, paid, ed.date, env.today), answered: !!reserved.share, prepared: !!(reserved.topic || reserved.ask || reserved.prepared),
       topic: reserved.topic, ask: reserved.ask,
-      canMove: !reserved.moved_from && env.today <= dl.move && later.length > 0, canGive: env.today <= ed.date,
+      canMove: !reserved.moved_from && env.today <= dl.move && later.length > 0, canGive: env.today <= ed.date && !reserved.arrived_at,
     } : null,
     give: p.status === 'attended' && !shut(opens, env.today) ? { left: Math.max(0, ed.guests_each - given.length), given: names } : null,
     next: list(later),
@@ -248,8 +242,9 @@ export async function saveAnswers(s: Store, a: Row, env: Env) {
 }
 
 export async function savePrepared(s: Store, a: Row, env: Env) {
-  const { b } = await mySeat(s, a.token, env)
+  const { p, b } = await mySeat(s, a.token, env)
   await s.set('bookings', { id: b.id }, { topic: text(a.topic), ask: text(a.ask), prepared: true })
+  await noteTopic(s, p, a.topic, b.id)
 }
 
 /** "Easter doesn't work for me": a later edition, not sure yet, or no more invitations. */
@@ -308,12 +303,13 @@ export async function giveSeat(s: Store, a: Row, env: Env) {
 /** Someone who can't come gives their paid seat to a friend. */
 export async function passOn(s: Store, a: Row, env: Env) {
   const { p, ed, b } = await mySeat(s, a.token, env)
+  if (b.arrived_at) throw new Oops("You're already in, so the seat is yours.")
   const { who, isNew } = await named(s, p, a, env)
   const theirs = (await s.all('bookings', { edition_id: ed.id, person_id: who.id })).find(x => ['started', 'reserved'].includes(x.status))
   if (theirs?.status === 'reserved') throw new Oops('They already have a seat for this one.')
   if (who.no_invites) throw new Oops("We can't write to that person. Try someone else.")
   if (theirs) await s.set('bookings', { id: theirs.id }, { status: 'released' })
-  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, share: '', topic: '', ask: '', prepared: false })
+  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, share: '', topic: '', ask: '', prepared: false, later_topic: '' })
   if (!done.length) throw new Oops('That seat has already been passed on.')
   const pass = await one(s, 'passes', { edition_id: ed.id, person_id: who.id })
   if (pass) await s.set('passes', { id: pass.id }, { answer: '', later_id: null })
@@ -342,7 +338,10 @@ export async function guestAction(s: Store, b: Row, env: Env) {
     case 'move': await moveMine(s, b, env); break
     case 'give': extra = { gave: await giveSeat(s, b, env) }; break
     case 'pass_on': extra = { gave: await passOn(s, b, env) }; break
-    default: throw new Oops('Unknown action')
+    default: {
+      const p = await me(s, b.token)
+      if (!(await eveningGuest(s, p, b, env)) && !(await yearGuest(s, p, b, env))) throw new Oops('Unknown action')
+    }
   }
   return { ...(await guestView(s, b.token, env)), ...extra }
 }
@@ -356,7 +355,7 @@ export async function hostAction(s: Store, org: string, b: Row, env: Env) {
     case 'mark_sent': await markSent(s, org, b.pass_id, env.now); break
     case 'release': await release(s, org, b.booking_id); break
     case 'move': await hostMove(s, org, b.booking_id, b.edition_id, env); break
-    default: throw new Oops('Unknown action')
+    default: if (!(await eveningHost(s, org, b, env)) && !(await yearHost(s, org, b, env))) throw new Oops('Unknown action')
   }
   return { ...(await hostOverview(s, org)), ...extra }
 }

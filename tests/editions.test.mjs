@@ -10,7 +10,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table hosts(email text primary key, name text not null, created_at timestamptz default now()); insert into hosts values ('sam@x','Sam');`)
 await db.exec(mig('20261104000000_edition_registration.sql'))
 await db.exec(`insert into alumni(name,phone) values ('Bayo Martins','2348010000001'),('Kemi Lawal','2348010000002')`)
-for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql']) await db.exec(mig(f))
+for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql']) await db.exec(mig(f))
 
 const fix = r => { for (const k in r) if (r[k] instanceof Date) r[k] = k === 'date' || k.startsWith('opens_') ? r[k].toISOString().slice(0, 10) : r[k].toISOString(); return r }
 const cond = (w, n = 0) => Object.keys(w).map((k, i) => `"${k}"=$${i + 1 + n}`).join(' and ') || 'true'
@@ -19,6 +19,9 @@ const store = {
   add: async (t, r) => fix((await db.query(`insert into ${t}(${Object.keys(r).map(k => `"${k}"`)}) values(${Object.keys(r).map((_, i) => '$' + (i + 1))}) returning *`, Object.values(r))).rows[0]),
   set: async (t, w, p) => (await db.query(`update ${t} set ${Object.keys(p).map((k, i) => `"${k}"=$${i + 1}`)} where ${cond(w, Object.keys(p).length)} returning *`, [...Object.values(p), ...Object.values(w)])).rows.map(fix),
 }
+store.drop = async (t, w) => { await db.query(`delete from ${t} where ${cond(w)}`, Object.values(w)) }
+const raw = { add: store.add, set: store.set }, flat = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : v]))
+store.add = (t, r) => raw.add(t, flat(r)); store.set = (t, w, p) => raw.set(t, w, flat(p))
 let n = 0, paidAt = {}, bad = new Set()
 const env = { today: '2027-02-22', get now() { return env.today + 'T10:00:00.000Z' }, phone: v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 ? '234' + d.slice(1) : d.length === 13 ? d : null }, code: k => 'c'.repeat(k - 4) + String(++n).padStart(4, '0'),
   pay: { start: async p => { paidAt[p.reference] = p.amount; return 'url' }, check: async r => ({ ok: !bad.has(r), amount: paidAt[r] }) } }
@@ -77,12 +80,12 @@ test('answers need a choice about what others can see', async () => {
 })
 test('not this time, then a change of mind', async () => {
   let v = await go(tolu, 'not_now', { answer: june.id }); assert.equal(v.edition, null); assert.equal((await store.all('passes', { person_id: tolu.id }))[0].later_id, june.id)
-  v = await go(tolu, 'come_back'); assert.equal(v.edition.title, 'Easter edition'); v = await go(tolu, 'not_now', { answer: 'stop' }); assert.equal(v.stopped, true); await no(() => pay(tolu, 10000), /no seat/); await go(tolu, 'come_back')
+  v = await go(tolu, 'come_back'); assert.equal(v.edition.date, '2027-03-28'); v = await go(tolu, 'not_now', { answer: 'stop' }); assert.equal(v.stopped, true); await no(() => pay(tolu, 10000), /no seat/); await go(tolu, 'come_back')
   await no(() => go(bayo, 'not_now', { answer: 'unsure' }), /plans have changed/)
 })
 test('money moves once, before the last day', async () => {
   env.today = '2027-03-22'; await no(() => go(bayo, 'move', { edition_id: june.id }), /last day/); env.today = '2027-03-21'
-  const v = await go(bayo, 'move', { edition_id: june.id }); assert.equal(v.edition.title, 'June edition'); assert.equal(v.booking.paid, 1000000); assert.equal(v.booking.canMove, false); await no(() => go(bayo, 'move', { edition_id: easter.id }), /once already|still to come/); env.today = '2027-02-22'
+  const v = await go(bayo, 'move', { edition_id: june.id }); assert.equal(v.edition.date, '2027-06-12'); assert.equal(v.booking.paid, 1000000); assert.equal(v.booking.canMove, false); await no(() => go(bayo, 'move', { edition_id: easter.id }), /once already|still to come/); env.today = '2027-02-22'
 })
 test('a seat passed to a friend keeps its money and forgets the first person', async () => {
   let v = await pay(tolu, 45000); assert.equal(v.booking.left, 0); await go(tolu, 'answers', { share: 'all' }); await no(() => pay(tolu, 10000), /in full/)
@@ -96,6 +99,71 @@ test('letting a seat go keeps the money, and a payment still in flight brings th
   const r = await go(tolu, 'pay', { amount_kobo: 1e6, email: 't@x.com' }); await go(tolu, 'check', { reference: r.reference }); const r2 = await go(tolu, 'pay', { amount_kobo: 2e6 })
   const bk = (await store.all('bookings', { person_id: tolu.id })).find(b => b.status === 'reserved'); await host({ action: 'release', booking_id: bk.id }); assert.equal((await go(tolu, 'load')).booking, null)
   await C.settle(store, r2.reference, env); assert.equal((await go(tolu, 'load')).booking.paid, 3e6); const r3 = await go(tolu, 'pay', { amount_kobo: 15e5 }); await host({ action: 'move', booking_id: bk.id, edition_id: june.id }); await C.settle(store, r3.reference, env); assert.equal((await go(tolu, 'load')).booking.paid, 45e5)
+})
+
+// A whole evening, from the door to the coffee
+let ev, room = [], late
+const seatsAt = async round => (await store.all('seats', { edition_id: ev.id, round })), load = p => go(p, 'load')
+test('a room of fourteen is drawn without strangers left alone', async () => {
+  await store.set('editions', {}, { status: 'closed' })
+  ev = await store.add('editions', { organiser_id: org, theme: 'Momentum', date: '2027-08-01', status: 'open', table_topics: ['Money', 'Children', 'Work'] })
+  for (let i = 0; i < 16; i++) {
+    const p = await store.add('people', { organiser_id: org, name: `Guest${i} X`, phone: '2349' + String(i).padStart(9, '0'), status: i < 8 ? 'attended' : 'invited', work: 'W' + i, area: i % 2 ? 'Island' : 'Mainland' })
+    await store.add('bookings', { organiser_id: org, edition_id: ev.id, person_id: p.id, status: 'reserved', price_kobo: 100, deposit_kobo: 100, half_days: 14, move_days: 7, full_days: 2, share: ['all', 'work', 'none', ''][i % 4] }); room.push(p)
+  }
+  await store.add('passes', { organiser_id: org, edition_id: ev.id, person_id: room[8].id, invited_by: room[0].id, line: 'x' })
+  env.today = '2027-07-31'; assert.equal((await load(room[0])).tonight, null); await no(() => go(room[0], 'here'), /no evening/)
+  env.today = '2027-08-01'; assert.equal((await load(room[0])).tonight.here, false)
+  await no(() => host({ action: 'draw', edition_id: ev.id, round: 1 }), /at least four/)
+  for (const p of room.slice(0, 14)) await go(p, 'here')
+  await go(room[0], 'later_topic', { topic: 'Money' }); await go(room[1], 'later_topic', { topic: 'Nonsense' }); assert.equal((await load(room[1])).tonight.later, '')
+  await host({ action: 'draw', edition_id: ev.id, round: 1 })
+  const x = await seatsAt(1), sizes = Object.values(Object.groupBy(x, y => y.table_no)).map(y => y.length); assert.equal(x.length, 14); assert.equal(sizes.length, 3); assert.ok(Math.min(...sizes) >= 4)
+  const at = p => x.find(y => y.person_id === p.id).table_no; assert.equal(at(room[0]), at(room[8]))
+})
+test('someone late takes a spare seat at the smallest table', async () => { late = room[14]; const v = await go(late, 'here'); assert.ok(v.tonight.table.no); assert.equal((await seatsAt(1)).length, 15); await go(late, 'here'); assert.equal((await seatsAt(1)).length, 15)
+  const sizes = Object.values(Object.groupBy(await seatsAt(1), y => y.table_no)).map(y => y.length); assert.deepEqual(sizes, [5, 5, 5]) })
+test('the second table goes by topic and parts a guest from who brought them', async () => {
+  await host({ action: 'draw', edition_id: ev.id, round: 2 }); const x = await seatsAt(2), at = p => x.find(y => y.person_id === p.id).table_no
+  assert.equal(at(room[0]), 1); assert.notEqual(at(room[8]), 1); assert.equal((await load(room[0])).tonight.table.topic, 'Money')
+  const y = await seatsAt(1), k = (z, a, b) => z.find(s => s.person_id === a.id).table_no === z.find(s => s.person_id === b.id).table_no; let twice = 0
+  for (let i = 0; i < 15; i++) for (let j = i + 1; j < 15; j++) if (k(x, room[i], room[j]) && k(y, room[i], room[j])) twice++; assert.ok(twice <= 9, 'pairs together twice: ' + twice)
+})
+test('the closing question is private, limited and only for those in the room', async () => {
+  await no(() => go(room[0], 'more_time', { people: [room[1].id] }), /isn't open/); await host({ action: 'stage', edition_id: ev.id, stage: 'dinner' }); await host({ action: 'stage', edition_id: ev.id, stage: 'closing' })
+  assert.equal((await load(room[0])).tonight.room.length, 14); await no(() => go(room[15], 'more_time', { people: [] }), /isn't open/)
+  await go(room[0], 'more_time', { people: [room[0].id, room[15].id, room[1].id, room[2].id, room[3].id, room[4].id] }); await go(room[1], 'more_time', { people: [] })
+  assert.equal((await store.all('wishes', { person_id: room[0].id })).length, 3); assert.equal((await load(room[1])).tonight.answered, true)
+  const o = await host({ action: 'overview' }); assert.equal(o.answered[ev.id], 2); assert.ok(!('wishes' in o) && !('bonds' in o))
+})
+test('ending it makes members and shows only what each person agreed to', async () => {
+  assert.equal((await load(room[0])).met.length, 0); await host({ action: 'end', edition_id: ev.id }); await host({ action: 'end', edition_id: ev.id })
+  const p = await who('Guest9 X'); assert.equal(p.status, 'attended'); assert.deepEqual(p.attended, [{ label: 'Momentum', date: '2027-08-01' }]); assert.equal((await who('Guest15 X')).status, 'invited')
+  const seats = await store.all('seats', { edition_id: ev.id })
+  for (const [i, g] of room.slice(0, 15).entries()) { const v = await load(g); assert.equal(v.tonight, null)
+    const sat = new Set(seats.filter(a => seats.some(b => b.person_id === g.id && b.round === a.round && b.table_no === a.table_no) && a.person_id !== g.id).map(a => a.person_id))
+    assert.equal(v.met.length, [...sat].filter(id => room.findIndex(r => r.id === id) % 4 < 2).length, 'guest ' + i)
+    for (const m of v.met) { const j = room.findIndex(r => r.id === m.id); assert.ok(j % 4 < 2); assert.equal(!!m.phone, j % 4 === 0) } }
+})
+test('what came of it counts, without names', async () => { const m = (await load(room[0])).met[0]; await go(room[0], 'came_of_it', { other_id: m.id, what: 'advice' }); await go(room[0], 'came_of_it', { other_id: m.id, what: 'business' }); await no(() => go(room[0], 'came_of_it', { other_id: room[15].id, what: 'touch' }), /sat with/); assert.deepEqual((await host({ action: 'overview' })).kept, { business: 1 }) })
+test('coffee groups show only once a day and place are set', async () => {
+  let o = await host({ action: 'coffee_suggest', edition_id: ev.id }); assert.equal(o.coffees.length, 3); assert.equal(o.cups.length, 15); const c = o.coffees[0], mine = o.cups.filter(x => x.coffee_id === c.id), p = room.find(r => r.id === mine[0].person_id)
+  assert.equal((await load(p)).coffee, null); await host({ action: 'coffee_save', id: c.id, date: '2027-08-14', at_time: '4pm', place: 'Cafe' }); assert.equal((await load(p)).coffee.place, 'Cafe')
+  await go(p, 'coffee', { id: c.id, answer: 'yes' }); await host({ action: 'coffee_save', id: c.id, date: '2027-08-21', at_time: '4pm', place: 'Cafe' }); assert.equal((await load(p)).coffee.answer, '')
+  await no(() => host({ action: 'coffee_suggest', edition_id: ev.id }), /already set/); await no(() => go(room[15], 'coffee', { id: c.id, answer: 'yes' }), /isn't yours/)
+})
+test('the after-room gets four Thursdays, each a different kind', async () => { let o = await host({ action: 'posts_ready' }); o = await host({ action: 'posts_ready' }); assert.equal(o.posts.length, 4); assert.equal(new Set(o.posts.map(p => p.kind)).size, 4); assert.ok(o.posts.every(p => new Date(p.date).getUTCDay() === 4)) })
+test('topics become a poll, a theme and tables', async () => {
+  await go(room[0], 'suggest', { words: 'Leaving' }); await no(() => go(room[15], 'suggest', { words: 'x' }), /first evening/); let o = await host({ action: 'topic_add', words: 'Staying' })
+  const id = w => o.topics.find(t => t.words === w).id; o = await host({ action: 'topic_group', id: id('Leaving'), heading: 'Japa' }); o = await host({ action: 'topic_group', id: id('Staying'), heading: 'Home' })
+  const g = nme => o.headings.find(x => x.name === nme).id; await host({ action: 'votes', id: g('Japa'), votes: 9 }); await host({ action: 'votes', id: g('Home'), votes: '4' })
+  const e = await store.add('editions', { organiser_id: org, date: '2027-10-01', status: 'open' }); o = await host({ action: 'use_theme', id: g('Japa'), edition_id: e.id }); const now = o.editions.find(x => x.id === e.id); assert.equal(now.theme, 'Japa'); assert.deepEqual(now.table_topics, ['Japa', 'Home'])
+})
+test('the calendar works itself out and keeps changes', async () => {
+  const out = await build({ entryPoints: ['supabase/functions/_shared/calendar.ts'], bundle: true, format: 'esm', write: false }), { calendar } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
+  let o = await host({ action: 'overview' }); const e = o.editions.find(x => x.theme === 'Japa'), k = 'theme:' + e.id; assert.ok(!calendar(o).some(x => x.key === 'topics:' + e.id)); assert.equal(calendar(o).find(x => x.key === 'move:' + e.id).date, '2027-09-24')
+  o = await host({ action: 'plan_save', key: k, date: '2027-07-20', done: true }); const x = calendar(o).find(x => x.key === k); assert.equal(x.date, '2027-07-20'); assert.equal(x.done, true)
+  o = await host({ action: 'plan_save', title: 'Call Ada', date: '2027-08-03' }); assert.ok(calendar(o).some(x => x.title === 'Call Ada')); await no(() => host({ action: 'plan_save', title: 'x', date: 'soon' }), /Choose a date/)
 })
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0

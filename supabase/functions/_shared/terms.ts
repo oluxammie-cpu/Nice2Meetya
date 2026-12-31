@@ -9,6 +9,9 @@ export const longDate = (d: string) => new Date(ms(d)).toLocaleDateString('en-GB
 export const dayMonth = (d: string) => new Date(ms(d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 export const naira = (kobo: number) => '₦' + Math.round((kobo || 0) / 100).toString().replace(/\B(?=(\d{3})+$)/g, ',')
 
+// An evening goes by its theme; until one is chosen, by its date
+export const nameOf = (e: { theme?: string; date: string }) => e.theme || dayMonth(e.date)
+
 type Rules = { half_days: number; move_days: number; full_days: number }
 export const deadlines = (date: string, r: Rules) => ({
   half: addDays(date, -r.half_days), move: addDays(date, -r.move_days), full: addDays(date, -r.full_days),

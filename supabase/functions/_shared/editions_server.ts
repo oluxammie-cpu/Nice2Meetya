@@ -18,6 +18,7 @@ export const store: Store = {
   },
   async add(t, row) { return ok(await db.from(t).insert(row).select().single()) as any },
   async set(t, w, patch) { return (ok(await where(db.from(t).update(patch), w).select()) as any[]) || [] },
+  async drop(t, w) { ok(await where(db.from(t).delete(), w)) },
 }
 
 export const env = (): Env => ({

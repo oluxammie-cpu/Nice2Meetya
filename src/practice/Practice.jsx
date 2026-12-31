@@ -3,15 +3,18 @@ import { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import PeopleApp from '../people/PeopleApp.jsx'
 import EditionsApp from '../editions/EditionsApp.jsx'
+import { CalendarApp, AfterRoomApp, TopicsApp } from '../year/YearApps.jsx'
 import MeApp from '../me/MeApp.jsx'
 import { setToday } from './db.js'
 import '../index.css'
 import s from './Practice.module.css'
 
 const WHO = [['host', 'The host'], ['tolu', 'Tolu, a guest'], ['bayo', 'Bayo, a member'], ['kemi', 'Kemi, booked']]
-const DAYS = [['2027-02-21', '21 February'], ['2027-02-23', '23 February'], ['2027-03-15', '15 March'], ['2027-03-22', '22 March'], ['2027-03-26', '26 March']]
+const DAYS = [['2027-02-21', '21 February'], ['2027-02-23', '23 February'], ['2027-03-15', '15 March'], ['2027-03-22', '22 March'], ['2027-03-28', 'The evening'], ['2027-04-02', '2 April']]
+const PLACES = { calendar: CalendarApp, editions: EditionsApp, people: PeopleApp, afterroom: AfterRoomApp, topics: TopicsApp }
 function Practice() {
-  const [who, setWho] = useState('host'), [day, setDay] = useState('2027-02-23'), [place, setPlace] = useState('editions')
+  const [who, setWho] = useState('host'), [day, setDay] = useState('2027-02-23'), [at, setAt] = useState(['calendar'])
+  const Place = PLACES[at[0]] || CalendarApp, nav = (...to) => { setAt(to); window.scrollTo(0, 0) }
   setToday(day)
   return <>
     <div className={s.bar}>
@@ -20,7 +23,7 @@ function Practice() {
       <label><span>Pretend today is</span><select value={day} onChange={e => setDay(e.target.value)}>{DAYS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
     </div>
     {who !== 'host' ? <MeApp key={who} token={`practice-page-${who}`} today={day} />
-      : place === 'people' ? <PeopleApp nav={setPlace} /> : <EditionsApp key={day} nav={setPlace} today={day} />}
+      : <Place key={day + at.join()} nav={nav} today={day} start={at[1] ? [at[1], at[2]] : undefined} />}
   </>
 }
 ReactDOM.createRoot(document.getElementById('root')).render(<Practice />)

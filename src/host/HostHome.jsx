@@ -65,15 +65,33 @@ export default function HostHome() {
           {me?.name && <p className={h.lead}>Welcome, {me.name}.</p>}
           <ul className={h.events}>
             <li>
+              <a className={h.event} href="/host/calendar">
+                <span className={h.title}>Calendar</span>
+                <span className={h.what}>What is coming up and what to do about it</span>
+              </a>
+            </li>
+            <li>
+              <a className={h.event} href="/host/editions">
+                <span className={h.title}>Editions</span>
+                <span className={h.what}>Invitations, seats, the evening itself and what follows</span>
+              </a>
+            </li>
+            <li>
               <a className={h.event} href="/host/people">
                 <span className={h.title}>People</span>
                 <span className={h.what}>Your waitlist, your regulars and the messages you send them</span>
               </a>
             </li>
             <li>
-              <a className={h.event} href="/host/editions">
-                <span className={h.title}>Editions</span>
-                <span className={h.what}>Dates, prices, invitations and who has paid</span>
+              <a className={h.event} href="/host/afterroom">
+                <span className={h.title}>After-room</span>
+                <span className={h.what}>Every Thursday's post, ready before the day</span>
+              </a>
+            </li>
+            <li>
+              <a className={h.event} href="/host/topics">
+                <span className={h.title}>Topics</span>
+                <span className={h.what}>What members want to talk about, and the poll</span>
               </a>
             </li>
             <li>

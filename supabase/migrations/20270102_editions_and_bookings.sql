@@ -7,8 +7,8 @@ alter table people add column if not exists token text not null unique default r
 create table if not exists editions (
   id              uuid primary key default gen_random_uuid(),
   organiser_id    uuid not null references organisers(id) on delete cascade,
-  title           text not null,
-  theme           text not null default '',
+  theme           text not null default '',         -- what guests know the evening by
+  about           text not null default '',         -- the theme in a sentence
   date            date not null,
   doors           text not null default '4pm',
   dinner          text not null default '7pm',
@@ -80,11 +80,11 @@ revoke all on editions, passes, bookings, payments from anon, authenticated;
 grant all on editions, passes, bookings, payments to service_role;
 
 -- The 2027 dates, as drafts. Nothing shows to guests until an edition is set to Open.
-insert into editions (organiser_id, title, date, venue, opens_members, opens_waitlist)
-select o.id, v.title, v.date::date, v.venue, v.m::date, v.w::date
+insert into editions (organiser_id, date, venue, opens_members, opens_waitlist)
+select o.id, v.date::date, v.venue, v.m::date, v.w::date
 from organisers o, (values
-  ('Easter edition', '2027-03-28', 'The Sojourner by Genesis, Ikeja GRA', '2027-02-22', '2027-03-08'),
-  ('June edition', '2027-06-12', '', null, null),
-  ('October edition', '2027-10-01', 'The Sojourner by Genesis, Ikeja GRA', null, null)
-) as v(title, date, venue, m, w)
+  ('2027-03-28', 'The Sojourner by Genesis, Ikeja GRA', '2027-02-22', '2027-03-08'),
+  ('2027-06-12', '', null, null),
+  ('2027-10-01', 'The Sojourner by Genesis, Ikeja GRA', null, null)
+) as v(date, venue, m, w)
 where o.name = 'Nice2Meetya!' and not exists (select 1 from editions e where e.organiser_id = o.id);

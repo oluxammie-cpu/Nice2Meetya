@@ -7,12 +7,13 @@ import { Field, Sure, SendQueue, HostNav, some, openWhatsApp } from '../host/ui.
 import { people as peopleCall } from '../people/api.js'
 import { first, groups, NAME, LINK, fill } from '../people/lib.js'
 import { editions as call } from './api.js'
-import { deadlines, standing, longDate, dayMonth, naira, lagosToday } from '../../supabase/functions/_shared/terms.ts'
+import { Evening, After } from './Evening.jsx'
+import { deadlines, standing, longDate, dayMonth, naira, lagosToday, nameOf } from '../../supabase/functions/_shared/terms.ts'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
 
 const LABEL = { draft: 'Draft', open: 'Shown', closed: 'Closed' }
-const BLANK = { title: '', theme: '', date: '', doors: '4pm', dinner: '7pm', venue: '', price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, opens_members: '', opens_waitlist: '', half_days: 14, move_days: 7, full_days: 2, status: 'draft' }
+const BLANK = { theme: '', about: '', date: '', doors: '4pm', dinner: '7pm', venue: '', price_kobo: 4500000, deposit_kobo: 1000000, seats: 20, guests_each: 1, opens_members: '', opens_waitlist: '', half_days: 14, move_days: 7, full_days: 2, status: 'draft' }
 
 /* ─────────── The date, the price and the rules ─────────── */
 const Num = ({ value, set, money }) => <input className={s.input} inputMode="numeric" value={money && value !== '' ? Number(value).toLocaleString('en-NG') : value} onChange={e => set(e.target.value.replace(/\D/g, '').slice(0, 9))} />
@@ -30,8 +31,8 @@ function Details({ ed, run, saved }) {
     if (r) saved(r)
   }
   return <>
-    <Field label="Name"><input className={s.input} value={f.title} onChange={up('title')} /></Field>
-    <Field label="Theme"><input className={s.input} value={f.theme} onChange={up('theme')} /></Field>
+    <Field label="Theme"><input className={s.input} value={f.theme} placeholder="Not chosen yet" onChange={up('theme')} /></Field>
+    <Field label="The theme in a sentence, for your guests"><textarea className={s.input} rows={2} maxLength={200} value={f.about} onChange={up('about')} /></Field>
     <Field label="Date"><input className={s.input} type="date" value={f.date} onChange={up('date')} /></Field>
     <div className={s.two}>
       <Field label="Doors"><input className={s.input} value={f.doors} onChange={up('doors')} /></Field>
@@ -94,8 +95,8 @@ function Bookings({ ed, data, people, run, today }) {
           {open === b.id && <div className={s.open}>
             {!gone && b.topic && <p className={s.note}>Would love to talk about: {b.topic}</p>}
             {!gone && b.ask && <p className={s.note}>Could use help with: {b.ask}</p>}
-            {!gone && now.left > 0 && <button className={s.main} onClick={() => { openWhatsApp(nudge(x), p.phone); peopleCall('log_whatsapp', { person_id: p.id, title: `${ed.title} payment`, body: nudge(x) }).catch(() => {}); setSaid(`A reminder for ${first(p.name)} is ready in WhatsApp.`) }}>Remind {first(p.name)}</button>}
-            {others.length > 0 && <Field label="Move them, with what they've paid, to"><select className={s.input} value={to} onChange={e => setTo(e.target.value)}><option value="">Choose an edition</option>{others.map(e => <option key={e.id} value={e.id}>{e.title}, {dayMonth(e.date)}</option>)}</select></Field>}
+            {!gone && now.left > 0 && <button className={s.main} onClick={() => { openWhatsApp(nudge(x), p.phone); peopleCall('log_whatsapp', { person_id: p.id, title: `${nameOf(ed)} payment`, body: nudge(x) }).catch(() => {}); setSaid(`A reminder for ${first(p.name)} is ready in WhatsApp.`) }}>Remind {first(p.name)}</button>}
+            {others.length > 0 && <Field label="Move them, with what they've paid, to"><select className={s.input} value={to} onChange={e => setTo(e.target.value)}><option value="">Choose an edition</option>{others.map(e => <option key={e.id} value={e.id}>{e.theme ? `${e.theme}, ${dayMonth(e.date)}` : longDate(e.date)}</option>)}</select></Field>}
             {to && <button className={s.main} onClick={async () => { if (await run('move', { booking_id: b.id, edition_id: to })) { setOpen(''); setSaid(`${p.name} has moved.`) } }}>Move {first(p.name)}</button>}
             {!gone && <Sure className={s.danger} ask={`Let ${first(p.name)}'s seat go? Someone else can then take it. ${canMove(b) ? `The ${naira(b.paid)} stays on record, and it can still be moved to another edition.` : `If you've had no word from them, they forfeit the ${naira(b.paid)}. You can still move it to another edition if you choose to.`}`} yes="Let it go" onYes={async () => { if (await run('release', { booking_id: b.id })) setSaid(`${first(p.name)}'s seat is free.`) }}>Let this seat go</Sure>}
           </div>}
@@ -107,7 +108,7 @@ function Bookings({ ed, data, people, run, today }) {
 }
 
 /* ─────────── Invitations ─────────── */
-const opening = ed => `Hi ${NAME}, trust you're doing great!\n\nNice2Meetya! is back on ${ed.date ? longDate(ed.date) : ''}, and I'd really love to have you at the table. I've kept a seat for you here: ${LINK}\n\nSam`
+const opening = ed => `Hi ${NAME}, trust you're doing great!\n\nNice2Meetya! is back on ${ed.date ? longDate(ed.date) : ''}${ed.theme ? `; the theme is ${ed.theme}` : ''}, and I'd really love to have you at the table. I've kept a seat for you here: ${LINK}\n\nSam`
 function Invitations({ ed, data, people, run }) {
   const [group, setGroup] = useState('attended')
   const [picked, setPicked] = useState(null) // null: everyone in the group
@@ -121,7 +122,7 @@ function Invitations({ ed, data, people, run }) {
   const waiting = passes.filter(x => !x.sent_at && !booked.has(x.person_id) && person(x.person_id) && !person(x.person_id).no_invites)
 
   if (sending) return <SendQueue people={waiting.map(x => person(x.person_id))} words={p => fill(body.trim(), p)} done={() => setSending(false)}
-    sent={(p, words) => { run('mark_sent', { pass_id: passes.find(x => x.person_id === p.id).id }); peopleCall('log_whatsapp', { person_id: p.id, title: `${ed.title} invitation`, body: words }).catch(() => {}) }} />
+    sent={(p, words) => { run('mark_sent', { pass_id: passes.find(x => x.person_id === p.id).id }); peopleCall('log_whatsapp', { person_id: p.id, title: `${nameOf(ed)} invitation`, body: words }).catch(() => {}) }} />
 
   if (adding) {
     const all = groups(people.filter(p => !invited.has(p.id) && !p.no_invites)), g = all.find(x => x.key === group) || all[0]
@@ -136,7 +137,8 @@ function Invitations({ ed, data, people, run }) {
     </>
   }
 
-  const say = x => booked.has(x.person_id) ? 'Reserved' : x.answer === 'later' ? `Prefers ${data.editions.find(e => e.id === x.later_id)?.title.replace(/ edition$/i, '') || 'a later one'}`
+  const later = id => { const e = data.editions.find(e => e.id === id); return e ? dayMonth(e.date) : 'a later one' }
+  const say = x => booked.has(x.person_id) ? 'Reserved' : x.answer === 'later' ? `Prefers ${later(x.later_id)}`
     : x.answer === 'unsure' ? 'Not sure yet' : person(x.person_id).no_invites ? 'Asked us to stop' : x.sent_at ? 'Sent' : 'Not sent'
   return <>
     {ed.status !== 'open' && <p className={s.note}>This edition is {ed.status === 'draft' ? 'still a draft' : 'closed'}, so the links won't show it yet. Set it to Shown to guests under Details first.</p>}
@@ -158,10 +160,10 @@ function Invitations({ ed, data, people, run }) {
 
 /* ─────────── Tell everyone the date has moved ─────────── */
 function Tell({ ed, data, people, done }) {
-  const [body, setBody] = useState(`Hi ${NAME}, trust you're doing great!\n\nWe've had to move the ${ed.title.replace(/^the /i, '')}; it now holds on ${longDate(ed.date)}. Your seat and everything you've paid move with it, and your page has the new dates: ${LINK}\n\nIf the new date doesn't work for you, let me know and we'll sort it out.\n\nSam`)
+  const [body, setBody] = useState(`Hi ${NAME}, trust you're doing great!\n\nWe've had to move Nice2Meetya!${ed.theme && `: ${ed.theme}`}; it now holds on ${longDate(ed.date)}. Your seat and everything you've paid move with it, and your page has the new dates: ${LINK}\n\nIf the new date doesn't work for you, let me know and we'll sort it out.\n\nSam`)
   const [go, setGo] = useState(false)
   const booked = data.bookings.filter(b => b.edition_id === ed.id && b.status === 'reserved').map(b => people.find(p => p.id === b.person_id)).filter(Boolean)
-  if (go) return <SendQueue people={booked} words={p => fill(body, p)} sent={(p, words) => peopleCall('log_whatsapp', { person_id: p.id, title: `${ed.title} new date`, body: words }).catch(() => {})} done={done} />
+  if (go) return <SendQueue people={booked} words={p => fill(body, p)} sent={(p, words) => peopleCall('log_whatsapp', { person_id: p.id, title: `${nameOf(ed)} new date`, body: words }).catch(() => {})} done={done} />
   return <>
     <h2 className={s.h}>Tell those who have booked</h2>
     <Field label="Your message"><textarea className={s.input} rows={10} value={body} onChange={e => setBody(e.target.value)} /></Field>
@@ -171,11 +173,12 @@ function Tell({ ed, data, people, done }) {
 }
 
 /* ─────────── Shell ─────────── */
-export default function EditionsApp({ nav, today = lagosToday() }) {
+const asked = new URLSearchParams(window.location.search)
+export default function EditionsApp({ nav, today = lagosToday(), start = [asked.get('open') || '', asked.get('tab') || 'bookings'] }) {
   const [authed, setAuthed] = useState(PRACTICE), [checking, setChecking] = useState(!PRACTICE)
   const [data, setData] = useState(null), [people, setPeople] = useState(null)
   const [err, setErr] = useState(''), [said, setSaid] = useState('')
-  const [id, setId] = useState(''), [tab, setTab] = useState('bookings')
+  const [id, setId] = useState(start[0]), [tab, setTab] = useState(start[1])
 
   useEffect(() => {
     if (PRACTICE) return
@@ -204,18 +207,20 @@ export default function EditionsApp({ nav, today = lagosToday() }) {
       : !ed ? <>
         <ul className={s.list}>{data.editions.map(e => {
           const taken = data.bookings.filter(b => b.edition_id === e.id && b.status === 'reserved').length
-          return <li key={e.id}><button className={s.row} onClick={() => go(e.id, e.status === 'draft' ? 'details' : 'bookings')}>
-            <span className={s.who}><span className={s.name}>{e.title}</span><span className={s.meta}>{longDate(e.date)}</span></span>
+          return <li key={e.id}><button className={s.row} onClick={() => go(e.id, e.status === 'draft' ? 'details' : e.stage === 'done' ? 'after' : e.stage || e.date === today ? 'evening' : 'bookings')}>
+            <span className={s.who}><span className={s.name}>{e.theme || longDate(e.date)}</span><span className={s.meta}>{e.theme ? longDate(e.date) : 'Theme not chosen yet'}</span></span>
             <span className={e.status === 'open' ? s.gold : s.meta}>{e.status === 'open' ? `${taken} of ${e.seats}` : LABEL[e.status]}</span></button></li>
         })}</ul>
         <button className={s.plain} style={{ marginTop: 12 }} onClick={() => go('new', 'details')}>Add an edition</button>
       </> : tab === 'tell' ? <Tell ed={ed} data={data} people={people} done={() => go(id)} />
       : <>
-        <h2 className={s.h}>{ed.title || 'New edition'}</h2>
-        {ed.date && <p className={s.lead}>{longDate(ed.date)}{ed.theme && `, ${ed.theme}`}</p>}
-        {id !== 'new' && <nav className={s.tabs}>{[['bookings', 'Bookings'], ['invitations', 'Invitations'], ['details', 'Details']].map(([k, label]) => <button key={k} className={tab === k ? s.on : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(id, k)}>{label}</button>)}</nav>}
+        <h2 className={s.h}>{ed.theme || (ed.date ? longDate(ed.date) : 'New edition')}</h2>
+        {ed.date && <p className={s.lead}>{ed.theme ? longDate(ed.date) : 'Theme not chosen yet'}</p>}
+        {id !== 'new' && <nav className={s.tabs}>{[['invitations', 'Invites'], ['bookings', 'Seats'], ['evening', 'Evening'], ['after', 'After'], ['details', 'Details']].map(([k, label]) => <button key={k} className={tab === k ? s.on : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(id, k)}>{label}</button>)}</nav>}
         {tab === 'bookings' && <Bookings ed={ed} data={data} people={people} run={run} today={today} />}
         {tab === 'invitations' && <Invitations key={ed.id + ed.date} ed={ed} data={data} people={people} run={run} />}
+        {tab === 'evening' && <Evening key={ed.id} ed={ed} data={data} people={people} run={run} />}
+        {tab === 'after' && <After key={ed.id} ed={ed} data={data} people={people} run={run} />}
         {tab === 'details' && <Details key={ed.id} ed={ed} run={run} saved={r => (r.moved ? go(id, 'tell', `Saved. ${some(r.moved, 'person has', 'people have')} already booked, so let them know the new date.`) : id === 'new' ? go('', '', 'Added.') : go(id, 'details', 'Saved.'))} />}
       </>}
   </div></div>
