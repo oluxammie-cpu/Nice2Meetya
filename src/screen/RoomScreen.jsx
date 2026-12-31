@@ -61,6 +61,7 @@ export default function RoomScreen({ roomKey = window.location.pathname.split('/
   return <main className={s.page} onClick={full}>
     <header className={s.top}><p className={s.brand}>NICE2<span>MEETYA!</span></p>{v?.ends && <Countdown key={v.ends} ends={v.ends} />}</header>
     <div className={s.stage} key={`${v?.stage}${v?.ask?.key || ''}`}>{v ? show() : <p className={s.sub}>{err || 'One moment'}</p>}</div>
+    {['tables', 'topics', 'dinner', 'stories', 'toast'].includes(v?.stage) && !v.ask && !v.notice && <p className={s.away}>Phones away, please</p>}
     {v?.notice && <p className={s.notice}>{v.notice}</p>}
   </main>
 }

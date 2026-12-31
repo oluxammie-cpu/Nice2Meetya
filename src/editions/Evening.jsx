@@ -56,6 +56,12 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
   const more = ['pairs', 'moments', 'stories'].includes(ed.stage) && i < items.length - 1
   const Step = () => <>{more && <button className={s.main} style={{ marginTop: 16 }} onClick={() => act('item', { no: i + 1 })}>Next one</button>}{i > 0 && <button className={s.plain} onClick={() => act('item', { no: i - 1 })}>Previous one</button>}</>
 
+  // Everyone new gets introduced by whoever invited them; the rest are the host's to introduce
+  const Intros = () => {
+    const at = id => seats.find(x => x.person_id === id)?.table_no, fresh = here.map(b => person(b.person_id)).filter(p => p.status !== 'attended')
+    const by = p => data.passes.find(x => x.edition_id === ed.id && x.person_id === p.id)?.invited_by, brought = fresh.filter(p => by(p) && at(by(p)) === at(p.id)), yours = fresh.filter(p => !brought.includes(p))
+    return fresh.length > 0 && <><h3 className={s.sec}>Introductions</h3>{brought.map(p => <p key={p.id} className={s.note} style={{ marginBottom: 8 }}>{person(by(p))?.name} introduces {p.name}</p>)}{yours.length > 0 && <p className={s.note}>You introduce {list(yours.map(p => p.name))}</p>}</>
+  }
   const Wrap = ({ className }) => <Sure className={className} ask={ed.stage === 'closing' ? 'Close the evening? Everyone who came sees the people they sat with, and your thank-you is ready to send.' : `Close the evening now? You haven't asked the closing question, which shapes the coffee groups.`} yes="That's a wrap" onYes={() => act('end')}>That's a wrap</Sure>
 
   return <>
@@ -63,7 +69,7 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
     <p className={ran > mins && known ? s.late : s.lead} style={{ textAlign: 'left', marginTop: -6 }}>{known ? `${some(ran, 'minute')} in; plan for ${mins}` : `Plan for ${mins} minutes`}</p>
     {kit.notes[ed.stage] && <p className={s.bubble}>{kit.notes[ed.stage]}</p>}
 
-    {ed.stage === 'doors' && <><p className={s.count}><span className={s.big}>{here.length}</span> of {booked.length} are in</p>{live.stories && <p className={s.lead}>{some(live.stories.length, 'story', 'stories')} sent in</p>}</>}
+    {ed.stage === 'doors' && <><p className={s.count}><span className={s.big}>{here.length}</span> of {booked.length} are in</p>{here.length >= 4 && here.length < booked.length && here.length >= booked.length * 0.7 && <p className={s.ok}>Enough people are in to start.</p>}{live.stories && <p className={s.lead}>{some(live.stories.length, 'story', 'stories')} sent in</p>}</>}
     {ed.stage === 'word' && <><h2 className={s.h}>{kit.word}</h2><Words /></>}
     {ed.stage === 'pairs' && items[i] && <><p className={s.meta} style={{ marginBottom: 6 }}>{i + 1} of {items.length}, {some(live.count, 'vote')}</p><h2 className={s.h}>{items[i][0]} or {items[i][1]}?</h2><Split options={items[i]} /><Step /></>}
     {m && <><p className={s.meta} style={{ marginBottom: 6 }}>{i + 1} of {items.length}</p><h2 className={s.h}>{m.h}</h2>
@@ -74,6 +80,7 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
     {ed.stage === 'toast' && <h2 className={s.h}>{kit.toast || 'Raise a glass'}</h2>}
     {ed.stage === 'promise' && <p className={s.note}>They write on their phones. It's locked before it leaves them, so nobody can read it, you included.</p>}
     {round && nos.map(no => <section key={no} className={s.table}><h3>Table {no}{round === 2 && ed.table_topics[no - 1] ? `: ${ed.table_topics[no - 1]}` : ''}</h3><p>{seats.filter(x => x.table_no === no).map(x => person(x.person_id)?.name).sort().join(', ')}</p></section>)}
+    {round === 1 && <Intros />}
     {round && <Sure className={s.plain} ask="Draw these tables again? People may have to move." yes="Draw again" onYes={() => act('draw', { round })}>Draw these again</Sure>}
     {ed.stage === 'closing' && <p className={s.note}>{data.answered[ed.id] || 0} of {here.length} have answered who they would have liked more time with. Their answers stay private; they shape the coffee groups.</p>}
 

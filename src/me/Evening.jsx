@@ -67,6 +67,7 @@ export function Tonight({ v, act, pay, busy, token }) {
     {notice}
     <p className={s.tableNo}>Table <span>{t.table.no}</span></p>
     {t.table.topic && <h1 className={s.h2}>{t.table.topic}</h1>}
+    {t.introduce?.length > 0 && <p className={s.body}>You're introducing {list(t.introduce)}. Tell the table what you admire about them.</p>}
     {t.question && <p className={s.question}>{t.question}</p>}
     <p className={s.body}>{t.table.people.length ? `You're with ${list(t.table.people)}.` : "You're the first one here."}</p>
     {spy}

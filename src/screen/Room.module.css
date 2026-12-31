@@ -26,3 +26,4 @@
 .cloud { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .3em .8em; max-width: 1400px; font-family: 'Cormorant Garamond', serif; font-size: clamp(20px, 2.4vw, 46px); line-height: 1.1; } .cloud span:first-child { color: var(--gold); }
 .shown { font-family: 'Bebas Neue', sans-serif; font-size: clamp(60px, 8vw, 160px); line-height: 1; color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .pair { animation: none; } }
+.away { text-align: center; font-size: clamp(18px, 1.7vw, 32px); color: #a8a8a8; }

@@ -94,8 +94,8 @@ function Prepare({ v, act, back }) {
   return <>
     <h1 className={s.h2}>Two things before the evening, {v.first}.</h1>
     <Ask label="What would you love to talk about with good people?"><textarea className={s.input} rows={3} value={topic} onChange={e => setTopic(e.target.value)} /></Ask>
-    <Ask label="What could you use some help with?"><textarea className={s.input} rows={3} value={ask} onChange={e => setAsk(e.target.value)} /></Ask>
-    <p className={s.body}>Sam may read this one out at dinner. A contact or an opinion, please; not money.</p>
+    <Ask label="Is there anything someone in the room could help you with?"><textarea className={s.input} rows={3} value={ask} onChange={e => setAsk(e.target.value)} /></Ask>
+    <p className={s.body}>A contact, some advice, a second opinion; anything but money. Sam reads a few out at dinner, with your name, so the right person can find you. If nothing comes to mind, leave it empty.</p>
     <button className={s.main} onClick={() => act('prepare', { topic, ask })}>Done</button>
     <button className={s.plain} onClick={back}>Back</button>
   </>

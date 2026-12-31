@@ -1,7 +1,7 @@
 // The evening: arriving, the two small tables, the closing question, and who met whom.
 import { Oops, text, one, type Row, type Store, type Env } from './core.ts'
 import { nameOf, longDate, addDays } from './terms.ts'
-import { PARTS } from './parts.ts'
+import { PARTS, STYLES } from './parts.ts'
 
 /* ─────────── What goes with the theme ─────────── */
 const list = (v: unknown) => (Array.isArray(v) ? v : [])
@@ -159,7 +159,10 @@ export async function eveningHost(s: Store, org: string, b: Row, env: Env) {
     }
     case 'kit': { const ed = await mine(); await s.set('editions', { id: ed.id }, { kit: cleanKit(b.kit || {}) }); return true }
     case 'links': { const ed = await mine(); await s.set('editions', { id: ed.id }, { links: cleanLinks(b.links || {}) }); return true }
-    case 'run': { const ed = await mine(); await s.set('editions', { id: ed.id }, { run: cleanRun(b.run) }); return true }
+    case 'run': { // a Reunion lets each regular bring two; every other evening, one
+      const ed = await mine(), run = cleanRun(b.run), is = (r: string[]) => r.join() === STYLES.reunion.run.join(), change = is(run) !== is(ed.run || [])
+      await s.set('editions', { id: ed.id }, { run, ...(change && is(run) && ed.guests_each === 1 ? { guests_each: 2 } : change && !is(run) && ed.guests_each === 2 ? { guests_each: 1 } : {}) }); return true
+    }
     case 'ask_room': { // any question, any time: one word back, or a choice
       const ed = await mine(), q = text(b.q, 200), options = [...new Set(list(b.options).map((o: unknown) => text(o, 60)).filter(Boolean))].slice(0, 6)
       if (!q) { await s.set('editions', { id: ed.id }, { asking: null }); return true }
@@ -216,11 +219,14 @@ export async function tonightFor(s: Store, p: Row, env: Env) {
   if (!b.arrived_at) return base
   const round = ROUND[ed.stage], seats = round ? await s.all('seats', { edition_id: ed.id, round }) : [], mine = seats.find(x => x.person_id === p.id)
   const table = mine ? { no: mine.table_no, topic: round === 2 ? (ed.table_topics || [])[mine.table_no - 1] || '' : '', people: (await Promise.all(seats.filter(x => x.table_no === mine.table_no && x.person_id !== p.id).map(x => name(x.person_id)))).sort() } : null
+  // At the first table, whoever invited someone introduces them
+  const theirGuests = round === 1 && mine ? (await s.all('passes', { edition_id: ed.id, invited_by: p.id })).filter(x => seats.some(y => y.person_id === x.person_id && y.table_no === mine.table_no)) : []
+  const introduce = await Promise.all(theirGuests.map(async x => text(await name(x.person_id)).split(/\s+/)[0]))
   const now = askedNow(ed), ask = now && { ...now, mine: (await one(s, 'answers', { edition_id: ed.id, person_id: p.id, key: now.key }))?.value ?? null }
   const reading = ed.stage === 'stories' ? (await tally(s, ed, null)).stories?.[ed.item_no] || '' : '', say = ed.stage === 'toast' ? ed.kit?.toast || '' : '', promise = ed.stage === 'promise' ? { edition_id: ed.id, lead: ed.kit?.promise || '' } : null, written = !!promise && !!(await one(s, 'promises', { edition_id: ed.id, person_id: p.id }))
   const spy = !['closing'].includes(ed.stage) && b.mission != null ? ed.kit?.spies?.[b.mission] || null : null
   const question = round === 1 ? ed.kit?.first || '' : round === 2 && !table?.topic ? ed.kit?.second || '' : ''
-  if (ed.stage !== 'closing') return { ...base, table, spy, question, ask, reading, say, promise, written }
+  if (ed.stage !== 'closing') return { ...base, table, introduce, spy, question, ask, reading, say, promise, written }
   const answered = (await s.all('wishes', { edition_id: ed.id, person_id: p.id })).length > 0
   const room = answered ? [] : await Promise.all((await s.all('bookings', { edition_id: ed.id, status: 'reserved' })).filter(x => x.arrived_at && x.person_id !== p.id).map(async x => ({ id: x.person_id, name: await name(x.person_id) })))
   return { ...base, ask: ed.asking ? ask : null, answered, room: room.sort((a, b) => a.name.localeCompare(b.name)) }
