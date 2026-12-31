@@ -72,7 +72,11 @@ function Bookings({ ed, data, people, run, today }) {
   const live = rows.filter(x => x.b.status === 'reserved')
   const others = data.editions.filter(e => e.id !== ed.id && e.date > today && e.status !== 'closed')
   const sum = k => live.reduce((t, x) => t + k(x), 0)
-  const nudge = ({ p, now }) => `Hi ${first(p.name)}, trust you're doing great! Your seat for ${longDate(ed.date)} is still held for you; ${now.late ? `${naira(now.owes)} was due by ${dayMonth(now.due)}, so do sort it out as soon as you can so I can keep it for you.` : `${naira(now.owes)} is due on or before ${longDate(now.due)}.`} You can pay here: ${fill(LINK, p)}\n\nSam`
+  const canMove = b => others.length > 0 && !b.moved_from && today <= deadlines(ed.date, b).move
+  const noWord = b => (canMove(b)
+    ? `If you can't make it anymore, tell me on or before ${longDate(deadlines(ed.date, b).move)} and you can move what you've paid to a later edition`
+    : "If you can't make it anymore, let me know and you can give your seat to a friend") + "; if I don't hear from you, you'd forfeit what you've paid and I really don't want that."
+  const nudge = ({ b, p, now }) => `Hi ${first(p.name)}, trust you're doing great! Your seat for ${longDate(ed.date)} is still held for you; ${now.late ? `${naira(now.owes)} was due on or before ${dayMonth(now.due)}, so do sort it out as soon as you can so I can keep it for you.` : `${naira(now.owes)} is due on or before ${longDate(now.due)}.`} You can pay here: ${fill(LINK, p)}\n\n${noWord(b)}\n\nSam`
 
   return <>
     <p className={s.count}><span className={s.big}>{live.length}</span> of {ed.seats} seats reserved</p>
@@ -93,7 +97,7 @@ function Bookings({ ed, data, people, run, today }) {
             {!gone && now.left > 0 && <button className={s.main} onClick={() => { openWhatsApp(nudge(x), p.phone); peopleCall('log_whatsapp', { person_id: p.id, title: `${ed.title} payment`, body: nudge(x) }).catch(() => {}); setSaid(`A reminder for ${first(p.name)} is ready in WhatsApp.`) }}>Remind {first(p.name)}</button>}
             {others.length > 0 && <Field label="Move them, with what they've paid, to"><select className={s.input} value={to} onChange={e => setTo(e.target.value)}><option value="">Choose an edition</option>{others.map(e => <option key={e.id} value={e.id}>{e.title}, {dayMonth(e.date)}</option>)}</select></Field>}
             {to && <button className={s.main} onClick={async () => { if (await run('move', { booking_id: b.id, edition_id: to })) { setOpen(''); setSaid(`${p.name} has moved.`) } }}>Move {first(p.name)}</button>}
-            {!gone && <Sure className={s.danger} ask={`Let ${first(p.name)}'s seat go? Someone else can then take it. The ${naira(b.paid)} stays on record, and you can still move it to another edition.`} yes="Let it go" onYes={async () => { if (await run('release', { booking_id: b.id })) setSaid(`${first(p.name)}'s seat is free.`) }}>Let this seat go</Sure>}
+            {!gone && <Sure className={s.danger} ask={`Let ${first(p.name)}'s seat go? Someone else can then take it. ${canMove(b) ? `The ${naira(b.paid)} stays on record, and it can still be moved to another edition.` : `If you've had no word from them, they forfeit the ${naira(b.paid)}. You can still move it to another edition if you choose to.`}`} yes="Let it go" onYes={async () => { if (await run('release', { booking_id: b.id })) setSaid(`${first(p.name)}'s seat is free.`) }}>Let this seat go</Sure>}
           </div>}
         </li>
       })}

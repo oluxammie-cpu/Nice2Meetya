@@ -33,11 +33,12 @@ function Amount({ v, pay, busy }) {
 
 function Rules({ v, today }) {
   const d = v.deadlines, full = v.least >= v.edition.price
-  return <p className={s.body}>
+  return <><p className={s.body}>
     {!full && <>Pay the rest as it suits you, on or before {longDate(d.full)}{today < d.half ? `, with at least half in on or before ${longDate(d.half)}` : ''}. </>}
-    {today <= d.move && v.next.length > 0 && <>If your plans change, you can move your money to a later edition until {longDate(d.move)}. After that you</>}
+    {today <= d.move && v.next.length > 0 && <>If your plans change, tell us on or before {longDate(d.move)} and you can move your money to a later edition, once. After that you</>}
     {!(today <= d.move && v.next.length > 0) && <>If your plans change, you</>} can give your seat to a friend, but we can't refund it because the food is booked.
   </p>
+  <p className={s.body}>If you can't come{full ? '' : ", or can't pay the rest,"} and we don't hear from you, you forfeit what you've paid.</p></>
 }
 
 const STARTS = [
@@ -104,7 +105,7 @@ function Change({ v, act, back }) {
   return <>
     <h1 className={s.h2}>These things happen, {v.first}.</h1>
     {v.booking.canMove && <>
-      <p className={s.body}>You can move the {naira(v.booking.paid)} you've paid to a later edition. You can do this once, until {longDate(v.deadlines.move)}.</p>
+      <p className={s.body}>You can move the {naira(v.booking.paid)} you've paid to a later edition. You can do this once, on or before {longDate(v.deadlines.move)}.</p>
       <Ask label="Move it to"><select className={s.input} value={to} onChange={e => setTo(e.target.value)}><option value="">Choose a date</option>{v.next.map(e => <option key={e.id} value={e.id}>{longDate(e.date)}</option>)}</select></Ask>
       <button className={s.main} disabled={!to} onClick={() => act('move', { edition_id: to })}>Move my seat</button>
       <p className={s.or}>or give your seat to a friend</p>
