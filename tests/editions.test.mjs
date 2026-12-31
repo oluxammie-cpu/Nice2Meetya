@@ -153,15 +153,17 @@ test('coffee groups show only once a day and place are set', async () => {
   await no(() => host({ action: 'coffee_suggest', edition_id: ev.id }), /already set/); await no(() => go(room[15], 'coffee', { id: c.id, answer: 'yes' }), /isn't yours/)
 })
 test('the after-room gets four Thursdays, each a different kind', async () => { let o = await host({ action: 'posts_ready' }); o = await host({ action: 'posts_ready' }); assert.equal(o.posts.length, 4); assert.equal(new Set(o.posts.map(p => p.kind)).size, 4); assert.ok(o.posts.every(p => new Date(p.date).getUTCDay() === 4)) })
-test('topics become a poll, a theme and tables', async () => {
-  await go(room[0], 'suggest', { words: 'Leaving' }); await no(() => go(room[15], 'suggest', { words: 'x' }), /first evening/); let o = await host({ action: 'topic_add', words: 'Staying' })
-  const id = w => o.topics.find(t => t.words === w).id; o = await host({ action: 'topic_group', id: id('Leaving'), heading: 'Japa' }); o = await host({ action: 'topic_group', id: id('Staying'), heading: 'Home' })
-  const g = nme => o.headings.find(x => x.name === nme).id; await host({ action: 'votes', id: g('Japa'), votes: 9 }); await host({ action: 'votes', id: g('Home'), votes: '4' })
-  const e = await store.add('editions', { organiser_id: org, date: '2027-10-01', status: 'open' }); o = await host({ action: 'use_theme', id: g('Japa'), edition_id: e.id }); const now = o.editions.find(x => x.id === e.id); assert.equal(now.theme, 'Japa'); assert.deepEqual(now.table_topics, ['Japa', 'Home'])
+test('members vote on themes, and the winner fills in the evening', async () => {
+  await go(room[0], 'suggest', { words: 'Leaving' }); await no(() => go(room[15], 'suggest', { words: 'x' }), /first evening/); let o = await host({ action: 'overview' }); assert.ok(o.topics.some(t => t.words === 'Leaving' && !t.booking_id))
+  await no(() => host({ action: 'ballot', names: ['Luck', 'Luck'] }), /at least two/); await host({ action: 'ballot', names: ['Luck', 'Help', 'Risk'] }); o = await host({ action: 'ballot', names: ['Luck', 'Help', 'Loyalty'] })
+  const on = () => o.headings.filter(h => h.votes != null), g = n => o.headings.find(x => x.name === n).id; assert.deepEqual(on().map(h => h.name).sort(), ['Help', 'Loyalty', 'Luck'])
+  o = await host({ action: 'votes', id: g('Luck'), votes: '9' }); assert.equal(on().find(h => h.name === 'Luck').votes, 9)
+  const e = await store.add('editions', { organiser_id: org, date: '2027-10-01', status: 'open', kit: { notes: { doors: 'Playlist' } } }); o = await host({ action: 'use_theme', edition_id: e.id, theme: 'Luck', about: 'How much?', kit: { first: 'Q1', pairs: [['Grace', 'Grind']], spies: [] } })
+  const now = o.editions.find(x => x.id === e.id); assert.equal(now.theme, 'Luck'); assert.equal(now.kit.first, 'Q1'); assert.equal(now.kit.notes.doors, 'Playlist'); assert.deepEqual(now.table_topics, []); assert.equal(on().length, 0)
 })
 test('the calendar works itself out and keeps changes', async () => {
   const out = await build({ entryPoints: ['supabase/functions/_shared/calendar.ts'], bundle: true, format: 'esm', write: false }), { calendar } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'))
-  let o = await host({ action: 'overview' }); const e = o.editions.find(x => x.theme === 'Japa'), k = 'theme:' + e.id; assert.ok(!calendar(o).some(x => x.key === 'topics:' + e.id)); assert.equal(calendar(o).find(x => x.key === 'move:' + e.id).date, '2027-09-24')
+  let o = await host({ action: 'overview' }); const e = o.editions.find(x => x.theme === 'Luck'), k = 'theme:' + e.id; assert.ok(!calendar(o).some(x => x.key === 'topics:' + e.id)); assert.equal(calendar(o).find(x => x.key === 'move:' + e.id).date, '2027-09-24')
   o = await host({ action: 'plan_save', key: k, date: '2027-07-20', done: true }); const x = calendar(o).find(x => x.key === k); assert.equal(x.date, '2027-07-20'); assert.equal(x.done, true)
   o = await host({ action: 'plan_save', title: 'Call Ada', date: '2027-08-03' }); assert.ok(calendar(o).some(x => x.title === 'Call Ada')); await no(() => host({ action: 'plan_save', title: 'x', date: 'soon' }), /Choose a date/)
 })

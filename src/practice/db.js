@@ -39,15 +39,15 @@ export const T = {
   ],
   sends: [], organisers: [{ id: ORG, name: 'Nice2Meetya!' }], answers: [], promises: [], seats: [], wishes: [], bonds: [], coffees: [], coffee_people: [], posts: [],
   plans: [{ id: 'k1', organiser_id: ORG, key: '', date: '2027-02-27', title: 'Visit the island venue for June', done: false }],
-  headings: [{ id: 'h1', organiser_id: ORG, name: 'Money between friends', votes: null, created_at: '1' }, { id: 'h2', organiser_id: ORG, name: 'Changing careers', votes: null, created_at: '2' }],
-  topics: [['p01', 'Lending money to people you love', 'h1'], ['p03', 'When a friend becomes a business partner', 'h1'], ['p04', 'Leaving a good job for something uncertain', 'h2'], ['p02', 'Partners and money in business', null], ['p03', 'Looking after ageing parents', null]].map(([person_id, words, heading_id], i) => ({ id: 't' + i, organiser_id: ORG, person_id, booking_id: null, heading_id, words, created_at: String(i) })),
+  headings: [],
+  topics: [{ id: 't1', organiser_id: ORG, person_id: 'p03', booking_id: null, heading_id: null, words: 'Starting again when everyone thinks you are settled', created_at: '1' }],
 }
 // Ten more people who have booked and paid, so the evening has a room to work with
 ;['Ada Nwosu,Runs a bakery', 'Femi Ojo,Civil engineer', 'Halima Sani,Runs a school', 'Seun Ade,Investment analyst', 'Ngozi Udo,Pharmacist', 'Tunde Cole,Photographer', 'Amaka Eke,Data analyst', 'Yemi Bello,Restaurant owner', 'Kunle Alabi,Structural engineer', 'Rita Essien,Brand manager'].forEach((x, i) => {
   const [name, work] = x.split(','), id = 'p' + (20 + i)
   T.people.push(P(20 + i, name, i % 2 ? 'attended' : 'invited', work, i % 3 ? 'Mainland' : 'Island', { attended: i % 2 ? june : [] }))
   T.passes.push({ id: 'xx' + i, organiser_id: ORG, edition_id: 'e1', person_id: id, invited_by: null, line: '', answer: '', later_id: null, sent_at: '2027-02-22T09:00:00Z' })
-  T.bookings.push({ id: 'bb' + i, organiser_id: ORG, edition_id: 'e1', person_id: id, status: 'reserved', ...terms, share: ['all', 'work', 'all'][i % 3], topic: '', ask: ['Someone who understands export paperwork', '', 'A good maths teacher'][i] || '', prepared: true, main: '', diet: i === 4 ? 'Peanuts' : '', moved_from: null, mission: null, arrived_at: null, later_topic: ['Money between friends', 'Starting again at forty', 'Raising children in Lagos'][i % 3], ask_read: false, started_at: '2027-02-22T10:00:00Z' })
+  T.bookings.push({ id: 'bb' + i, organiser_id: ORG, edition_id: 'e1', person_id: id, status: 'reserved', ...terms, share: ['all', 'work', 'all'][i % 3], topic: ['', 'Whether children owe their parents', '', 'Leaving a good job'][i] || '', ask: ['Someone who understands export paperwork', '', 'A good maths teacher'][i] || '', prepared: true, main: '', diet: i === 4 ? 'Peanuts' : '', moved_from: null, mission: null, arrived_at: null, later_topic: ['Money between friends', 'Starting again at forty', 'Raising children in Lagos'][i % 3], ask_read: false, started_at: '2027-02-22T10:00:00Z' })
   T.payments.push({ id: 'yy' + i, organiser_id: ORG, booking_id: 'bb' + i, amount_kobo: 4500000, fee_kobo: 0, reference: 'n2e-p' + i, status: 'paid', paid_at: '2027-02-22T10:00:00Z' })
 })
 const DEFAULTS = {

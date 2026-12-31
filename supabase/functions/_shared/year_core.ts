@@ -2,7 +2,7 @@
 import { Oops, text, one, isDate, type Row, type Store, type Env } from './core.ts'
 import { addDays } from './terms.ts'
 import { TOPICS } from './starters.ts'
-import { arrange } from './evening_core.ts'
+import { arrange, cleanKit } from './evening_core.ts'
 
 /* ─────────── The after-room: one post every Thursday, in a four-week cycle ─────────── */
 export const KINDS = ['question', 'member', 'help', 'together']
@@ -100,11 +100,19 @@ export async function yearHost(s: Store, org: string, b: Row, env: Env) {
     }
     case 'topic_drop': await s.drop('topics', { id: b.id, ...own }); return true
     case 'votes': await s.set('headings', { id: b.id, ...own }, { votes: whole(b.votes) }); return true
-    case 'use_theme': { // the winner becomes the theme, and the runners-up get a table each
-      const ed = await one(s, 'editions', { id: b.edition_id, ...own }), h = await one(s, 'headings', { id: b.id, ...own })
-      if (!ed || !h) throw new Oops('Choose the edition.')
-      const next = (await s.all('headings', own)).filter(x => x.id !== h.id && x.votes).sort((a, c) => c.votes - a.votes).slice(0, 3).map(x => x.name)
-      await s.set('editions', { id: ed.id }, { theme: h.name, table_topics: [h.name, ...next] })
+    case 'ballot': { // the themes members are voting on; no votes yet
+      const names = [...new Set((Array.isArray(b.names) ? b.names : []).map((x: unknown) => text(x, 80)).filter(Boolean))] as string[]
+      if (names.length < 2 || names.length > 4) throw new Oops('Choose at least two different themes.')
+      const all = await s.all('headings', own)
+      for (const h of all) if (h.votes != null && !names.includes(h.name)) await s.set('headings', { id: h.id }, { votes: null })
+      for (const name of names) { const h = all.find(x => x.name === name); if (!h) await s.add('headings', { ...own, name, votes: 0 }); else if (h.votes == null) await s.set('headings', { id: h.id }, { votes: 0 }) }
+      return true
+    }
+    case 'use_theme': { // the winner becomes the theme and brings its questions, pairs and missions
+      const ed = await one(s, 'editions', { id: b.edition_id, ...own }), theme = text(b.theme, 80)
+      if (!ed || !theme) throw new Oops('Choose the edition.')
+      if (ed.stage) throw new Oops('That evening has started already.')
+      await s.set('editions', { id: ed.id }, { theme, about: text(b.about, 200), kit: cleanKit({ ...ed.kit, ...b.kit }) })
       for (const x of await s.all('headings', own)) if (x.votes != null) await s.set('headings', { id: x.id }, { votes: null })
       return true
     }
@@ -116,8 +124,8 @@ export async function yearGuest(s: Store, p: Row, a: Row, env: Env) {
   switch (a.action) {
     case 'suggest':
       if (a.off) { await s.drop('topics', { person_id: p.id, words: text(a.words) }); return true } // changed their mind
-      if (p.status !== 'attended') throw new Oops('Members suggest topics after their first evening.')
-      if (!text(a.words)) throw new Oops('Tell us the topic.')
+      if (p.status !== 'attended') throw new Oops('Members suggest themes after their first evening.')
+      if (!text(a.words)) throw new Oops('Tell us the theme.')
       if ((await s.all('topics', { person_id: p.id })).length >= 20) throw new Oops("You've sent plenty for now, thank you.")
       if (TOPICS.includes(a.words)) { // one tap, once each, already sorted
         const h = (await s.all('headings', { organiser_id: p.organiser_id })).find(x => x.name.toLowerCase() === a.words.toLowerCase()) || await s.add('headings', { organiser_id: p.organiser_id, name: a.words })

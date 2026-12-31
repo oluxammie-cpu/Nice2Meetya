@@ -1,4 +1,4 @@
-// The host's year: the calendar, the after-room and topics
+// The host's year: the calendar, the after-room and themes
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { PRACTICE } from '../lib/backend.js'
@@ -9,8 +9,7 @@ import { editions as call } from '../editions/hostApi.js'
 import { useSignedIn, recall, keep } from '../host/session.js'
 import { calendar } from '../../supabase/functions/_shared/calendar.ts'
 import { addDays, longDate, dayMonth, lagosToday } from '../../supabase/functions/_shared/terms.ts'
-import { TOPICS } from '../../supabase/functions/_shared/starters.ts'
-import { THEMES } from '../library/themes.js'
+import { THEMES, kitFor } from '../library/themes.js'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
 
@@ -35,7 +34,7 @@ function Shell({ at, nav, children }) {
 /* ─────────── Calendar ─────────── */
 const monthName = m => new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const shift = (m, n) => { const d = new Date(m + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7) }
-const WHERE = { topics: 'Go to Topics', afterroom: 'Go to the after-room', editions: 'Open this edition' }
+const WHERE = { themes: 'Go to Themes', afterroom: 'Go to the after-room', editions: 'Open this edition' }
 
 function Item({ x, run, nav, today }) {
   const [open, setOpen] = useState(false), [date, setDate] = useState(x.date), [title, setTitle] = useState(x.title)
@@ -121,42 +120,45 @@ function AfterRoom({ data, people, run, today }) {
 }
 export const AfterRoomApp = ({ nav, today = lagosToday() }) => <Shell at="afterroom" nav={nav}>{p => <AfterRoom {...p} today={today} />}</Shell>
 
-/* ─────────── Topics ─────────── */
-function Topic({ t, headings, from, run }) {
-  const [naming, setNaming] = useState(false), [name, setName] = useState('')
-  return <li className={s.sent}>
-    <span style={{ fontSize: 17 }}>{t.words}</span>{from && <span className={s.meta}>{from}</span>}
-    {naming ? <><input className={s.input} aria-label="Name the new group" placeholder="Name the new group" autoFocus value={name} onChange={e => setName(e.target.value)} /><button className={s.main} disabled={!name.trim()} onClick={() => run('topic_group', { id: t.id, heading: name })}>Add the group</button></>
-      : <select className={s.input} aria-label={`Group for ${t.words}`} value={t.heading_id || ''} onChange={e => (e.target.value === 'new' ? setNaming(true) : e.target.value === 'drop' ? run('topic_drop', { id: t.id }) : run('topic_group', { id: t.id, heading_id: e.target.value || null }))}>
-        <option value="">Not in a group</option>{headings.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}<option value="new">A new group</option><option value="drop">Remove this topic</option></select>}
-  </li>
-}
-const Votes = ({ g, run }) => { const [v, setV] = useState(g.votes ?? ''); return <Field label={g.name}><input className={s.input} inputMode="numeric" placeholder="Votes" value={v} onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={() => String(v) !== String(g.votes ?? '') && run('votes', { id: g.id, votes: v })} /></Field> }
+/* ─────────── Themes ─────────── */
+const Votes = ({ g, run }) => { const [v, setV] = useState(g.votes || ''); return <Field label={g.name}><input className={s.input} inputMode="numeric" placeholder="Votes" value={v} onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={() => Number(v || 0) !== g.votes && run('votes', { id: g.id, votes: v || 0 })} /></Field> }
+const QUESTION = 'Which theme should our next evening go by?', lineOf = n => THEMES.find(t => t.word === n)?.about
 
-const asking = `Good evening, good people. I'm putting our next evening together and I'd rather we talk about what you actually care about.\n\nHere are a few to start us off:\n${TOPICS.slice(0, 5).map(t => `• ${t}`).join('\n')}\n\nWhich of these would you like us to talk about, and what did I leave out? You can tell me here or tap it on your own page.`
-function Topics({ data, people, run, today }) {
-  const [message, setMessage] = useState(asking), [words, setWords] = useState(''), [copied, setCopied] = useState(''), [edition, setEdition] = useState('')
-  const who = id => people.find(p => p.id === id)?.name, size = g => data.topics.filter(t => t.heading_id === g.id).length
-  const used = new Set(data.editions.map(e => e.theme)), headings = [...data.headings].sort((a, b) => size(b) - size(a) || a.name.localeCompare(b.name))
-  const loose = data.topics.filter(t => !t.heading_id), top = headings.filter(g => size(g) && !used.has(g.name)).slice(0, 3)
-  const coming = data.editions.filter(e => e.date > today && e.status !== 'closed'), won = headings.filter(g => g.votes).sort((a, b) => b.votes - a.votes)[0]
-  const target = edition || coming.find(e => !e.theme)?.id || coming[0]?.id || ''
+function Look({ t, when }) {
+  return <details><summary className={s.row} style={{ listStyle: 'none' }}><span className={s.who}><span className={s.name}>{t.word}</span><span className={s.meta} style={{ textAlign: 'left' }}>{t.about}</span></span>{when && <span className={s.right}>{when}</span>}</summary>
+    <div className={s.open}><p className={s.note}>{t.ask}</p><dl className={s.facts} style={{ marginTop: 0 }}><div><dt>This or That</dt><dd>{t.pairs.map(p => <span key={p.join()} style={{ display: 'block' }}>{p.join(' / ')}</span>)}</dd></div></dl></div></details>
+}
+
+function Themes({ data, people, run, today }) {
+  const coming = data.editions.filter(e => e.date > today && e.status !== 'closed' && !e.stage && e.run?.includes('topics')).sort((a, b) => a.date.localeCompare(b.date)), open = coming.filter(e => !e.theme)
+  const [edition, setEdition] = useState(''), target = coming.find(e => e.id === edition) || open[0] || coming[0]
+  const vote = data.headings.filter(g => g.votes != null).sort((a, b) => a.name.localeCompare(b.name)), won = [...vote].sort((a, b) => b.votes - a.votes)
+  const when = t => (t.word === 'Enough' ? 'June 2026' : (e => e && dayMonth(e.date))(data.editions.find(e => e.theme === t.word))), free = THEMES.filter(t => !when(t))
+  const [three, setThree] = useState(() => ['Loyalty', 'Luck', 'Help'].map(w => (free.some(t => t.word === w) ? w : ''))), [changing, setChanging] = useState(false), [copied, setCopied] = useState('')
+  const [pick, setPick] = useState(''), choice = pick || (won[0]?.votes > (won[1]?.votes || 0) ? won[0].name : '')
   const copy = async t => { try { await navigator.clipboard.writeText(t); setCopied(t) } catch { setCopied('') } }
-  const row = t => <Topic key={t.id + (t.heading_id || '')} t={t} headings={headings} from={who(t.person_id)} run={run} />
+  const sent = data.topics.filter(t => !t.booking_id), who = id => people.find(p => p.id === id)?.name
+  const settle = async () => { const t = THEMES.find(x => x.word === choice); if (await run('use_theme', { edition_id: target.id, theme: choice, about: t?.about || '', kit: t ? kitFor(choice) : {} })) { setPick(''); window.scrollTo(0, 0) } }
   return <>
-    {loose.length > 0 && <><h3 className={s.sec} style={{ marginTop: 6 }}>New</h3><ul className={s.list}>{loose.map(row)}</ul></>}
-    {headings.filter(size).map(g => <details key={g.id}><summary className={s.row} style={{ listStyle: 'none' }}><span className={s.name}>{g.name}</span><span className={s.gold}>{some(size(g), 'topic')}</span></summary><ul className={s.list} style={{ paddingLeft: 16 }}>{data.topics.filter(t => t.heading_id === g.id).map(row)}</ul></details>)}
-    <div style={{ marginTop: 22 }}><Field label="Add one you've heard"><input className={s.input} value={words} onChange={e => setWords(e.target.value)} /></Field>
-      <button className={s.second} disabled={!words.trim()} onClick={async () => { if (await run('topic_add', { words })) setWords('') }}>Add</button></div>
-    <h3 className={s.sec}>Ask the after-room</h3>
-    <Field label="Your message"><textarea className={s.input} rows={9} value={message} onChange={e => setMessage(e.target.value)} /></Field>
-    <button className={s.second} disabled={!message.trim()} onClick={() => share(message)}>Post on WhatsApp</button>
-    {top.length > 1 && <><h3 className={s.sec}>The poll</h3>
-      <p className={s.note}>Make a poll in the after-room and paste these in. Let people pick two.</p>
-      {['What should our next evening be about?', ...top.map(g => g.name)].map((t, i) => <button key={t} className={s.row} onClick={() => copy(t)}><span>{t}</span><span className={s.gold}>{copied === t ? 'Copied' : 'Copy'}</span></button>)}
-      <h3 className={s.sec}>How they voted</h3>{top.map(g => <Votes key={g.id + g.votes} g={g} run={run} />)}
-      {won && coming.length > 0 && <><Field label="Use it for"><select className={s.input} value={target} onChange={e => setEdition(e.target.value)}>{coming.map(e => <option key={e.id} value={e.id}>{longDate(e.date)}{e.theme && `, now ${e.theme}`}</option>)}</select></Field>
-        <Sure className={s.main} ask={`Make "${won.name}" the theme for ${dayMonth(coming.find(e => e.id === target).date)}? The others each get a table at the second sitting.`} yes="Make it the theme" onYes={() => run('use_theme', { id: won.id, edition_id: target })}>Make "{won.name}" the theme</Sure></>}</>}
+    {target && (!vote.length || changing ? <>
+      <h3 className={s.sec} style={{ marginTop: 6 }}>Three themes for members to vote on</h3>
+      {three.map((w, i) => <Field key={i} label={lineOf(w) || 'Choose a theme'}><select className={s.input} aria-label={`Theme ${i + 1}`} value={w} onChange={e => setThree(three.map((x, j) => (j === i ? e.target.value : x)))}><option value="" disabled>Choose a theme</option>{free.filter(t => t.word === w || !three.includes(t.word)).map(t => <option key={t.word}>{t.word}</option>)}</select></Field>)}
+      <button className={s.main} disabled={three.some(w => !w)} onClick={async () => { if (await run('ballot', { names: three })) setChanging(false) }}>Use these three</button>
+      {changing && <button className={s.plain} onClick={() => setChanging(false)}>Cancel</button>}
+    </> : <>
+      <h3 className={s.sec} style={{ marginTop: 6 }}>Post the vote</h3>
+      <p className={s.note}>Make a poll in the after-room and paste these in. Turn off “Allow multiple answers” so each person picks one.</p>
+      {[QUESTION, ...vote.map(g => (lineOf(g.name) ? `${g.name}: ${lineOf(g.name)}` : g.name))].map(t => <button key={t} className={s.row} onClick={() => copy(t)}><span style={{ textAlign: 'left' }}>{t}</span><span className={s.gold}>{copied === t ? 'Copied' : 'Copy'}</span></button>)}
+      <button className={s.plain} onClick={() => { setThree([0, 1, 2].map(i => vote[i]?.name || '')); setChanging(true) }}>Change the three</button>
+      <h3 className={s.sec}>How they voted</h3>{vote.map(g => <Votes key={g.id + g.votes} g={g} run={run} />)}
+      <h3 className={s.sec}>Choose the theme</h3>
+      <Field label="Theme"><select className={s.input} value={choice} onChange={e => setPick(e.target.value)}><option value="" disabled>Choose a theme</option>{vote.map(g => <option key={g.id}>{g.name}</option>)}</select></Field>
+      <Field label="For"><select className={s.input} value={target.id} onChange={e => setEdition(e.target.value)}>{coming.map(e => <option key={e.id} value={e.id}>{longDate(e.date)}{e.theme && `, now ${e.theme}`}</option>)}</select></Field>
+      <Sure className={s.main} disabled={!choice} ask={`Make ${choice} the theme for ${dayMonth(target.date)}? Its questions, pairs and missions go into the evening, and you can change them there.`} yes="Make it the theme" onYes={settle}>{choice ? `Make ${choice} the theme` : 'Make it the theme'}</Sure>
+    </>)}
+    {sent.length > 0 && <><h3 className={s.sec}>Suggested by members</h3><ul className={s.list}>{sent.map(t => <li key={t.id} className={s.row} style={{ cursor: 'default' }}><span className={s.who}><span>{t.words}</span>{who(t.person_id) && <span className={s.meta} style={{ textAlign: 'left' }}>{who(t.person_id)}</span>}</span><button className={s.plain} style={{ width: 'auto' }} aria-label={`Remove ${t.words}`} onClick={() => run('topic_drop', { id: t.id })}>Remove</button></li>)}</ul></>}
+    <h3 className={s.sec}>All your themes</h3>
+    {THEMES.map(t => <Look key={t.word} t={t} when={when(t)} />)}
   </>
 }
-export const TopicsApp = ({ nav, today = lagosToday() }) => <Shell at="topics" nav={nav}>{p => <Topics {...p} today={today} />}</Shell>
+export const ThemesApp = ({ nav, today = lagosToday() }) => <Shell at="themes" nav={nav}>{p => <Themes {...p} today={today} />}</Shell>

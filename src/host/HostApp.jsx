@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import PeopleApp from '../people/PeopleApp.jsx'
 import EditionsApp from '../editions/EditionsApp.jsx'
-import { CalendarApp, AfterRoomApp, TopicsApp } from '../year/YearApps.jsx'
+import { CalendarApp, AfterRoomApp, ThemesApp } from '../year/YearApps.jsx'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
 
-const PLACES = { calendar: CalendarApp, people: PeopleApp, topics: TopicsApp, editions: EditionsApp, afterroom: AfterRoomApp }
+const PLACES = { calendar: CalendarApp, people: PeopleApp, themes: ThemesApp, editions: EditionsApp, afterroom: AfterRoomApp }
 const read = () => { const q = new URLSearchParams(window.location.search), at = window.location.pathname.split('/')[2]; return { place: PLACES[at] ? at : 'calendar', id: q.get('open') || '', tab: q.get('tab') || '', n: 0 } }
 
 export default function HostApp() {

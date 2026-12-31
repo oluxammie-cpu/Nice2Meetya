@@ -179,7 +179,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
   }
   const back = () => show('home')
 
-  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.promise && ['Your commitment', 'promise'], v.sharing && ['How people find you afterwards', 'sharing'], v.member && ['Choose what we talk about next', 'suggest']].filter(Boolean)
+  const links = v && [v.met?.length > 0 && ["People you've met", 'met', v.met.length], v.promise && ['Your commitment', 'promise'], v.sharing && ['How people find you afterwards', 'sharing'], v.member && ['Suggest a theme', 'suggest']].filter(Boolean)
   const More = () => links.length > 0 && <div className={s.dates}>{links.map(([t, to, n]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{n || '→'}</span></button>)}</div>
   const live = v?.tonight?.here && v.tonight.stage !== 'done'
   // Tables and the closing question appear without anyone having to reload

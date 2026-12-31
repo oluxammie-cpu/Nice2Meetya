@@ -33,7 +33,7 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
   const screen = <><button className={s.second} onClick={() => open('screen')}>Open the TV screen</button><p className={s.meta} style={{ textAlign: 'center', margin: '8px 0 18px' }}>{site}/room/{ed.screen_key}</p></>
 
   if (!ed.stage) return <>
-    <Prepare ed={ed} act={act} last={[...data.editions].reverse().find(e => e.id !== ed.id && Object.keys(e.links || {}).length)?.links || {}} />
+    <Prepare ed={ed} act={act} said={booked.filter(b => b.topic).map(b => [person(b.person_id).name, b.topic])} last={[...data.editions].reverse().find(e => e.id !== ed.id && Object.keys(e.links || {}).length)?.links || {}} />
     <h3 className={s.sec}>On the day</h3>
     {screen}
     <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => act('stage', { stage: 'doors' })}>Open the doors</Sure>

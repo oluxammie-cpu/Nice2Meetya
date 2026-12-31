@@ -23,7 +23,7 @@ function Moment({ m, put, drop }) {
     <button className={s.plain} onClick={drop}>Remove this moment</button></div></details>
 }
 
-export function Prepare({ ed, act, last }) {
+export function Prepare({ ed, act, last, said = [] }) {
   const start = k => ({ first: '', second: '', word: '', story: '', toast: '', promise: '', ...k, pairs: toLines(k.pairs), spies: k.spies || [], moments: k.moments || [], notes: k.notes || {} })
   const [f, setF] = useState(start(ed.kit || {})), [run, setRun] = useState(ed.run), [topics, setTopics] = useState([0, 1, 2, 3].map(i => ed.table_topics[i] || ''))
   const [from, setFrom] = useState(THEMES.some(t => t.word === ed.theme) ? ed.theme : ''), [links, setLinks] = useState(Object.keys(ed.links || {}).length ? ed.links : last), [saved, setSaved] = useState(true)
@@ -57,6 +57,7 @@ export function Prepare({ ed, act, last }) {
       {has('topics') && <><Field label="At the second table, if there are no topics"><textarea className={s.input} rows={3} maxLength={300} value={f.second} onChange={up('second')} /></Field>{Take({ k: 'second' })}</>}</Part>}
     {has('topics') && <Part title="Topics for the second table" state={named.length > 1 && some(named.length, 'topic')}>
       <p className={s.note}>People choose one as they come in. With none, the second table is mixed like the first.</p>
+      {said.length > 0 && <dl className={s.facts} style={{ marginTop: 0 }}><div><dt>What they'd love to talk about</dt><dd>{said.map(([who, what]) => <span key={who} style={{ display: 'block', marginBottom: 6 }}>{what} <span className={s.meta}>{who}</span></span>)}</dd></div></dl>}
       {topics.map((t, i) => <Field key={i} label={`Table ${i + 1}`}><input className={s.input} value={t} maxLength={80} onChange={e => { setTopics(topics.map((x, j) => (j === i ? e.target.value : x))); setSaved(false) }} /></Field>)}</Part>}
     {has('pairs') && <Part title="This or That" state={pairs.length > 0 && some(pairs.length, 'pair')}><Field label="One pair on each line, with a / between them"><textarea className={s.input} rows={8} value={f.pairs} onChange={up('pairs')} /></Field></Part>}
     {has('stories') && One({ k: 'story', title: 'Whose story is this?', label: 'What you ask them to send in' })}

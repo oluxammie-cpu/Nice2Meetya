@@ -39,7 +39,7 @@ export function SendQueue({ people, words, sent, done }) {
   </>
 }
 
-const PLACES = [['calendar', 'Calendar'], ['people', 'People'], ['topics', 'Topics'], ['editions', 'Editions'], ['afterroom', 'After-room']] // the order the work happens in
+const PLACES = [['calendar', 'Calendar'], ['people', 'People'], ['themes', 'Themes'], ['editions', 'Editions'], ['afterroom', 'After-room']] // the order the work happens in
 export const goTo = (nav, place, id = '', tab = '') => (nav ? nav(place, id, tab) : window.location.assign(place ? `/host/${place}${id ? `?open=${id}&tab=${tab}` : ''}` : '/host'))
 export const HostNav = ({ at, nav }) => <header className={s.strip}>
   <a className={s.house} href="/host" onClick={nav && (e => { e.preventDefault(); nav('calendar') })}>NICE2<span>MEETYA!</span></a>

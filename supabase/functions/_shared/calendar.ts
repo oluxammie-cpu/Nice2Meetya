@@ -11,9 +11,9 @@ export function calendar(d: Row) {
     const topics = addDays(e.date, -80) > last ? addDays(e.date, -80) : last
     const after = (n: number, from: string) => (addDays(e.date, n) > from ? addDays(e.date, n) : addDays(from, 7))
     const poll = after(-66, topics), theme = after(-52, poll), by = `the ${n} evening`
-    if (!e.theme) out.push( // once there's a theme, there's nothing left to ask
-      { key: `topics:${e.id}`, date: topics, title: `Ask members for topics for ${by}`, kind: 'task', go: ['topics'], until: e.date },
-      { key: `poll:${e.id}`, date: poll, title: `Post the topic poll for ${by}`, kind: 'task', go: ['topics'], until: e.date })
+    if (!e.theme) out.push( // once there's a theme, there's nothing left to vote on
+      { key: `topics:${e.id}`, date: topics, title: `Put the themes for ${by} to a vote`, kind: 'task', go: ['themes'], until: e.date },
+      { key: `poll:${e.id}`, date: poll, title: `Count the votes and choose the theme for ${by}`, kind: 'task', go: ['themes'], until: e.date })
     add('theme', theme, `Announce the theme and date for ${by}`, 'details')
     if (!e.venue) add('venue', addDays(e.opens_members || addDays(e.date, -34), -14), `Settle the venue: ${n}`, 'details')
     add('members', e.opens_members, `Send members their invitations: ${n}`, 'invitations')
@@ -24,6 +24,7 @@ export function calendar(d: Row) {
     add('move', dl.move, `Last day to move money: ${n}`, 'bookings', 'date')
     add('full', dl.full, `Everything is due: ${n}`, 'bookings', 'date')
     add('orders', addDays(dl.full, 1), e.serving === 'choose' && e.mains?.length ? `Send the dinner orders to the kitchen: ${n}` : `Tell the venue how many are coming: ${n}`)
+    if ((e.run || []).includes('topics') && (e.table_topics || []).length < 2) add('second', addDays(e.date, -3), `Choose the topics for the second tables: ${n}`, 'evening')
     add('evening', e.date, e.theme || 'The evening', 'evening', 'evening')
     add('thanks', addDays(e.date, 1), `Thank everyone who came: ${n}`, 'after')
     add('coffee', addDays(e.date, 5), `Set up the coffee groups: ${n}`, 'after')
