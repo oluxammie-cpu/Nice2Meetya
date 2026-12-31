@@ -165,6 +165,23 @@ test('the calendar works itself out and keeps changes', async () => {
   o = await host({ action: 'plan_save', key: k, date: '2027-07-20', done: true }); const x = calendar(o).find(x => x.key === k); assert.equal(x.date, '2027-07-20'); assert.equal(x.done, true)
   o = await host({ action: 'plan_save', title: 'Call Ada', date: '2027-08-03' }); assert.ok(calendar(o).some(x => x.title === 'Call Ada')); await no(() => host({ action: 'plan_save', title: 'x', date: 'soon' }), /Choose a date/)
 })
+
+// The same night from one console
+test('questions, pairs, missions and the screen all follow the one console', async () => {
+  const e = await store.add('editions', { organiser_id: org, theme: 'Friction', date: '2027-11-06', status: 'open' }), gs = room.slice(0, 6); env.today = '2027-11-06'
+  for (const p of gs) await store.add('bookings', { organiser_id: org, edition_id: e.id, person_id: p.id, status: 'reserved', price_kobo: 100, deposit_kobo: 100, half_days: 14, move_days: 7, full_days: 2, share: 'all' })
+  const act = (action, x = {}) => host({ action, edition_id: e.id, ...x }), shown = () => C.guestAction(store, { action: 'screen', key: e.screen_key }, env)
+  await no(() => act('missions'), /spy missions first/); await no(() => act('stage', { stage: 'pairs' }), /pairs first/); await no(() => act('stage', { stage: 'tables' }), /haven't been drawn/)
+  let o = await act('kit', { kit: { first: 'Why?', second: 'And?', pairs: [['A', 'B'], ['C', ''], ['D', 'E']], spies: [{ title: 'One', brief: 'x' }, { title: 'Two', brief: 'y' }, { title: '', brief: 'z' }] } }); const k = o.editions.find(x => x.id === e.id).kit; assert.equal(k.pairs.length, 2); assert.equal(k.spies.length, 2)
+  for (const p of gs) await go(p, 'here'); await act('missions'); await act('missions')
+  const spies = async () => (await store.all('bookings', { edition_id: e.id })).filter(b => b.mission != null); let m = await spies(); assert.equal(m.length, 2)
+  const spy = gs.find(g => g.id === m[0].person_id), plain = gs.find(g => !m.some(b => b.person_id === g.id)); assert.ok((await load(spy)).tonight.spy.title); assert.equal((await load(plain)).tonight.spy, null)
+  await go(spy, 'pass_mission'); m = await spies(); assert.equal(m.length, 2); assert.ok(!m.some(b => b.person_id === spy.id))
+  await act('notice', { notice: 'Move in' }); assert.equal((await shown()).notice, 'Move in'); await act('draw', { round: 1 }); let v = await shown(); assert.equal(v.question, 'Why?'); assert.equal(v.notice, ''); assert.equal(v.tables.flatMap(t => t.people).length, 6); assert.equal((await load(gs[0])).tonight.question, 'Why?')
+  await act('stage', { stage: 'pairs' }); await act('pair', { no: 1 }); await act('pair', { no: 9 }); assert.deepEqual((await shown()).pair, ['D', 'E']); await act('stage', { stage: 'tables' }); assert.equal((await shown()).stage, 'tables')
+  v = JSON.stringify(await shown()); assert.ok(!/token|phone|mission|@/.test(v)); for (const key of ['', undefined, 'x'.repeat(32)]) await no(() => C.guestAction(store, { action: 'screen', key }, env), /one of ours/)
+  await store.drop('seats', { edition_id: e.id }); await act('stage', { stage: 'dinner' }); await act('end'); assert.equal((await store.all('seats', { edition_id: e.id })).length, 6); assert.match((await shown()).stage, /done/)
+})
 test("another organiser can't touch these", async () => { const other = (await store.add('organisers', { name: 'Other' })).id; const o = await C.hostAction(store, other, { action: 'overview' }, env); assert.equal(o.editions.length + o.bookings.length, 0); await assert.rejects(C.hostAction(store, other, { action: 'save_edition', edition: { ...easter, title: 'Mine' } }, env)); await C.hostAction(store, other, { action: 'invite', edition_id: easter.id, person_ids: [kemi.id] }, env).then(() => assert.fail(), () => {}) })
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }

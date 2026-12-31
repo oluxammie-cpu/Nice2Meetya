@@ -1,7 +1,7 @@
 // Everything editions and bookings do, kept apart from where the data lives.
 // The server gives it the real database and Paystack; the practice copy gives it memory and pretend payments.
 import { addDays, deadlines, leastNow, standing, cardFee, longDate } from './terms.ts'
-import { eveningHost, eveningGuest, tonightFor, extrasFor } from './evening_core.ts'
+import { eveningHost, eveningGuest, tonightFor, extrasFor, cleanKit, screenView } from './evening_core.ts'
 import { yearHost, yearGuest, noteTopic } from './year_core.ts'
 import { Oops, text, one, isDate, type Row, type Store, type Env } from './core.ts'
 export { Oops, type Store, type Env, type Pay } from './core.ts'
@@ -46,6 +46,7 @@ export async function saveEdition(s: Store, org: string, e: Row) {
     venue: text(e.venue, 160), opens_members: e.opens_members || null, opens_waitlist: e.opens_waitlist || null,
     status: ['draft', 'open', 'closed'].includes(e.status) ? e.status : 'draft',
   }
+  if (e.kit) row.kit = cleanKit(e.kit)
   if (!isDate(row.date)) throw new Oops('Choose the date.')
   for (const k of ['opens_members', 'opens_waitlist']) if (row[k] && !isDate(row[k])) throw new Oops('Check the dates seats open.')
   for (const [k, [lo, hi, name]] of Object.entries(LIMITS)) {
@@ -309,7 +310,7 @@ export async function passOn(s: Store, a: Row, env: Env) {
   if (theirs?.status === 'reserved') throw new Oops('They already have a seat for this one.')
   if (who.no_invites) throw new Oops("We can't write to that person. Try someone else.")
   if (theirs) await s.set('bookings', { id: theirs.id }, { status: 'released' })
-  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, share: '', topic: '', ask: '', prepared: false, later_topic: '' })
+  const done = await s.set('bookings', { id: b.id, person_id: p.id, status: 'reserved' }, { person_id: who.id, share: '', topic: '', ask: '', prepared: false, later_topic: '', mission: null })
   if (!done.length) throw new Oops('That seat has already been passed on.')
   const pass = await one(s, 'passes', { edition_id: ed.id, person_id: who.id })
   if (pass) await s.set('passes', { id: pass.id }, { answer: '', later_id: null })
@@ -324,6 +325,7 @@ export async function guestAction(s: Store, b: Row, env: Env) {
   let extra: Row = {}
   switch (b.action) {
     case 'load': break
+    case 'screen': return await screenView(s, b.key, env) // the room's screen; opens nothing but that evening
     case 'pay': return await startPayment(s, b, env)
     case 'check': { // back from Paystack; the reference must belong to this page's owner
       const p = await me(s, b.token), pay = await one(s, 'payments', { reference: text(b.reference, 80) })

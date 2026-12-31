@@ -7,6 +7,7 @@ import HostHome from './host/HostHome.jsx'
 import PeopleApp from './people/PeopleApp.jsx'
 import EditionsApp from './editions/EditionsApp.jsx'
 import { CalendarApp, AfterRoomApp, TopicsApp } from './year/YearApps.jsx'
+import RoomScreen from './screen/RoomScreen.jsx'
 import MeApp from './me/MeApp.jsx'
 import CommitApp from './commit/CommitApp.jsx'
 import ScreenView from './screen/ScreenView.jsx'
@@ -19,6 +20,7 @@ const Root = path.startsWith('/ix') ? RegApp
            : path.startsWith('/screen') ? ScreenView
            : path.startsWith('/fishbowl') ? Fishbowl
            : path.startsWith('/me/') ? MeApp
+           : path.startsWith('/room/') ? RoomScreen
            : path.startsWith('/host/editions') ? EditionsApp
            : path.startsWith('/host/people') ? PeopleApp
            : path.startsWith('/host/calendar') ? CalendarApp

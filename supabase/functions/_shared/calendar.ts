@@ -28,8 +28,9 @@ export function calendar(d: Row) {
   })
   for (const p of d.posts) out.push({ key: `post:${p.id}`, date: p.date, title: `After-room: ${POST[p.kind]}`, kind: 'task', go: ['afterroom'], done: !!p.posted_at, own: true })
   for (const c of d.coffees) if (c.date) out.push({ key: `cup:${c.id}`, date: c.date, title: `Coffee at ${c.place || 'a place to be chosen'}`, kind: 'date', go: ['editions', c.edition_id, 'after'] })
+  for (const x of out) if (x.key.startsWith('coffee:')) { const mine = d.coffees.filter((c: Row) => 'coffee:' + c.edition_id === x.key); if (mine.length && mine.every((c: Row) => c.date)) x.done = true }
   const changed = new Map(d.plans.filter((p: Row) => p.key).map((p: Row) => [p.key, p])) as Map<string, Row>
-  const all = out.map(x => { const c = changed.get(x.key); return c ? { ...x, date: c.date || x.date, done: c.done } : x })
+  const all = out.map(x => { const c = changed.get(x.key); return c ? { ...x, date: c.date || x.date, done: c.done || x.done } : x })
   for (const p of d.plans) if (!p.key) all.push({ id: p.id, key: p.id, date: p.date, title: p.title, kind: 'own', done: p.done })
   return all.sort((a, b) => a.date.localeCompare(b.date) || (b.kind === 'evening' ? 1 : 0) - (a.kind === 'evening' ? 1 : 0))
 }

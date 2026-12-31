@@ -1,5 +1,11 @@
 -- The evening itself and everything between evenings. Needs the two before it. Adds only.
-alter table editions add column if not exists stage text not null default '' check (stage in ('','doors','tables','topics','dinner','closing','done'));
+alter table editions add column if not exists stage text not null default '' check (stage in ('','doors','tables','topics','pairs','dinner','closing','done'));
+alter table editions add column if not exists stage_at timestamptz;
+alter table editions add column if not exists kit jsonb not null default '{}';          -- the questions, This or That pairs and spy missions
+alter table editions add column if not exists pair_no int not null default 0;
+alter table editions add column if not exists notice text not null default '';          -- a line for every phone and the room's screen
+alter table editions add column if not exists screen_key text not null unique default replace(gen_random_uuid()::text, '-', '');
+alter table bookings add column if not exists mission int;                              -- which spy mission is theirs, if any
 alter table editions add column if not exists table_topics jsonb not null default '[]';
 alter table bookings add column if not exists arrived_at timestamptz;
 alter table bookings add column if not exists later_topic text not null default '';

@@ -8,6 +8,7 @@ import { people as peopleCall } from '../people/api.js'
 import { editions as call } from '../editions/api.js'
 import { calendar } from '../../supabase/functions/_shared/calendar.ts'
 import { addDays, longDate, dayMonth, lagosToday } from '../../supabase/functions/_shared/terms.ts'
+import { THEMES } from '../library/themes.js'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
 
@@ -102,6 +103,7 @@ function Post({ p, people, run, today }) {
       <span className={p.posted_at ? s.right : p.date < today ? s.late : p.body.trim() ? s.gold : s.meta}>{p.posted_at ? (p.replies != null ? some(p.replies, 'reply', 'replies') : 'Posted') : p.date < today ? 'Not posted' : p.body.trim() ? 'Ready' : 'To write'}</span></button>
     {open && <div className={s.open}>
       {p.kind === 'member' && !p.posted_at && <Field label="Who? Ask them first"><select className={s.input} value="" onChange={e => setBody(meet(people.find(x => x.id === e.target.value)))}><option value="" disabled>Choose a member</option>{members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>}
+      {p.kind === 'question' && !p.posted_at && <Field label="Take a question from one of your themes"><select className={s.input} value="" onChange={e => setBody(`Good evening, good people. Here's one for tonight: ${e.target.value}\n\nI'll go first; do drop yours too.`)}><option value="" disabled>Choose a question</option>{THEMES.map(t => <option key={t.word} value={t.ask}>{t.word}: {t.ask}</option>)}</select></Field>}
       <Field label="Your post"><textarea className={s.input} rows={8} maxLength={2000} value={body} onChange={e => setBody(e.target.value)} /></Field>
       {body !== p.body && <button className={s.second} style={{ marginBottom: 10 }} onClick={() => run('post_save', { id: p.id, body })}>Save</button>}
       {!p.posted_at ? <button className={s.main} disabled={!body.trim()} onClick={() => { share(body); run('post_save', { id: p.id, body, posted: true }) }}>Post on WhatsApp</button>

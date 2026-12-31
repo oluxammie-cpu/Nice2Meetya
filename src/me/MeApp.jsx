@@ -193,9 +193,11 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
         <div className={s.dates}>{v.next.map(x => <button key={x.id} onClick={() => act('not_now', { answer: x.id }, 'home', `Thank you, ${longDate(x.date)} it is.`)}>{longDate(x.date)}<span aria-hidden="true">→</span></button>)}<button onClick={() => act('not_now', { answer: 'unsure' })}>I'm not sure yet<span aria-hidden="true">→</span></button></div>
         <button className={s.main} onClick={back}>Go back to my seat</button>
         <button className={s.quiet} onClick={() => act('not_now', { answer: 'stop' })}>Please don't send me invitations</button></>
+      const soon = v.coffee && v.coffee.answer !== 'no' && v.coffee.date < e.date
       return <>
-        <Chair />
-        <h1 className={s.h1}>{v.first}, we kept a seat for you.</h1>
+        <Coffee v={v} act={act} />
+        {!soon && !v.opens && <Chair />}
+        <h1 className={soon || v.opens ? s.h2 : s.h1}>{v.opens ? `${v.first}, our next evening is on ${longDate(e.date)}.` : `${v.first}, we kept a seat for you.`}</h1>
         {v.from?.line && <><p className={s.quote}>“{v.from.line}”</p><p className={s.by}>{v.from.name}</p></>}
         {e.theme && <div className={s.theme}><h2>{e.theme}</h2>{e.about && <p>{e.about}</p>}</div>}
         <p className={s.body}>{WORDS[e.seats] || e.seats} people who have built something with their lives, round one long dinner table. Hosted by Samuel Olarinde.</p>
@@ -207,7 +209,7 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
         <button className={s.quiet} onClick={() => show('later')}>{dayMonth(e.date)} doesn't work for me</button>
         {v.give && v.give.left > 0 && !v.full && <button className={s.second} onClick={() => show('give')}>Give someone a seat</button>}
         {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
-        <Coffee v={v} act={act} /><More />
+        <More />
       </>
     }
 
@@ -218,13 +220,14 @@ export default function MeApp({ token = window.location.pathname.split('/')[2] |
     const next = !b.answered ? ['Help us place you well', 'questions'] : b.left > 0 ? [`Pay ${b.late ? `the ${naira(b.owes)} due` : 'some more'}`, 'pay'] : !b.prepared ? ['Two things before the evening', 'prepare'] : null
     const also = [b.left > 0 && ['Pay some more', 'pay'], ['Two things before the evening', 'prepare', b.prepared], v.give?.left > 0 && ['Give someone a seat', 'give']].filter(x => x && x[1] !== next?.[1])
     return <>
+      <Coffee v={v} act={act} />
       <h1 className={s.h1}>See you on {longDate(e.date)}, {v.first}.</h1>
       <Facts rows={[['Doors', e.doors], ['Dinner', `${e.dinner}, at one long table`], ['Where', e.venue || 'We’ll tell you soon'], ['Theme', e.theme], ['Paid', b.left ? `${naira(b.paid)} of ${naira(e.price)}` : `${naira(b.paid)}, all of it`],
         [b.late ? 'Was due' : 'Next', b.left > 0 && `${naira(b.owes)} on or before ${longDate(b.due)}`]]} />
       {next && <button className={s.main} onClick={() => show(next[1])}>{next[0]}</button>}
       <div className={s.dates}>{also.map(([t, to, done]) => <button key={to} onClick={() => show(to)}>{t}<span aria-hidden="true">{done ? 'Done' : '→'}</span></button>)}</div>
       {v.give?.given.length > 0 && <Facts rows={v.give.given.map(g => [g.name, g.coming ? 'Has reserved' : "Hasn't reserved yet"])} />}
-      <Coffee v={v} act={act} /><More />
+      <More />
       {b.canGive && <button className={s.quiet} onClick={() => show('change')}>My plans have changed</button>}
     </>
   }

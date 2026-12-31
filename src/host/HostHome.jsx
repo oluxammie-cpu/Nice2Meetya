@@ -103,7 +103,7 @@ export default function HostHome() {
             <li>
               <button className={h.event} onClick={() => setOpen(true)}>
                 <span className={h.title}>{quarterly?.edition || 'Quarterly edition'}</span>
-                <span className={h.what}>Run the night from one console; phones and the screen follow</span>
+                <span className={h.what}>The console used up to the 2026 Reunion</span>
               </button>
             </li>
           </ul>

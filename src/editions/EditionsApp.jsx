@@ -7,6 +7,7 @@ import { Field, Sure, SendQueue, HostNav, some, openWhatsApp } from '../host/ui.
 import { people as peopleCall } from '../people/api.js'
 import { first, groups, NAME, LINK, fill } from '../people/lib.js'
 import { editions as call } from './api.js'
+import { THEMES, kitFor } from '../library/themes.js'
 import { Evening, After } from './Evening.jsx'
 import { deadlines, standing, longDate, dayMonth, naira, lagosToday, nameOf } from '../../supabase/functions/_shared/terms.ts'
 import h from '../reg/Host.module.css'
@@ -20,7 +21,7 @@ const Num = ({ value, set, money }) => <input className={s.input} inputMode="num
 const toForm = e => ({ ...e, price: String(e.price_kobo / 100), deposit: String(e.deposit_kobo / 100), opens_members: e.opens_members || '', opens_waitlist: e.opens_waitlist || '' })
 
 function Details({ ed, run, saved }) {
-  const [f, setF] = useState(toForm(ed))
+  const [f, setF] = useState(toForm(ed)), [own, setOwn] = useState(!!ed.theme && !THEMES.some(t => t.word === ed.theme))
   const put = k => v => setF({ ...f, [k]: v }), up = k => e => put(k)(e.target.value)
   const ok = f.date && [f.half_days, f.move_days, f.full_days].every(v => String(v) !== '')
   const d = ok ? deadlines(f.date, { half_days: +f.half_days, move_days: +f.move_days, full_days: +f.full_days }) : {}
@@ -31,7 +32,8 @@ function Details({ ed, run, saved }) {
     if (r) saved(r)
   }
   return <>
-    <Field label="Theme"><input className={s.input} value={f.theme} placeholder="Not chosen yet" onChange={up('theme')} /></Field>
+    <Field label="Theme"><select className={s.input} value={own ? 'own' : f.theme} onChange={e => { const t = THEMES.find(x => x.word === e.target.value); setOwn(e.target.value === 'own'); setF({ ...f, theme: t ? t.word : '', about: t ? t.about : '', kit: t && !f.kit?.first ? kitFor(t.word) : f.kit }) }}><option value="">Not chosen yet</option>{THEMES.map(t => <option key={t.word}>{t.word}</option>)}<option value="own">A new one</option></select></Field>
+    {own && <Field label="Its name"><input className={s.input} value={f.theme} onChange={up('theme')} /></Field>}
     <Field label="The theme in a sentence, for your guests"><textarea className={s.input} rows={2} maxLength={200} value={f.about} onChange={up('about')} /></Field>
     <Field label="Date"><input className={s.input} type="date" value={f.date} onChange={up('date')} /></Field>
     <div className={s.two}>
@@ -174,7 +176,7 @@ function Tell({ ed, data, people, done }) {
 
 /* ─────────── Shell ─────────── */
 const asked = new URLSearchParams(window.location.search)
-export default function EditionsApp({ nav, today = lagosToday(), start = [asked.get('open') || '', asked.get('tab') || 'bookings'] }) {
+export default function EditionsApp({ nav, openScreen, today = lagosToday(), start = [asked.get('open') || '', asked.get('tab') || 'bookings'] }) {
   const [authed, setAuthed] = useState(PRACTICE), [checking, setChecking] = useState(!PRACTICE)
   const [data, setData] = useState(null), [people, setPeople] = useState(null)
   const [err, setErr] = useState(''), [said, setSaid] = useState('')
@@ -219,7 +221,7 @@ export default function EditionsApp({ nav, today = lagosToday(), start = [asked.
         {id !== 'new' && <nav className={s.tabs}>{[['invitations', 'Invites'], ['bookings', 'Seats'], ['evening', 'Evening'], ['after', 'After'], ['details', 'Details']].map(([k, label]) => <button key={k} className={tab === k ? s.on : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(id, k)}>{label}</button>)}</nav>}
         {tab === 'bookings' && <Bookings ed={ed} data={data} people={people} run={run} today={today} />}
         {tab === 'invitations' && <Invitations key={ed.id + ed.date} ed={ed} data={data} people={people} run={run} />}
-        {tab === 'evening' && <Evening key={ed.id} ed={ed} data={data} people={people} run={run} />}
+        {tab === 'evening' && <Evening key={ed.id} ed={ed} data={data} people={people} run={run} openScreen={openScreen} />}
         {tab === 'after' && <After key={ed.id} ed={ed} data={data} people={people} run={run} />}
         {tab === 'details' && <Details key={ed.id} ed={ed} run={run} saved={r => (r.moved ? go(id, 'tell', `Saved. ${some(r.moved, 'person has', 'people have')} already booked, so let them know the new date.`) : id === 'new' ? go('', '', 'Added.') : go(id, 'details', 'Saved.'))} />}
       </>}

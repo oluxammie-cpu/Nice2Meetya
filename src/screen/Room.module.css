@@ -1,0 +1,17 @@
+.page { min-height: 100vh; background: #0A0A0A; color: #fff; display: flex; flex-direction: column; gap: 3vh; padding: 4vh 5vw; font-family: 'DM Sans', sans-serif; }
+.brand { font-family: 'Bebas Neue', sans-serif; font-size: clamp(22px, 2.2vw, 40px); letter-spacing: .06em; } .brand span { color: var(--gold); }
+.stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; text-align: center; animation: rise .6s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .stage { animation: none; } }
+.big { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(52px, 9vw, 170px); line-height: 1; overflow-wrap: anywhere; }
+.question { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(26px, 3.6vw, 68px); line-height: 1.15; color: var(--gold-light); max-width: 24em; text-wrap: balance; }
+.sub { font-size: clamp(18px, 1.9vw, 34px); color: #cfcfcf; line-height: 1.4; }
+.tables { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 3vh 4vw; text-align: left; }
+.tables section { display: flex; align-items: center; gap: 2vw; border-top: 1px solid #3a3220; padding-top: 2.4vh; }
+.no { font-family: 'Bebas Neue', sans-serif; font-size: clamp(64px, 8vw, 150px); line-height: .9; color: var(--gold); min-width: .6em; }
+.tables h2 { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(24px, 2.5vw, 46px); line-height: 1.1; margin-bottom: .2em; }
+.tables section div p { font-size: clamp(18px, 2.1vw, 42px); line-height: 1.35; }
+.pair { width: 100%; display: grid; grid-template-columns: 1fr 1fr; animation: rise .5s ease both; }
+.pair p { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: clamp(34px, 6vw, 116px); line-height: 1.05; display: flex; align-items: center; justify-content: center; min-height: 42vh; padding: 0 2vw; overflow-wrap: break-word; min-width: 0; }
+.pair p + p { border-left: 1px solid #5a4c25; color: var(--gold); }
+.notice { background: var(--gold); color: #0A0A0A; font-weight: 500; font-size: clamp(20px, 2.4vw, 44px); text-align: center; border-radius: 12px; padding: 2vh 3vw; }

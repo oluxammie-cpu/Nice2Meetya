@@ -10,6 +10,8 @@ const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1)
 export function Tonight({ v, act, pay, busy }) {
   const t = v.tonight, [picked, setPicked] = useState([]), left = v.booking?.left || 0
   const owing = left > 0 && <button className={s.second} onClick={pay}>Pay the {naira(left)} left</button>
+  const Notice = () => t.notice && <p className={s.notice} role="status">{t.notice}</p>
+  const spy = t.spy && <details className={s.spy}><summary>You have a secret mission</summary><h2 className={s.h3}>{t.spy.title}</h2><p className={s.body}>{t.spy.brief}</p><p className={s.body}>After dinner, share what you found with the room, but never who.</p><button className={s.quiet} onClick={() => act('pass_mission', {}, 'stay')}>Give it to someone else</button></details>
   if (!t.here) return <>
     <h1 className={s.h1}>Tonight's the night, {v.first}.</h1>
     <p className={s.body}>{t.venue ? `We're at ${t.venue}. ` : ''}Tap this when you get to the door, and pick up your name card on your way in.</p>
@@ -24,29 +26,38 @@ export function Tonight({ v, act, pay, busy }) {
     <button className={s.main} disabled={busy || !picked.length} onClick={() => act('more_time', { people: picked })}>Done</button>
     <button className={s.quiet} onClick={() => act('more_time', { people: [] })}>I spoke to everyone I wanted to</button></>
   if (t.table) return <>
+    <Notice />
     <p className={s.tableNo}>Table <span>{t.table.no}</span></p>
     {t.table.topic && <h1 className={s.h2}>{t.table.topic}</h1>}
+    {t.question && <p className={s.question}>{t.question}</p>}
     <p className={s.body}>{t.table.people.length ? `You're with ${list(t.table.people)}.` : "You're the first one here."}</p>
+    {spy}
     <p className={s.body}>You can put your phone away now.</p></>
-  if (t.stage === 'dinner') return <><h1 className={s.h1}>Dinner is served.</h1><p className={s.body}>Everyone is at the long table. You can put your phone away now.</p></>
+  if (t.stage === 'pairs') return <><Notice /><h1 className={s.h1}>This or That</h1><p className={s.body}>Watch the screen and walk to the side you pick. You won't need your phone for this one.</p>{spy}</>
+  if (t.stage === 'dinner') return <><Notice /><h1 className={s.h1}>Dinner is served.</h1><p className={s.body}>Everyone is at the long table. You can put your phone away now.</p>{spy}</>
   return <>
+    <Notice />
     <h1 className={s.h1}>You're in, {v.first}.</h1>
     <p className={s.body}>Get a drink, sit anywhere and join a game. We'll call you to your table soon.</p>
     {t.topics.length > 0 && <label className={s.f}><span>Later you'll change tables. What would you like to talk about?</span>
       <select className={s.input} value={t.later} onChange={e => act('later_topic', { topic: e.target.value }, 'stay')}><option value="" disabled>Choose a topic</option>{t.topics.map(x => <option key={x}>{x}</option>)}</select></label>}
+    {spy}
     {owing}</>
 }
 
 const WHAT = [['', 'Nothing yet'], ['touch', "We've kept in touch"], ['business', "We've done business"], ['advice', 'They gave me good advice'], ['referral', 'They referred or introduced me']]
 export function Met({ v, act, back }) {
+  const [open, setOpen] = useState(''), evenings = [...new Map(v.met.map(p => [p.date, p.evening]))]
   return <>
     <h1 className={s.h2}>People you've met</h1>
-    {v.met.map(p => <section key={p.id} className={s.person}>
-      <div className={s.who}><h2>{p.name}</h2>{p.work && <p>{p.work}</p>}<p>{p.evening}</p></div>
-      {p.phone && <a className={s.hello} href={PRACTICE ? undefined : waLink(`Hi ${p.name.split(' ')[0]}, it's ${v.first} from Nice2Meetya!`, p.phone)} target="_blank" rel="noreferrer" aria-label={`Say hello to ${p.name} on WhatsApp`}>Say hello</a>}
-      <label className={s.f}><span>What has come of it?</span><select className={s.input} value={p.what} onChange={e => act('came_of_it', { other_id: p.id, what: e.target.value }, 'stay')}>{WHAT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-    </section>)}
-    <p className={s.body}>Only you can see what you choose. Sam sees totals, never names.</p>
+    {evenings.map(([date, name]) => <section key={date} className={s.evening}><h2>{name}</h2>
+      {v.met.filter(p => p.date === date).map(p => <div key={p.id}>
+        <button className={s.met} aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? '' : p.id)}><span><b>{p.name}</b>{p.work}</span>{p.what && <em>{WHAT.find(w => w[0] === p.what)[1]}</em>}</button>
+        {open === p.id && <div className={s.metOpen}>
+          {p.phone && <a className={s.main} href={PRACTICE ? undefined : waLink(`Hi ${p.name.split(' ')[0]}, it's ${v.first} from Nice2Meetya!`, p.phone)} target="_blank" rel="noreferrer">Say hello on WhatsApp</a>}
+          <label className={s.f}><span>What has come of it?</span><select className={s.input} value={p.what} onChange={e => act('came_of_it', { other_id: p.id, what: e.target.value }, 'stay')}>{WHAT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+          <p className={s.body}>Only you can see this. Sam sees totals, never names.</p></div>}
+      </div>)}</section>)}
     <button className={s.plain} onClick={back}>Back to my page</button>
   </>
 }

@@ -82,3 +82,4 @@ textarea.input { resize: vertical; }
 .table h3 { font-size: 16px; font-weight: 500; color: var(--gold); margin-bottom: 6px; }
 .table p { font-size: 17px; line-height: 1.6; }
 .menu:focus-visible, .day:focus-visible, .month button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+.part summary { list-style: none; } .part summary::-webkit-details-marker { display: none; } .part summary:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
