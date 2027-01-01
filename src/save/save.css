@@ -1,0 +1,10 @@
+.save { max-width: 440px; margin: 0 auto; padding: 34px 28px 48px; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; }
+.save .house { position: absolute; top: 26px; font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: .05em; color: #fff; text-decoration: none; }
+.save .house span { color: var(--gold); }
+.save h1 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: clamp(60px, 18vw, 80px); line-height: .98; color: #fff; }
+.save p { color: #d6d6d6; font-size: 17px; line-height: 1.6; margin: 20px 0 30px; }
+.save .when { color: var(--gold); font-size: 19px; margin: 18px 0 0; }
+.save .when + p { margin-top: 14px; }
+.save .add { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 17px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: none; }
+.save .other { color: #b5b5b5; font-size: 16px; text-align: center; text-underline-offset: 4px; padding: 20px 0; }
+.save a:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }

@@ -1,7 +1,7 @@
 // Works out the host's calendar from what is already on the site, so nothing is typed twice.
 import { addDays, deadlines, halfOf, naira, nameOf } from './terms.ts'
 type Row = Record<string, any>
-const POST: Row = { question: 'a question', member: 'meet a member', help: 'who can help?', together: 'something to do together' }
+const POST: Row = { question: 'a question', member: 'meet a member', help: 'who can help?', together: 'something to do together', news: 'a word from us' }
 
 export function calendar(d: Row) {
   const out: Row[] = [], eds = d.editions.filter((e: Row) => e.status !== 'closed')

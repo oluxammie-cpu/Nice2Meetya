@@ -87,7 +87,7 @@ function Calendar({ data, run, nav, today }) {
 export const CalendarApp = ({ nav, today = lagosToday() }) => <Shell at="calendar" nav={nav}>{p => <Calendar {...p} nav={nav} today={today} />}</Shell>
 
 /* ─────────── The after-room ─────────── */
-const KIND = { question: 'A question', member: 'Meet a member', help: 'Who can help?', together: 'Something to do together' }
+const KIND = { question: 'A question', member: 'Meet a member', help: 'Who can help?', together: 'Something to do together', news: 'A word from us' }
 const share = body => { if (!PRETEND) window.open(`https://wa.me/?text=${encodeURIComponent(body)}`, '_blank', 'noopener') }
 const meet = p => `Meet ${p.name}.\n\n${p.work ? `Work: ${p.work}\n` : ''}${p.help ? `Come to them for: ${p.help}\n` : ''}${p.meet ? `Would love to meet: ${p.meet}\n` : ''}\nIf you've sat at a table with ${p.name.split(' ')[0]}, tell us one thing you remember about them.`
 
@@ -95,7 +95,7 @@ function Post({ p, people, run, today }) {
   const [open, setOpen] = useState(false), [body, setBody] = useState(p.body), [replies, setReplies] = useState(p.replies ?? '')
   const members = people.filter(x => x.status === 'attended').sort((a, b) => a.name.localeCompare(b.name))
   return <li>
-    <button className={s.row} aria-expanded={open} onClick={() => setOpen(!open)}><span className={s.who}><span className={s.name}>{KIND[p.kind]}</span><span className={s.meta}>{longDate(p.date)}, 7pm</span></span>
+    <button className={s.row} aria-expanded={open} onClick={() => setOpen(!open)}><span className={s.who}><span className={s.name}>{KIND[p.kind]}</span><span className={s.meta}>{longDate(p.date)}{p.kind !== 'news' && ', 7pm'}</span></span>
       <span className={p.posted_at ? s.right : p.date < today ? s.late : p.body.trim() ? s.gold : s.meta}>{p.posted_at ? (p.replies != null ? some(p.replies, 'reply', 'replies') : 'Posted') : p.date < today ? 'Not posted' : p.body.trim() ? 'Ready' : 'To write'}</span></button>
     {open && <div className={s.open}>
       {p.kind === 'member' && !p.posted_at && <Field label="Who? Ask them first"><select className={s.input} value="" onChange={e => setBody(meet(people.find(x => x.id === e.target.value)))}><option value="" disabled>Choose a member</option>{members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>}

@@ -1,5 +1,9 @@
 {
+  "headers": [
+    { "source": "/calendar/(.*).ics", "headers": [{ "key": "Content-Type", "value": "text/calendar; charset=utf-8" }] }
+  ],
   "rewrites": [
+    { "source": "/28-march", "destination": "/28-march.html" },
     { "source": "/ix", "destination": "/ix.html" },
     { "source": "/ix/(.*)", "destination": "/ix.html" },
     { "source": "/(.*)", "destination": "/index.html" }

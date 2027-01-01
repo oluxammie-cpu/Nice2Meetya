@@ -1,0 +1,17 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nice2Meetya!//Evenings//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:2027-03-28@maisondeslesnobles.com
+DTSTAMP:20270101T200000Z
+DTSTART:20270328T150000Z
+DTEND:20270328T210000Z
+SUMMARY:Nice2Meetya!
+LOCATION:Lagos
+DESCRIPTION:Our first evening of 2027. You'll see the venue\, the menu an
+ d the price before you pay.\n\nmaisondeslesnobles.com
+URL:https://maisondeslesnobles.com
+END:VEVENT
+END:VCALENDAR
