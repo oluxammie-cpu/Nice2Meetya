@@ -7,8 +7,7 @@ create table if not exists crew (
   token text not null unique default '', created_at timestamptz not null default now(),
   unique (organiser_id, phone)
 );
-drop trigger if exists crew_token on crew;
-create trigger crew_token before insert on crew for each row execute function people_token(); -- the same kind of link guests have
+create or replace trigger crew_token before insert on crew for each row execute function people_token(); -- the same kind of link guests have
 create table if not exists crew_log ( -- who came, and what they've done
   id uuid primary key default gen_random_uuid(),
   organiser_id uuid not null references organisers(id) on delete cascade,
