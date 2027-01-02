@@ -16,12 +16,15 @@ function must<T>(r: { data: T; error: { message: string; code?: string } | null 
 }
 
 async function overview(me: Me, extra = {}) {
-  const [people, messages, sends] = await Promise.all([
+  const [people, messages, sends, org, hosts] = await Promise.all([
     db.from('people').select('*').eq('organiser_id', me.org).order('name'),
     db.from('messages').select('id, title, body, updated_at').eq('organiser_id', me.org).order('updated_at', { ascending: false }),
     db.from('message_sends').select('id, person_id, title, body, channel, sent_at').eq('organiser_id', me.org).order('sent_at', { ascending: false }).limit(1000),
+    db.from('organisers').select('history').eq('id', me.org).single(),
+    db.from('hosts').select('email').eq('organiser_id', me.org),
   ])
-  return json({ me: { name: me.name }, people: must(people), messages: must(messages), sends: must(sends), ...extra })
+  const emails = (must(hosts) as any[]).map(x => x.email.toLowerCase())
+  return json({ me: { name: me.name }, history: (must(org) as any).history, host_ids: (must(people) as any[]).filter(p => emails.includes(p.email)).map(p => p.id), people: must(people), messages: must(messages), sends: must(sends), ...extra })
 }
 
 const escape = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

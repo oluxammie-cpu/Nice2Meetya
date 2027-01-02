@@ -9,6 +9,7 @@ import { editions as call } from '../editions/hostApi.js'
 import { useSignedIn, recall, keep } from '../host/session.js'
 import { calendar } from '../../supabase/functions/_shared/calendar.ts'
 import { addDays, longDate, dayMonth, lagosToday } from '../../supabase/functions/_shared/terms.ts'
+import { Numbers } from '../numbers/Numbers.jsx'
 import { CrewList } from '../crew/CrewHost.jsx'
 import { THEMES, kitFor } from '../library/themes.js'
 import h from '../reg/Host.module.css'
@@ -16,19 +17,21 @@ import s from '../people/People.module.css'
 
 function Shell({ at, nav, children }) {
   const { authed, checking } = useSignedIn()
-  const [data, setData] = useState(() => recall('editions')), [people, setPeople] = useState(() => recall('people')?.people || null), [err, setErr] = useState('')
+  const [data, setData] = useState(() => recall('editions')), [more, setMore] = useState(() => recall('people')), people = more?.people || null, [err, setErr] = useState('')
   async function run(action, body) {
     setErr('')
     try { const r = await call(action, body); setData(keep('editions', r)); return r }
     catch (e) { setErr(e.message); window.scrollTo(0, 0); return null }
   }
-  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setPeople(keep('people', r).people)).catch(e => setErr(e.message)) } }, [authed])
+  // The next person shows at once; the save goes on behind it
+  const saveHistory = x => { setMore(m => ({ ...m, people: m.people.map(p => (p.id === x.id ? { ...p, attended: x.evenings, came_how: x.how, brought_by: x.brought_by, history_at: 'now' } : p)) })); return run('history', x).then(r => { if (!r) peopleCall('overview').then(y => setMore(keep('people', y))); return r }) }
+  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setMore(keep('people', r))).catch(e => setErr(e.message)) } }, [authed])
   if (checking) return null
   if (!authed) return <div className={h.page}><Login redirect="/host" /></div>
   return <div className={h.page}><div className={h.col}>
     <HostNav at={at} nav={nav} />
     {err && <p className={s.err} role="alert">{err}</p>}
-    {!data || !people ? !err && <p className={s.empty}>One moment</p> : children({ data, people, run })}
+    {!data || !people ? !err && <p className={s.empty}>One moment</p> : children({ data, people, more, run, saveHistory })}
   </div></div>
 }
 
@@ -121,6 +124,7 @@ function AfterRoom({ data, people, run, today }) {
 }
 export const AfterRoomApp = ({ nav, today = lagosToday() }) => <Shell at="afterroom" nav={nav}>{p => <AfterRoom {...p} today={today} />}</Shell>
 
+export const NumbersPage = ({ nav }) => <Shell at="numbers" nav={nav}>{p => <Numbers {...p} />}</Shell>
 export const CrewPage = ({ nav }) => <Shell at="crew" nav={nav}>{p => <CrewList {...p} />}</Shell>
 
 /* ─────────── Themes ─────────── */

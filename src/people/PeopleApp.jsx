@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import { Login, readPeople, readVcf, canPickContacts } from '../reg/HostReg.jsx'
 import { Field, Sure, SendQueue, HostNav, some } from '../host/ui.jsx'
 import { people as call } from './api.js'
+import { editions as editionsCall } from '../editions/hostApi.js'
+import { History } from '../numbers/Numbers.jsx'
+import { evenings } from '../numbers/count.js'
 import { useSignedIn, recall, keep } from '../host/session.js'
 import { ready as ready_ } from '../library/messages.js'
 import { first, prettyPhone, STATUS, AREAS, NAME, LINK, fill, shortDate, groups, record } from './lib.js'
@@ -40,7 +43,7 @@ function List({ data, group, setGroup, open, openAdd, openCame, waiting }) {
 
 /* ─────────── Who came to what ─────────── */
 function Came({ data, run, done }) {
-  const all = data.people, seen = [...new Map(all.flatMap(p => p.attended || []).map(a => [a.label + a.date, a])).values()].sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const all = data.people, seen = evenings(all, data.history).reverse()
   const [which, setWhich] = useState(''), [name, setName] = useState(''), [date, setDate] = useState(''), [ids, setIds] = useState([]), [q, setQ] = useState('')
   const old = seen[Number(which)], label = which === 'new' ? name.trim() : old?.label || '', on = which === 'new' ? date : old?.date || ''
   function pick(v) { setWhich(v); setQ(''); const e = seen[Number(v)]; setIds(v !== '' && v !== 'new' ? all.filter(p => (p.attended || []).some(a => a.label === e.label && a.date === e.date)).map(p => p.id) : []) }
@@ -103,10 +106,11 @@ function Add({ run, done, as }) {
 }
 
 /* ─────────── One person ─────────── */
-function Person({ p, data, run, write, close }) {
+function Person({ p, data, run, write, close, oops }) {
   const [edit, setEdit] = useState(null)
   const up = k => e => setEdit({ ...edit, [k]: e.target.value })
-  const sent = data.sends.filter(x => x.person_id === p.id)
+  const sent = data.sends.filter(x => x.person_id === p.id), [past, setPast] = useState(false)
+  if (past) return <><h2 className={s.h}>{p.name}</h2><History p={p} people={data.people} history={data.history || []} save={async x => { try { await editionsCall('history', x); await run('overview'); setPast(false) } catch (e) { oops(e.message) } }} /><button className={s.plain} onClick={() => setPast(false)}>Cancel</button></>
 
   if (edit) return <>
     <h2 className={s.h}>{p.name}</h2>
@@ -119,7 +123,7 @@ function Person({ p, data, run, write, close }) {
     <Field label="People call them for"><input className={s.input} value={edit.help} onChange={up('help')} /></Field>
     <Field label="Would like to meet"><input className={s.input} value={edit.meet} onChange={up('meet')} /></Field>
     <Field label="Lives on"><select className={s.input} value={edit.area} onChange={up('area')}><option value="">Not known</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></Field>
-    <Field label="Came through"><input className={s.input} value={edit.came_through} onChange={up('came_through')} /></Field>
+    {p.status !== 'attended' && <Field label="Came through"><input className={s.input} value={edit.came_through} onChange={up('came_through')} /></Field>}
     <Field label="Your own note"><textarea className={s.input} rows={3} value={edit.note} onChange={up('note')} /></Field>
     <Field label="Messages from us"><select className={s.input} value={edit.no_invites ? 'no' : 'yes'} onChange={e => setEdit({ ...edit, no_invites: e.target.value === 'no' })}><option value="yes">Happy to get them</option><option value="no">Asked us to stop</option></select></Field>
     <button className={s.main} onClick={async () => { if (await run('save_person', { person: edit })) setEdit(null) }}>Save</button>
@@ -142,6 +146,7 @@ function Person({ p, data, run, write, close }) {
     <dl className={s.facts}>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {sent.length > 0 && <><h3 className={s.h3}>Sent to {first(p.name)}</h3>
       <ul className={s.list}>{sent.map(m => <li key={m.id} className={s.sent}><span className={s.meta}>{shortDate(m.sent_at)} · {m.channel === 'email' ? 'Email' : 'WhatsApp'}</span><span>{m.body}</span></li>)}</ul></>}
+    {p.status === 'attended' && <button className={s.second} style={{ marginTop: 20 }} onClick={() => setPast(true)}>Their evenings, and who brought them</button>}
     <button className={s.plain} onClick={() => setEdit({ ...p, phone: prettyPhone(p.phone) })}>Edit details</button>
   </>
 }
@@ -275,7 +280,7 @@ export default function PeopleApp({ nav }) {
         {view.name === 'waitlist' && <List key="w" waiting data={data} open={id => go({ name: 'person', id, as: 1 })} openAdd={() => go({ name: 'add', as: 'waitlist', back: { name: 'waitlist' } })} />}
         {view.name === 'came' && <Came data={data} run={run} done={m => go({ name: 'list' }, m)} />}
         {view.name === 'add' && <Add run={run} as={view.as} done={m => go(view.back, m)} />}
-        {view.name === 'person' && person && <Person key={person.id} p={person} data={data} run={run} close={m => go({ name: 'list' }, m)} write={p => go({ name: 'compose', person: p, back: view })} />}
+        {view.name === 'person' && person && <Person key={person.id} p={person} data={data} run={run} oops={setErr} close={m => go({ name: 'list' }, m)} write={p => go({ name: 'compose', person: p, back: view })} />}
         {view.name === 'saved' && <Saved data={data} open={m => go({ name: 'compose', message: m })} />}
         {view.name === 'compose' && <Compose data={data} message={view.message} person={view.person} run={run} reload={() => run('overview')} close={m => go({ name: 'saved' }, m)} />}
       </>}

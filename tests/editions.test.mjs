@@ -10,7 +10,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table hosts(email text primary key, name text not null, created_at timestamptz default now()); insert into hosts values ('sam@x','Sam');`)
 await db.exec(mig('20261104000000_edition_registration.sql'))
 await db.exec(`insert into alumni(name,phone) values ('Bayo Martins','2348010000001'),('Kemi Lawal','2348010000002')`)
-for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql', '20270106_practice.sql', '20270106_practice.sql', '20270107_news_posts.sql', '20270108_crew.sql', '20270108_crew.sql']) await db.exec(mig(f))
+for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql', '20270106_practice.sql', '20270106_practice.sql', '20270107_news_posts.sql', '20270108_crew.sql', '20270108_crew.sql', '20270109_numbers.sql', '20270109_numbers.sql']) await db.exec(mig(f))
 
 const fix = r => { for (const k in r) if (r[k] instanceof Date) r[k] = k === 'date' || k.startsWith('opens_') ? r[k].toISOString().slice(0, 10) : r[k].toISOString(); return r }
 const cond = (w, n = 0) => Object.keys(w).map((k, i) => `"${k}"=$${i + 1 + n}`).join(' and ') || 'true'
@@ -327,6 +327,27 @@ test('the crew names every job for every part, in the host\'s view too', async (
   const j = await build({ entryPoints: ['supabase/functions/_shared/jobs.ts'], bundle: true, format: 'esm', write: false }), J = await import('data:text/javascript;base64,' + Buffer.from(j.outputFiles[0].text).toString('base64'))
   for (const st of ['', 'doors', 'word', 'moments', 'tables', 'topics', 'pairs', 'dinner', 'stories', 'fishbowl', 'toast', 'promise', 'closing', 'done']) assert.ok(J.tasksFor('host', st).length, st)
   assert.equal(J.tasksFor('arrivals+games', 'doors').length, 5)
+})
+
+/* ─────────── The numbers ─────────── */
+const N = await import('../src/numbers/count.js')
+test('filling in someone\'s past keeps their evenings and who brought them', async () => {
+  const list = async () => store.all('people', { organiser_id: org }), [a, b] = await list()
+  await host({ action: 'history', id: b.id, evenings: [{ label: 'Two', date: '2023-04-08' }, { label: 'One', date: '2022-06-25' }, { label: 'One', date: '2022-06-25' }, { label: '', date: 'x' }], how: 'person', brought_by: a.id })
+  let x = (await list()).find(p => p.id === b.id); assert.deepEqual(x.attended.map(e => e.label), ['One', 'Two']); assert.equal(x.brought_by, a.id); assert.equal(x.came_through, a.name); assert.equal(x.status, 'attended'); assert.ok(x.history_at)
+  await no(() => host({ action: 'history', id: b.id, evenings: [], how: 'person', brought_by: b.id }), /who brought/); await no(() => host({ action: 'history', id: '00000000-0000-0000-0000-000000000000', evenings: [], how: 'us' }), /no longer/)
+  await host({ action: 'history', id: b.id, evenings: [], how: 'us' }); x = (await list()).find(p => p.id === b.id); assert.equal(x.brought_by, null); assert.equal(x.came_through, ''); assert.equal(x.status, 'attended', 'never pushed back to the waitlist')
+  const ed = (await store.all('editions', { organiser_id: org }))[0]; await host({ action: 'food_cost', edition_id: ed.id, naira: '600,000' }); assert.equal(Number((await store.all('editions', { id: ed.id }))[0].food_kobo), 60000000); await no(() => host({ action: 'food_cost', edition_id: ed.id, naira: '-' + '9'.repeat(12) }), /look right/)
+})
+test('the counting: ambassadors, returners, each evening and who is drifting', () => {
+  const E = { a: { label: 'A', date: '2022-06-25' }, b: { label: 'B', date: '2025-03-31' }, c: { label: 'C', date: '2026-12-29' } }, P = (id, at, x = {}) => ({ id, name: id, status: 'attended', attended: at, came_how: '', ...x })
+  const ppl = [P('host', [E.a, E.c]), P('ann', [E.a, E.b, E.c]), P('bob', [E.b], { came_how: 'person', brought_by: 'ann' }), P('cat', [E.b, E.c], { came_how: 'person', brought_by: 'ann' }), P('dan', [E.c], { came_how: 'person', brought_by: 'bob' }), P('eve', [E.c], { came_how: 'person', brought_by: 'bob' }), P('fay', [E.c], { came_how: 'person', brought_by: 'bob' }), P('gus', [E.c], { came_how: 'person', brought_by: 'host' }), P('hal', [E.c]), P('ivy', [], { status: 'invited', came_how: 'person', brought_by: 'ann' }), P('jon', [E.c], { came_how: 'us' })]
+  const passes = [{ person_id: 'hal', invited_by: 'cat', sent_at: '2026-12-01' }, { person_id: 'jon', invited_by: 'cat', sent_at: '2026-12-01' }], all = N.evenings(ppl, [{ label: 'Old', date: '2022-10-02' }])
+  assert.deepEqual(all.map(e => e.label), ['A', 'Old', 'B', 'C'])
+  assert.deepEqual(N.ambassadors(ppl, passes, ['host']).map(a => [a.person.id, a.brought.length, a.back]), [['ann', 2, 1], ['bob', 3, 0], ['cat', 1, 0]])
+  assert.deepEqual(N.returning(ppl, all), { of: 4, back: 3 })
+  assert.deepEqual(N.eachEvening(ppl, all).map(e => [e.label, e.came, e.fresh]), [['C', 9, 6], ['B', 3, 2], ['Old', 0, 0], ['A', 2, 2]])
+  assert.deepEqual(N.drifting(ppl, '2027-01-02').map(p => p.id), ['bob']); assert.equal(N.toFill([...ppl, P('zed', [], { history_at: 'x' })]).length, 10)
 })
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }

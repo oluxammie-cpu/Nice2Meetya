@@ -39,7 +39,7 @@ export function SendQueue({ people, words, sent, done }) {
   </>
 }
 
-const PLACES = [['calendar', 'Calendar'], ['people', 'People'], ['themes', 'Themes'], ['editions', 'Editions'], ['crew', 'Crew'], ['afterroom', 'After-room']] // the order the work happens in
+const PLACES = [['calendar', 'Calendar'], ['people', 'People'], ['themes', 'Themes'], ['editions', 'Editions'], ['crew', 'Crew'], ['afterroom', 'After-room'], ['numbers', 'Numbers']] // the order the work happens in
 export const goTo = (nav, place, id = '', tab = '') => (nav ? nav(place, id, tab) : window.location.assign(place ? `${HOST}/${place}${id ? `?open=${id}&tab=${tab}` : ''}` : HOST))
 const inView = a => { if (a) a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - 120 } // the strip slides so the page you're on is never half hidden
 export const HostNav = ({ at, nav }) => <header className={s.strip}>

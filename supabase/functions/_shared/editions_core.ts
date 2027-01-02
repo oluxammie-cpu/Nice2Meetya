@@ -1,6 +1,7 @@
 // Everything editions and bookings do, kept apart from where the data lives.
 // The server gives it the real database and Paystack; the practice copy gives it memory and pretend payments.
 import { addDays, daysBetween, deadlines, leastNow, standing, cardFee, longDate } from './terms.ts'
+import { historyHost } from './history_core.ts'
 import { crewHost } from './crew_core.ts'
 import { eveningHost, eveningGuest, tonightFor, extrasFor, cleanKit, cleanRun, screenView, liveTally } from './evening_core.ts'
 import { yearHost, yearGuest, noteTopic } from './year_core.ts'
@@ -403,7 +404,7 @@ export async function hostAction(s: Store, org: string, b: Row, env: Env) {
     case 'mark_sent': await markSent(s, org, b.pass_id, env.now); break
     case 'release': await release(s, org, b.booking_id); break
     case 'move': await hostMove(s, org, b.booking_id, b.edition_id, env); break
-    default: if (!(await eveningHost(s, org, b, env)) && !(await yearHost(s, org, b, env)) && !(await crewHost(s, org, b, env))) throw new Oops('Unknown action')
+    default: if (!(await eveningHost(s, org, b, env)) && !(await yearHost(s, org, b, env)) && !(await crewHost(s, org, b, env)) && !(await historyHost(s, org, b, env))) throw new Oops('Unknown action')
   }
   return { ...(await hostOverview(s, org)), ...extra }
 }
