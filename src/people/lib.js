@@ -1,9 +1,9 @@
 import { PRACTICE } from '../lib/backend.js'
-import { addDays, lagosToday } from '../../supabase/functions/_shared/terms.ts'
+import { addDays, lagosToday, AREAS } from '../../supabase/functions/_shared/terms.ts'
 export const first = n => String(n || '').trim().split(/\s+/)[0]
 export const prettyPhone = p => (p?.startsWith('234') ? '0' + p.slice(3) : p || '')
 export const STATUS = { waitlist: 'Waitlist', invited: 'Invited', attended: 'Attended' }
-export const AREAS = ['Mainland', 'Island', 'Outside Lagos']
+export { AREAS }
 export const NAME = '{first name}'
 export const LINK = '{their link}'
 export const pageLink = token => `${PRACTICE ? 'https://maisondeslesnobles.com' : window.location.origin}/me/${token}`
@@ -22,7 +22,9 @@ export const lastSeen = p => (p.attended || []).map(a => String(a.date)).sort().
 const monthYear = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 export const record = p => (p.status !== 'attended' ? STATUS[p.status] : times(p) ? `${times(p)} ${times(p) === 1 ? 'evening' : 'evenings'}, ${monthYear(lastSeen(p))}` : 'Attended')
 
-export function groups(list) {
+// Someone living abroad is never counted as missing. When inviting, they are kept in a group of their own.
+export const abroad = p => p.area === 'Abroad'
+export function groups(list, inviting = false) {
   const last = lastEdition(list), yearAgo = addDays(lagosToday(), -365), came = p => p.status === 'attended'
   const g = [
     ['all', 'Everyone', () => true],
@@ -33,15 +35,16 @@ export function groups(list) {
   ]
   if (last) g.push(
     ['came', `Came to ${last.label}`, p => cameTo(p, last)],
-    ['missed', `Attended before, missed ${last.label}`, p => p.status === 'attended' && !cameTo(p, last)],
+    ['missed', `Attended before, missed ${last.label}`, p => p.status === 'attended' && !abroad(p) && !cameTo(p, last)],
   )
   const more = [
     ['regulars', 'Regulars, 3 evenings or more', p => came(p) && times(p) >= 3],
     ['twice', 'Came twice', p => came(p) && times(p) === 2],
     ['once', 'Came once', p => came(p) && times(p) === 1],
-    ['quiet', 'Not seen for a year or more', p => came(p) && times(p) > 0 && lastSeen(p) < yearAgo],
+    ['quiet', 'Not seen for a year or more', p => came(p) && times(p) > 0 && lastSeen(p) < yearAgo && !abroad(p)],
     ['unknown', 'No evening on record yet', p => came(p) && !times(p)],
+    ['abroad', 'Living abroad', abroad],
     ['stories', 'Work to summarise', p => !!p.story && p.work === p.story && p.story.length > 40],
   ].filter(x => list.some(x[2])) // these show only when there is someone in them
-  return [...g, ...more].map(([key, label, test]) => ({ key, label, people: list.filter(test) }))
+  return [...g, ...more].map(([key, label, test]) => ({ key, label, people: list.filter(p => test(p) && (!inviting || key === 'abroad' || !abroad(p))) }))
 }

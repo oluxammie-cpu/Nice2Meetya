@@ -24,7 +24,7 @@ function Shell({ at, nav, children }) {
     catch (e) { setErr(e.message); window.scrollTo(0, 0); return null }
   }
   // The next person shows at once; the save goes on behind it
-  const saveHistory = x => { setMore(m => ({ ...m, people: m.people.map(p => (p.id === x.id ? { ...p, attended: x.evenings, came_how: x.how, brought_by: x.brought_by, history_at: 'now' } : p)) })); return run('history', x).then(r => { if (!r) peopleCall('overview').then(y => setMore(keep('people', y))); return r }) }
+  const saveHistory = x => { setMore(m => ({ ...m, people: m.people.map(p => (p.id === x.id ? { ...p, attended: x.evenings, came_how: x.how, brought_by: x.brought_by, area: x.area, history_at: 'now' } : p)) })); return run('history', x).then(r => { if (!r) peopleCall('overview').then(y => setMore(keep('people', y))); return r }) }
   useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setMore(keep('people', r))).catch(e => setErr(e.message)) } }, [authed])
   if (checking) return null
   if (!authed) return <div className={h.page}><Login redirect="/host" /></div>

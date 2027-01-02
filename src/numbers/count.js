@@ -37,8 +37,8 @@ export function eachEvening(people, all, { editions = [], passes = [], bookings 
   }).reverse()
 }
 
-/** Members last seen more than a year ago, the most faithful first. */
+/** Members last seen more than a year ago, the most faithful first. Those who have moved abroad aren't missing. */
 export const drifting = (people, today) => {
   const line = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`
-  return people.filter(p => p.status === 'attended' && !p.no_invites && lastOf(p) && lastOf(p) < line).sort((a, b) => b.attended.length - a.attended.length || lastOf(b).localeCompare(lastOf(a)))
+  return people.filter(p => p.status === 'attended' && !p.no_invites && p.area !== 'Abroad' && lastOf(p) && lastOf(p) < line).sort((a, b) => b.attended.length - a.attended.length || lastOf(b).localeCompare(lastOf(a)))
 }

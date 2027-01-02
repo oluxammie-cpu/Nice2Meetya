@@ -150,7 +150,7 @@ function Invitations({ ed, data, people, run }) {
     sent={(p, words) => { run('mark_sent', { pass_id: passes.find(x => x.person_id === p.id).id }); peopleCall('log_whatsapp', { person_id: p.id, title: `${nameOf(ed)} invitation`, body: words }).catch(() => {}) }} />
 
   if (adding) {
-    const all = groups(people.filter(p => !invited.has(p.id) && !p.no_invites)), g = all.find(x => x.key === group) || all[0]
+    const all = groups(people.filter(p => !invited.has(p.id) && !p.no_invites), true), g = all.find(x => x.key === group) || all[0]
     const chosen = g.people.filter(p => !picked || picked.has(p.id))
     const flip = id => { const n = new Set(chosen.map(p => p.id)); n.has(id) ? n.delete(id) : n.add(id); setPicked(n) }
     return <>

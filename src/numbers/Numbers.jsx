@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Field, some, openWhatsApp } from '../host/ui.jsx'
 import { Part } from '../editions/Prepare.jsx'
-import { first } from '../people/lib.js'
+import { first, AREAS } from '../people/lib.js'
 import { naira, lagosToday } from '../../supabase/functions/_shared/terms.ts'
 import { evenings, cameTo, toFill, bringer, ambassadors, returning, eachEvening, drifting, lastOf } from './count.js'
 import s from '../people/People.module.css'
@@ -15,12 +15,13 @@ export function History({ p, people, history, passes, save, label = 'Save', skip
   const all = evenings(people, history), by = bringer(p, passes)
   const [on, setOn] = useState(all.filter(e => cameTo(p, e)).map(e => e.label + e.date)), [who, setWho] = useState(p.came_how && p.came_how !== 'person' ? p.came_how : by || '')
   const flip = k => setOn(on.includes(k) ? on.filter(x => x !== k) : [...on, k]), listed = e => history.find(x => x.label === e.label && x.date === e.date)?.listed?.includes(p.id)
-  const others = people.filter(x => x.id !== p.id).sort((a, b) => a.name.localeCompare(b.name)), known = HOW.some(([k]) => k === who)
+  const others = people.filter(x => x.id !== p.id).sort((a, b) => a.name.localeCompare(b.name)), known = HOW.some(([k]) => k === who), [area, setArea] = useState(p.area || '')
   return <>
     <h3 className={s.h3}>Which evenings did {first(p.name)} come to?</h3>
     <div style={{ marginBottom: 26 }}>{all.map(e => { const k = e.label + e.date; return <label key={k} className={s.pick}><input type="checkbox" checked={on.includes(k)} onChange={() => flip(k)} /><span className={s.who}><span>{e.label}</span><span className={s.meta}>{when(e.date)}{listed(e) && !on.includes(k) ? ', on the guest list' : ''}</span></span></label> })}</div>
     <Field label={`Who brought ${first(p.name)} the first time?`}><select className={s.input} value={who} onChange={e => setWho(e.target.value)}><option value="" disabled>Choose one</option>{HOW.map(([k, x]) => <option key={k} value={k}>{x}</option>)}<optgroup label="Someone on your list">{others.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup></select></Field>
-    <button className={s.main} disabled={!who} onClick={() => save({ id: p.id, evenings: all.filter(e => on.includes(e.label + e.date)), how: known ? who : 'person', brought_by: known ? null : who })}>{label}</button>
+    <Field label={`Where does ${first(p.name)} live now?`}><select className={s.input} value={area} onChange={e => setArea(e.target.value)}><option value="">Not known</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></Field>
+    <button className={s.main} disabled={!who} onClick={() => save({ id: p.id, evenings: all.filter(e => on.includes(e.label + e.date)), how: known ? who : 'person', brought_by: known ? null : who, area })}>{label}</button>
     {skip && <button className={s.plain} onClick={skip}>Skip {first(p.name)} for now</button>}
   </>
 }

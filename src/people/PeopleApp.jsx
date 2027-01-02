@@ -122,7 +122,7 @@ function Person({ p, data, run, write, close, oops }) {
     {p.story && p.story !== edit.work && <><p className={s.label}>In their own words</p><div className={s.bubble} style={{ marginBottom: 20 }}>{p.story}</div></>}
     <Field label="People call them for"><input className={s.input} value={edit.help} onChange={up('help')} /></Field>
     <Field label="Would like to meet"><input className={s.input} value={edit.meet} onChange={up('meet')} /></Field>
-    <Field label="Lives on"><select className={s.input} value={edit.area} onChange={up('area')}><option value="">Not known</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></Field>
+    <Field label="Lives"><select className={s.input} value={edit.area} onChange={up('area')}><option value="">Not known</option>{AREAS.map(a => <option key={a}>{a}</option>)}</select></Field>
     {p.status !== 'attended' && <Field label="Came through"><input className={s.input} value={edit.came_through} onChange={up('came_through')} /></Field>}
     <Field label="Your own note"><textarea className={s.input} rows={3} value={edit.note} onChange={up('note')} /></Field>
     <Field label="Messages from us"><select className={s.input} value={edit.no_invites ? 'no' : 'yes'} onChange={e => setEdit({ ...edit, no_invites: e.target.value === 'no' })}><option value="yes">Happy to get them</option><option value="no">Asked us to stop</option></select></Field>

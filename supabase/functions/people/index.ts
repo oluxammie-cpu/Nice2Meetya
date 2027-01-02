@@ -2,10 +2,10 @@
 // The signed-in host's organiser decides which rows they can see or change.
 import { cors, json, fail, db, normPhone, firstName, validEmail, sendEmail } from '../_shared/common.ts'
 import { hostFrom } from '../_shared/host.ts'
+import { AREAS } from '../_shared/terms.ts'
 
 const SITE = 'https://maisondeslesnobles.com'
 const STATUS = ['waitlist', 'invited', 'attended']
-const AREAS = ['', 'Mainland', 'Island', 'Outside Lagos']
 const text = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max)
 
 type Me = NonNullable<Awaited<ReturnType<typeof hostFrom>>>

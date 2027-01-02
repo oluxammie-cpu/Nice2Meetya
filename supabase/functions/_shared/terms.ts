@@ -49,3 +49,5 @@ export function cardFee(kobo: number) {
   if (gross < 250000) gross = Math.ceil(kobo / 0.985)
   return Math.ceil(Math.min(gross - kobo, 200000) / 100) * 100
 }
+
+export const AREAS = ['Mainland', 'Island', 'Outside Lagos', 'Abroad']

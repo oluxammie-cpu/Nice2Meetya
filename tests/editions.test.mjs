@@ -10,7 +10,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table hosts(email text primary key, name text not null, created_at timestamptz default now()); insert into hosts values ('sam@x','Sam');`)
 await db.exec(mig('20261104000000_edition_registration.sql'))
 await db.exec(`insert into alumni(name,phone) values ('Bayo Martins','2348010000001'),('Kemi Lawal','2348010000002')`)
-for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql', '20270106_practice.sql', '20270106_practice.sql', '20270107_news_posts.sql', '20270108_crew.sql', '20270108_crew.sql', '20270109_numbers.sql', '20270109_numbers.sql']) await db.exec(mig(f))
+for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql', '20270106_practice.sql', '20270106_practice.sql', '20270107_news_posts.sql', '20270108_crew.sql', '20270108_crew.sql', '20270109_numbers.sql', '20270109_numbers.sql', '20270110_abroad.sql', '20270110_abroad.sql']) await db.exec(mig(f))
 
 const fix = r => { for (const k in r) if (r[k] instanceof Date) r[k] = k === 'date' || k.startsWith('opens_') ? r[k].toISOString().slice(0, 10) : r[k].toISOString(); return r }
 const cond = (w, n = 0) => Object.keys(w).map((k, i) => `"${k}"=$${i + 1 + n}`).join(' and ') || 'true'
@@ -348,6 +348,19 @@ test('the counting: ambassadors, returners, each evening and who is drifting', (
   assert.deepEqual(N.returning(ppl, all), { of: 4, back: 3 })
   assert.deepEqual(N.eachEvening(ppl, all).map(e => [e.label, e.came, e.fresh]), [['C', 9, 6], ['B', 3, 2], ['Old', 0, 0], ['A', 2, 2]])
   assert.deepEqual(N.drifting(ppl, '2027-01-02').map(p => p.id), ['bob']); assert.equal(N.toFill([...ppl, P('zed', [], { history_at: 'x' })]).length, 10)
+})
+test('someone abroad stays on the list, apart from ordinary invitations', async () => {
+  const p = (await store.all('people', { organiser_id: org }))[1], area = async () => (await store.all('people', { id: p.id }))[0].area
+  await host({ action: 'history', id: p.id, evenings: p.attended, how: 'us', area: 'Abroad' }); assert.equal(await area(), 'Abroad')
+  await host({ action: 'history', id: p.id, evenings: p.attended, how: 'us' }); assert.equal(await area(), 'Abroad', 'left alone when not said')
+  await host({ action: 'history', id: p.id, evenings: p.attended, how: 'us', area: 'Mars' }); assert.equal(await area(), 'Abroad')
+  await host({ action: 'history', id: p.id, evenings: p.attended, how: 'us', area: '' }); assert.equal(await area(), '')
+  const j = await build({ entryPoints: ['src/people/lib.js'], bundle: true, format: 'esm', write: false, define: { 'import.meta.env': '{}', window: '{"location":{"pathname":"/host"}}' } }), L = await import('data:text/javascript;base64,' + Buffer.from(j.outputFiles[0].text).toString('base64'))
+  const A = (id, date, area) => ({ id, name: id, status: 'attended', attended: [{ label: 'X' + date, date }], area }), ppl = [A('here', '2022-06-25', 'Island'), A('away', '2022-06-25', 'Abroad'), A('now', '2026-12-29', '')]
+  const ids = (k, inv) => L.groups(ppl, inv).find(g => g.key === k)?.people.map(p => p.id)
+  assert.deepEqual(ids('attended'), ['here', 'away', 'now']); assert.deepEqual(ids('quiet'), ['here']); assert.deepEqual(ids('missed'), ['here']); assert.deepEqual(ids('abroad'), ['away'])
+  assert.deepEqual(ids('attended', true), ['here', 'now']); assert.deepEqual(ids('all', true), ['here', 'now']); assert.deepEqual(ids('abroad', true), ['away'])
+  assert.deepEqual(N.drifting(ppl, '2027-01-02').map(p => p.id), ['here'])
 })
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }
