@@ -37,7 +37,7 @@ export const T = {
     { id: 'm1', title: 'Are you still interested?', body: "Hi {first name}, it's Sam from Nice2Meetya! You asked about joining us a while back and I haven't forgotten. Our next evening is on Easter Sunday, 28 March; are you still interested? If you are, let me know a good time and I'll give you a quick call.", updated_at: '2026-12-31T10:00:00Z' },
     { id: 'm2', title: 'The 2027 dates', body: "Hi {first name}, happy new year!\n\nNice2Meetya! holds on 28 March, 26 June, 1 October and 28 December this year. Please put them in your calendar now; seats for March open on 22 February and you'll hear before anyone else.\n\nSam", updated_at: '2026-12-31T09:00:00Z' },
   ],
-  sends: [], organisers: [{ id: ORG, name: 'Nice2Meetya!' }], answers: [], promises: [], seats: [], wishes: [], bonds: [], coffees: [], coffee_people: [], posts: [],
+  sends: [], organisers: [{ id: ORG, name: 'Nice2Meetya!' }], answers: [], promises: [], seats: [], wishes: [], bonds: [], coffees: [], coffee_people: [], posts: [], crew: [], crew_log: [],
   plans: [{ id: 'k1', organiser_id: ORG, key: '', date: '2027-02-27', title: 'Visit the island venue for June', done: false }],
   headings: [],
   topics: [{ id: 't1', organiser_id: ORG, person_id: 'p03', booking_id: null, heading_id: null, words: 'Starting again when everyone thinks you are settled', created_at: '1' }],
@@ -55,6 +55,7 @@ const DEFAULTS = {
   passes: () => ({ invited_by: null, line: '', answer: '', later_id: null, sent_at: null }),
   bookings: () => ({ share: '', topic: '', ask: '', prepared: false, moved_from: null, mission: null, arrived_at: null, later_topic: '', main: '', diet: '', ask_read: false }),
   promises: () => ({ progress: null }), coffees: () => ({ date: null, at_time: '', place: '' }), coffee_people: () => ({ answer: '' }), posts: () => ({ posted_at: null, replies: null }),
+  crew: () => ({ token: 'practice-crew-' + ++n }), crew_log: () => ({ here_at: null, done: [] }),
   headings: () => ({ votes: null, created_at: String(++n) }), topics: () => ({ person_id: null, booking_id: null, heading_id: null, created_at: String(++n) }), editions: () => ({ stage: '', table_topics: [], kit: {}, item_no: 0, reveal: false, asking: null, run: STYLES.theme.run, notice: '', links: {}, timer_ends_at: null, stage_at: null, screen_key: 'practice-' + ++n }), payments: () => ({ paid_at: null }),
 }
 const fits = w => r => Object.entries(w).every(([k, v]) => r[k] === v)

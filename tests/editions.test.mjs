@@ -10,7 +10,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table hosts(email text primary key, name text not null, created_at timestamptz default now()); insert into hosts values ('sam@x','Sam');`)
 await db.exec(mig('20261104000000_edition_registration.sql'))
 await db.exec(`insert into alumni(name,phone) values ('Bayo Martins','2348010000001'),('Kemi Lawal','2348010000002')`)
-for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql', '20270106_practice.sql', '20270106_practice.sql']) await db.exec(mig(f))
+for (const f of ['20270101_people_and_messages.sql', '20270102_editions_and_bookings.sql', '20270102_editions_and_bookings.sql', '20270103_evening_and_year.sql', '20270103_evening_and_year.sql', '20270104_stories.sql', '20270104_stories.sql', '20270105_short_links.sql', '20270105_short_links.sql', '20270106_practice.sql', '20270106_practice.sql', '20270107_news_posts.sql', '20270108_crew.sql', '20270108_crew.sql']) await db.exec(mig(f))
 
 const fix = r => { for (const k in r) if (r[k] instanceof Date) r[k] = k === 'date' || k.startsWith('opens_') ? r[k].toISOString().slice(0, 10) : r[k].toISOString(); return r }
 const cond = (w, n = 0) => Object.keys(w).map((k, i) => `"${k}"=$${i + 1 + n}`).join(' and ') || 'true'
@@ -277,7 +277,7 @@ const space = async email => { const id = (await store.add('organisers', { name:
 test('a practice evening runs from the doors to the after page by itself', async () => {
   env.today = '2027-04-05'; const real = JSON.stringify([(await store.all('people', { organiser_id: org })).length, (await store.all('editions', { organiser_id: org })).length, (await store.all('bookings', { organiser_id: org })).length])
   const id = await space('a@x'), h = b => C.hostAction(store, id, b, env), view = await X.practiceView(store, id, env), ed = view.edition_id, run = async (action, x = {}) => h({ action, edition_id: ed, ...x }), wait = async n => { for (let i = 0; i < n; i++) await X.stir(store, id, env) }
-  assert.deepEqual(view.you.map(y => y.name), ['Bayo Martins', 'Kemi Lawal', 'Tolu Bankole'])
+  assert.deepEqual(view.you.map(y => y.name), ['Bayo Martins', 'Kemi Lawal', 'Tolu Bankole', 'Dele Akin'])
   await wait(3); assert.equal((await store.all('bookings', { edition_id: ed })).filter(b => b.arrived_at).length, 0, 'nobody comes before the doors open')
   await run('stage', { stage: 'doors' }); await wait(12)
   const here = async () => (await store.all('bookings', { edition_id: ed })).filter(b => b.arrived_at).length
@@ -298,6 +298,35 @@ test('practice payments are pretend, and a real one is refused before Paystack',
   const real = await who('Ngozi Test'); await no(() => X.pretendPay(store, { token: real.token, edition_id: easter.id, amount_kobo: 1e6 }, env), /one of ours/); await no(() => X.pretendPay(store, { token: tolu.token, edition_id: easter.id, amount_kobo: 1e6 }, env), /one of ours/)
   assert.match((await store.add('people', { organiser_id: id, name: 'Added Later', phone: '2347000000999' })).token, /^practice-added-/)
   env.today = '2027-04-08'; await X.practiceView(store, id, env); assert.ok((await store.all('editions', { organiser_id: id })).some(e => e.date === '2027-04-08'), 'the evening is still tonight on another day')
+})
+
+/* ─────────── The crew ─────────── */
+const kOut = await build({ entryPoints: ['supabase/functions/_shared/crew_core.ts'], bundle: true, format: 'esm', write: false })
+const K = await import('data:text/javascript;base64,' + Buffer.from(kOut.outputFiles[0].text).toString('base64'))
+test('the crew: three at most, each with a page that shows their jobs and nothing about guests', async () => {
+  env.today = '2027-05-02'; const id = await space('c@x'), h = b => C.hostAction(store, id, b, env), ed = (await X.practiceView(store, id, env)).edition_id, crew = async () => (await h({ action: 'overview' })).crew
+  let c = await crew(); assert.equal(c.length, 2); const dele = c.find(x => x.name === 'Dele Akin'), ronke = c.find(x => x.name === 'Ronke Ade')
+  await no(() => h({ action: 'crew_save', name: 'Ada', phone: '123', job: 'games' }), /phone number/); await no(() => h({ action: 'crew_save', name: 'Ada', phone: '08012345678', job: 'boss' }), /what they will do/)
+  await h({ action: 'crew_save', name: 'Ada Obi', phone: '08012345678', job: 'games' }); await no(() => h({ action: 'crew_save', name: 'Four', phone: '08012345679', job: 'games' }), /already have 3/); await no(() => h({ action: 'crew_save', id: dele.id, name: 'Dele', phone: '08012345678', job: 'games' }), /already on your crew/)
+  const ada = (await crew()).find(x => x.name === 'Ada Obi'); assert.match(ada.token, /^practice-ada-[a-z0-9]{10,}$/)
+  const see = (a = 'load', x = {}) => K.crewAction(store, { token: dele.token, action: a, ...x }, env); let v = await see()
+  assert.equal(v.title, 'Before the doors open'); assert.equal(v.here, false); assert.equal(v.then.title, 'Arrivals and games')
+  v = await see('here'); assert.equal(v.here, true); v = await see('tick', { key: v.tasks[0].key, done: true }); assert.equal(v.tasks[0].done, true); v = await see('tick', { key: 'photos:doors:0', done: true }); assert.equal((await store.all('crew_log', { crew_id: dele.id }))[0].done.length, 1, "only their own jobs")
+  await h({ action: 'stage', edition_id: ed, stage: 'doors' }); for (let i = 0; i < 30; i++) await X.stir(store, id, env)
+  v = await see(); assert.equal(v.title, 'Arrivals and games'); assert.ok(v.room.in > 0); assert.equal(v.dinner, '')
+  const names = (await store.all('people', { organiser_id: id })).map(p => p.name); for (const n of names) assert.ok(!JSON.stringify(v).includes(n), 'no guest is named'); assert.ok(!/2347|token|kobo/.test(JSON.stringify(v)))
+  let o = await h({ action: 'overview' }); assert.ok(o.crew_log.find(l => l.crew_id === ronke.id).here_at); assert.equal(o.crew_log.find(l => l.crew_id === ronke.id).done.length, 2)
+  await h({ action: 'crew_tick', edition_id: ed, key: 'host:doors:0', done: true }); await h({ action: 'crew_tick', edition_id: ed, key: 'nonsense', done: true }); o = await h({ action: 'crew_here', edition_id: ed, crew_id: ada.id, here: true }); assert.deepEqual(o.editions.find(e => e.id === ed).host_done, ['host:doors:0']); assert.ok(o.crew_log.find(l => l.crew_id === ada.id).here_at)
+  await h({ action: 'draw', edition_id: ed, round: 1 }); v = await see(); assert.match(v.dinner, /\d:\d\d/)
+  env.today = '2027-05-03'; assert.equal((await see()).title, 'First tables', 'past midnight it is still tonight'); await h({ action: 'end', edition_id: ed }); assert.equal((await see()).over, true)
+  env.today = '2027-05-05'; v = await see(); assert.equal(v.title, undefined); assert.equal(v.next.date, '2027-06-06')
+  await no(() => K.crewAction(store, { token: 'practice-you-nobody' }, env), /one of ours/); await no(() => host({ action: 'crew_here', edition_id: easter.id, crew_id: dele.id, here: true }), /no longer on your crew/); await host({ action: 'crew_drop', id: dele.id }); assert.equal((await crew()).length, 3, "another host can't touch them")
+  await h({ action: 'crew_drop', id: dele.id }); await no(() => see(), /one of ours/)
+})
+test('the crew names every job for every part, in the host\'s view too', async () => {
+  const j = await build({ entryPoints: ['supabase/functions/_shared/jobs.ts'], bundle: true, format: 'esm', write: false }), J = await import('data:text/javascript;base64,' + Buffer.from(j.outputFiles[0].text).toString('base64'))
+  for (const st of ['', 'doors', 'word', 'moments', 'tables', 'topics', 'pairs', 'dinner', 'stories', 'fishbowl', 'toast', 'promise', 'closing', 'done']) assert.ok(J.tasksFor('host', st).length, st)
+  assert.equal(J.tasksFor('arrivals+games', 'doors').length, 5)
 })
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }

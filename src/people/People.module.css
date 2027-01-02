@@ -63,7 +63,7 @@ textarea.input { resize: vertical; }
 .right { font-size: 14px; color: #a8a8a8; text-align: right; }
 .open { background: #121212; border-radius: 0 0 10px 10px; padding: 16px 14px 6px; }
 .pick { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #1f1f1f; padding: 14px 0; font-size: 17px; cursor: pointer; }
-.pick input { width: 22px; height: 22px; accent-color: var(--gold); flex-shrink: 0; }
+.pick input { width: 22px; height: 22px; accent-color: var(--gold); color-scheme: dark; flex-shrink: 0; }
 .sec { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 24px; letter-spacing: .04em; margin: 26px 0 12px; }
 .menu { appearance: none; background: none; color: var(--gold); border: 1px solid #5a4c25; border-radius: 24px; font-family: 'DM Sans', sans-serif; font-size: 16px; min-height: 46px; padding: 0 20px; text-align: center; text-align-last: center; cursor: pointer; }
 .menu option { background: #151515; color: #fff; }

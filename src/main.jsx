@@ -13,6 +13,7 @@ import { REHEARSAL } from './lib/backend.js'
 
 // Each visitor downloads only the page they opened
 const RegApp = lazy(() => import('./reg/RegApp.jsx')), HostReg = lazy(() => import('./reg/HostReg.jsx')), HostApp = lazy(() => import('./host/HostApp.jsx')), Rehearsal = lazy(() => import('./host/Rehearsal.jsx'))
+const CrewApp = lazy(() => import('./crew/CrewApp.jsx'))
 const MeApp = lazy(() => import('./me/MeApp.jsx')), JoinApp = lazy(() => import('./join/JoinApp.jsx'))
 const RoomScreen = lazy(() => import('./screen/RoomScreen.jsx')), Fishbowl = lazy(() => import('./screen/Fishbowl.jsx'))
 
@@ -21,6 +22,7 @@ const Root = path.startsWith('/ix') ? RegApp
            : path.startsWith('/join') ? JoinApp
            : path.startsWith('/fishbowl') ? Fishbowl
            : path.startsWith('/me/') ? MeApp
+           : path.startsWith('/crew/') ? CrewApp
            : path.startsWith('/room/') ? RoomScreen
            : path.startsWith('/host/ix') ? HostReg
            : path.startsWith('/practice') ? Rehearsal

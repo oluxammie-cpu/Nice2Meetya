@@ -11,10 +11,10 @@ import s from './Rehearsal.module.css'
 const PLAY = ['a member, coming tonight', 'new, coming tonight', "invited, hasn't reserved yet"]
 
 function Join({ you, done }) {
-  const [i, setI] = useState(0), [svg, setSvg] = useState(''), link = `${window.location.origin}/me/${you[i].token}`
+  const [i, setI] = useState(0), [svg, setSvg] = useState(''), link = `${window.location.origin}/${you[i].crew ? 'crew' : 'me'}/${you[i].token}`
   useEffect(() => { QRCode.toString(link, { type: 'svg', margin: 1, color: { dark: '#1a1710', light: '#FFFFFF' } }).then(setSvg).catch(() => {}) }, [link])
   return <div className={s.join}>
-    <label><span>Who will you be?</span><select value={i} onChange={e => setI(Number(e.target.value))}>{you.map((x, n) => <option key={x.token} value={n}>{x.name}, {PLAY[n]}</option>)}</select></label>
+    <label><span>Who will you be?</span><select value={i} onChange={e => setI(Number(e.target.value))}>{you.map((x, n) => <option key={x.token} value={n}>{x.name}, {x.crew ? 'on your crew' : PLAY[n]}</option>)}</select></label>
     <div className={s.qr} role="img" aria-label="Code to scan with a phone" dangerouslySetInnerHTML={{ __html: svg }} />
     <p>Scan this with another phone, or <a href={link} target="_blank" rel="noreferrer">open the page here</a>.</p>
     <button onClick={done}>Close</button>

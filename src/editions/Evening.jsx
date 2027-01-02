@@ -8,6 +8,7 @@ import { myName } from '../host/session.js'
 import { PRACTICE } from '../lib/backend.js'
 import { PARTS } from '../../supabase/functions/_shared/parts.ts'
 import { Prepare, Part } from './Prepare.jsx'
+import { Duties } from '../crew/CrewHost.jsx'
 import s from '../people/People.module.css'
 
 const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
@@ -39,13 +40,14 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
     const prepare = <Prepare ed={ed} act={act} said={booked.filter(b => b.topic).map(b => [person(b.person_id).name, b.topic])} last={[...data.editions].reverse().find(e => e.id !== ed.id && Object.keys(e.links || {}).length)?.links || {}} />
     const doors = <>
       <h3 className={s.sec}>{today ? 'Today' : 'On the day'}</h3>
+      {today && <Duties ed={ed} data={data} act={act} />}
       {screen}
       <Sure className={s.main} disabled={!booked.length} ask="Open the doors? Guests' pages will change to the evening." yes="Open the doors" onYes={() => act('stage', { stage: 'doors' })}>Open the doors</Sure>
       {!booked.length && <p className={s.empty}>No one has reserved yet.</p>}
     </>
     return today ? <>{doors}<h3 className={s.sec}>What you prepared</h3>{prepare}</> : <>{prepare}{doors}</>
   }
-  if (ed.stage === 'done') return <><p className={s.count}><span className={s.big}>{here.length}</span> came</p><p className={s.note}>That's a wrap. Everyone who came is now a member, and can see the people they sat with.</p>{done && <button className={s.main} onClick={done}>Thank them</button>}</>
+  if (ed.stage === 'done') return <><p className={s.count}><span className={s.big}>{here.length}</span> came</p><p className={s.note}>That's a wrap. Everyone who came is now a member, and can see the people they sat with.</p><Duties ed={ed} data={data} act={act} />{done && <button className={s.main} onClick={done}>Thank them</button>}</>
 
   // One button moves the evening on. It skips anything that was never filled in.
   const seated = n => data.seats.some(x => x.edition_id === ed.id && x.round === n)
@@ -76,6 +78,7 @@ export function Evening({ ed, data, people, run, openScreen, done }) {
     <p className={ran > mins && known ? s.late : s.lead} style={{ textAlign: 'left', marginTop: -6 }}>{known ? `${some(ran, 'minute')} in; plan for ${mins}` : `Plan for ${mins} minutes`}</p>
     {round && ed.run.includes('dinner') && ed.run.indexOf('dinner') > at && <p className={s.ok}>Tell the kitchen: dinner {known ? `at about ${new Date(Math.max(now, Date.parse(ed.stage_at) + mins * 60000) + until * 60000).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' })}` : `in about ${mins + until} minutes`}.</p>}
     {kit.notes[ed.stage] && <p className={s.bubble}>{kit.notes[ed.stage]}</p>}
+    <Duties ed={ed} data={data} act={act} />
 
     {ed.stage === 'doors' && <><p className={s.count}><span className={s.big}>{here.length}</span> of {booked.length} are in</p>{here.length >= 4 && here.length < booked.length && here.length >= booked.length * 0.7 && <p className={s.ok}>Enough people are in to start.</p>}{live.stories && <p className={s.lead}>{some(live.stories.length, 'story', 'stories')} sent in</p>}</>}
     {ed.stage === 'word' && <><h2 className={s.h}>{kit.word}</h2><Words /></>}

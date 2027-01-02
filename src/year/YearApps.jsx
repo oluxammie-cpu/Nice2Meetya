@@ -9,6 +9,7 @@ import { editions as call } from '../editions/hostApi.js'
 import { useSignedIn, recall, keep } from '../host/session.js'
 import { calendar } from '../../supabase/functions/_shared/calendar.ts'
 import { addDays, longDate, dayMonth, lagosToday } from '../../supabase/functions/_shared/terms.ts'
+import { CrewList } from '../crew/CrewHost.jsx'
 import { THEMES, kitFor } from '../library/themes.js'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
@@ -119,6 +120,8 @@ function AfterRoom({ data, people, run, today }) {
   </>
 }
 export const AfterRoomApp = ({ nav, today = lagosToday() }) => <Shell at="afterroom" nav={nav}>{p => <AfterRoom {...p} today={today} />}</Shell>
+
+export const CrewPage = ({ nav }) => <Shell at="crew" nav={nav}>{p => <CrewList {...p} />}</Shell>
 
 /* ─────────── Themes ─────────── */
 const Votes = ({ g, run }) => { const [v, setV] = useState(g.votes || ''); return <Field label={g.name}><input className={s.input} inputMode="numeric" placeholder="Votes" value={v} onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={() => Number(v || 0) !== g.votes && run('votes', { id: g.id, votes: v || 0 })} /></Field> }

@@ -3,6 +3,7 @@ import { Oops, text, one, type Row, type Store, type Env } from './core.ts'
 import { addDays } from './terms.ts'
 import { STYLES } from './parts.ts'
 import { askedNow, eveningGuest } from './evening_core.ts'
+import { tasksFor } from './jobs.ts'
 import { LOYALTY, kitOf } from '../../../src/library/kit.js'
 
 const YOU = 'practice-you-', GUEST = 'practice-guest-', LATE = GUEST + 'late-', OUT = GUEST + 'out-'
@@ -28,6 +29,8 @@ const ROOM: [string, string, boolean, string, string, string][] = [
 const LIST: [string, string][] = [['Ifeoma Obi', 'Lawyer'], ['Chidi Eze', 'Product designer'], ['Hassan Bello', ''], ['Bisi Adeyemi', 'Runs a travel agency'], ['Emeka Okoro', 'Accountant']]
 
 type Put = (table: string, rows: Row[]) => Promise<unknown>
+// One of the crew is played by a real person, the other looks after themselves
+const crewOf = (org: string, env: Env) => [['Dele Akin', 'arrivals', YOU], ['Ronke Ade', 'photos', GUEST]].map(([name, job, t], i) => ({ organiser_id: org, name, job, phone: '23470000009' + String(i + 1).padStart(2, '0'), token: t + 'crew-' + env.code(12) }))
 
 /** Fills an empty practice space: an evening tonight, one five weeks away, and people at every stage. */
 export async function fillPractice(put: Put, org: string, env: Env) {
@@ -66,7 +69,7 @@ export async function fillPractice(put: Put, org: string, env: Env) {
     edition(tonight, env.today, { theme: LOYALTY.word, about: LOYALTY.about, table_topics: TOPICS, kit: { ...kitOf(LOYALTY), notes: { doors: 'Playlist on, low. Introduce first-timers to someone who has been before.', dinner: 'Thank everyone for coming, then let them eat before you read the asks.' } } }),
     edition(next, day(35), {}), edition(later, day(126), { status: 'planned', venue: '', mains: [], opens_members: null, opens_waitlist: null }),
   ])
-  await put('passes', passes); await put('bookings', bookings); await put('payments', payments)
+  await put('passes', passes); await put('bookings', bookings); await put('payments', payments); await put('crew', crewOf(org, env))
 }
 
 /** What the practice strip needs: tonight's evening, and who you can play on a phone. */
@@ -75,7 +78,9 @@ export async function practiceView(s: Store, org: string, env: Env) {
   // Picked up again on another day, the evening is still tonight
   if (tonight && tonight.stage !== 'done' && tonight.date < env.today) await s.set('editions', { id: tonight.id }, { date: env.today })
   const you = (await s.all('people', { organiser_id: org })).filter(p => p.token.startsWith(YOU)).sort((a, b) => a.phone.localeCompare(b.phone))
-  return { edition_id: tonight?.id || '', you: you.map(p => ({ name: p.name, token: p.token })) }
+  let crew = await s.all('crew', { organiser_id: org })
+  if (!crew.length) { for (const c of crewOf(org, env)) await s.add('crew', c); crew = await s.all('crew', { organiser_id: org }) } // spaces opened before there was a crew
+  return { edition_id: tonight?.id || '', you: [...you, ...crew.filter(c => c.token.startsWith(YOU)).map(c => ({ ...c, crew: true }))].map(p => ({ name: p.name, token: p.token, crew: !!p.crew })) }
 }
 
 const WORDS = ['family', 'mother', 'God', 'family', 'myself', 'wife', 'friends', 'team', 'family', 'nobody', 'brother', 'friends']
@@ -90,6 +95,11 @@ export async function stir(s: Store, org: string, env: Env) {
   const [bookings, people] = await Promise.all([s.all('bookings', { edition_id: ed.id, status: 'reserved' }), s.all('people', { organiser_id: org })])
   const who = new Map(people.map(p => [p.id, p])), guests = bookings.map(b => ({ b, p: who.get(b.person_id)! })).filter(x => x.p?.token.startsWith(GUEST))
   const act = (p: Row, a: Row) => eveningGuest(s, p, a, env).catch(e => { if (!(e instanceof Oops)) throw e })
+
+  for (const c of await s.all('crew', { organiser_id: org })) if (c.token.startsWith(GUEST)) {
+    const log = (await one(s, 'crew_log', { edition_id: ed.id, crew_id: c.id })) || await s.add('crew_log', { organiser_id: org, edition_id: ed.id, crew_id: c.id }), done: string[] = log.done || [], next = tasksFor(c.job, ed.stage).find(t => !done.includes(t.key))
+    if (!log.here_at || (next && Math.random() < 0.3)) await s.set('crew_log', { id: log.id }, log.here_at ? { done: [...done, next!.key] } : { here_at: env.now })
+  }
 
   const late = ed.stage !== 'doors', away = guests.filter(x => !x.b.arrived_at && !x.p.token.startsWith(OUT) && (late || !x.p.token.startsWith(LATE)))
   for (const x of some(away, late ? 1 : 2)) await act(x.p, { action: 'here' })

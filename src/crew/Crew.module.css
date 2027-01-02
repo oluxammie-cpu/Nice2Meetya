@@ -1,0 +1,9 @@
+.who { color: #a8a8a8; font-size: 16px; margin: -12px 0 18px; }
+.list { list-style: none; padding: 0; margin: 0 0 30px; border-top: 1px solid #242424; }
+.list li { border-bottom: 1px solid #242424; }
+.list label { display: flex; align-items: center; gap: 16px; font-size: 19px; line-height: 1.4; padding: 18px 0; cursor: pointer; }
+.list input { width: 26px; height: 26px; accent-color: var(--gold); color-scheme: dark; flex-shrink: 0; }
+.done { color: #8f8f8f; text-decoration: line-through; }
+.next { margin-bottom: 26px; }
+.next h2 { color: var(--gold); font-size: 16px; font-weight: 400; margin-bottom: 8px; }
+.next p { color: #b5b5b5; font-size: 16px; line-height: 1.5; margin-bottom: 6px; }

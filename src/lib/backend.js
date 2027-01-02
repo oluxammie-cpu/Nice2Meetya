@@ -4,7 +4,7 @@ export const PRACTICE = import.meta.env.VITE_REG_MOCK === '1' || !url
 
 // Practice on the real site: a host's own space with made-up guests, at /practice. No money moves and no message leaves.
 const path = window.location.pathname
-export const REHEARSAL = !PRACTICE && (/^\/practice(\/|$)/.test(path) || /^\/(me|room)\/practice-/.test(path))
+export const REHEARSAL = !PRACTICE && (/^\/practice(\/|$)/.test(path) || /^\/(me|room|crew)\/practice-/.test(path))
 export const PRETEND = PRACTICE || REHEARSAL
 export const HOST = REHEARSAL ? '/practice' : '/host'
 

@@ -39,10 +39,11 @@ export function SendQueue({ people, words, sent, done }) {
   </>
 }
 
-const PLACES = [['calendar', 'Calendar'], ['people', 'People'], ['themes', 'Themes'], ['editions', 'Editions'], ['afterroom', 'After-room']] // the order the work happens in
+const PLACES = [['calendar', 'Calendar'], ['people', 'People'], ['themes', 'Themes'], ['editions', 'Editions'], ['crew', 'Crew'], ['afterroom', 'After-room']] // the order the work happens in
 export const goTo = (nav, place, id = '', tab = '') => (nav ? nav(place, id, tab) : window.location.assign(place ? `${HOST}/${place}${id ? `?open=${id}&tab=${tab}` : ''}` : HOST))
+const inView = a => { if (a) a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - 120 } // the strip slides so the page you're on is never half hidden
 export const HostNav = ({ at, nav }) => <header className={s.strip}>
   {!PRETEND && <a className={s.practise} href="/practice">Practice</a>}
   <a className={s.house} href={HOST} onClick={nav && (e => { e.preventDefault(); nav('calendar') })}>NICE2<span>MEETYA!</span></a>
-  <nav aria-label="Host pages">{PLACES.map(([k, label]) => <a key={k} href={`${HOST}/${k}`} className={k === at ? s.at : ''} aria-current={k === at ? 'page' : undefined} onClick={nav && (e => { e.preventDefault(); nav(k) })}>{label}</a>)}</nav>
+  <nav aria-label="Host pages">{PLACES.map(([k, label]) => <a key={k} href={`${HOST}/${k}`} className={k === at ? s.at : ''} aria-current={k === at ? 'page' : undefined} ref={k === at ? inView : undefined} onClick={nav && (e => { e.preventDefault(); nav(k) })}>{label}</a>)}</nav>
 </header>

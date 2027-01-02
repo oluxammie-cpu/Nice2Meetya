@@ -1,6 +1,7 @@
 // Everything editions and bookings do, kept apart from where the data lives.
 // The server gives it the real database and Paystack; the practice copy gives it memory and pretend payments.
 import { addDays, daysBetween, deadlines, leastNow, standing, cardFee, longDate } from './terms.ts'
+import { crewHost } from './crew_core.ts'
 import { eveningHost, eveningGuest, tonightFor, extrasFor, cleanKit, cleanRun, screenView, liveTally } from './evening_core.ts'
 import { yearHost, yearGuest, noteTopic } from './year_core.ts'
 import { Oops, text, one, isDate, type Row, type Store, type Env } from './core.ts'
@@ -21,8 +22,8 @@ async function seatsTaken(s: Store, ed: Row, env: Env, except = '') {
 /* ─────────── The host ─────────── */
 export async function hostOverview(s: Store, org: string) {
   const w = { organiser_id: org }
-  const [editions, passes, bookings, payments, seats, wishes, bonds, coffees, cups, plans, posts, topics, headings] = await Promise.all(
-    ['editions', 'passes', 'bookings', 'payments', 'seats', 'wishes', 'bonds', 'coffees', 'coffee_people', 'plans', 'posts', 'topics', 'headings'].map(t => s.all(t, w)))
+  const [editions, passes, bookings, payments, seats, wishes, bonds, coffees, cups, plans, posts, topics, headings, crew, crew_log] = await Promise.all(
+    ['editions', 'passes', 'bookings', 'payments', 'seats', 'wishes', 'bonds', 'coffees', 'coffee_people', 'plans', 'posts', 'topics', 'headings', 'crew', 'crew_log'].map(t => s.all(t, w)))
   // Who someone would have liked more time with, and who they kept in touch with, is theirs. The host gets totals only.
   const answered: Row = {}, kept: Row = {}
   for (const x of wishes) (answered[x.edition_id] ||= new Set()).add(x.person_id)
@@ -31,7 +32,7 @@ export async function hostOverview(s: Store, org: string) {
   const on = editions.filter(e => e.stage && e.stage !== 'done').sort((a, b) => b.date.localeCompare(a.date))[0]
   return {
     editions, passes, live: on ? { edition_id: on.id, ...(await liveTally(s, on)) } : null, bookings: bookings.map(b => ({ ...b, paid: paidOn(payments, b.id) })), seats, kept,
-    answered: Object.fromEntries(Object.entries(answered).map(([k, v]) => [k, (v as Set<string>).size])), coffees, cups, plans, posts, topics, headings,
+    answered: Object.fromEntries(Object.entries(answered).map(([k, v]) => [k, (v as Set<string>).size])), coffees, cups, plans, posts, topics, headings, crew, crew_log,
   }
 }
 
@@ -402,7 +403,7 @@ export async function hostAction(s: Store, org: string, b: Row, env: Env) {
     case 'mark_sent': await markSent(s, org, b.pass_id, env.now); break
     case 'release': await release(s, org, b.booking_id); break
     case 'move': await hostMove(s, org, b.booking_id, b.edition_id, env); break
-    default: if (!(await eveningHost(s, org, b, env)) && !(await yearHost(s, org, b, env))) throw new Oops('Unknown action')
+    default: if (!(await eveningHost(s, org, b, env)) && !(await yearHost(s, org, b, env)) && !(await crewHost(s, org, b, env))) throw new Oops('Unknown action')
   }
   return { ...(await hostOverview(s, org)), ...extra }
 }
