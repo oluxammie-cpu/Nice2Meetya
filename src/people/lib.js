@@ -33,6 +33,7 @@ export function groups(list, inviting = false) {
     ['invited', 'Invited', p => p.status === 'invited'],
     ['attended', 'Attended', p => p.status === 'attended'],
   ]
+  const before = [...new Map(list.flatMap(p => p.attended || []).map(a => [String(a.date), a])).values()].filter(a => a.date !== last?.date).sort((a, b) => String(b.date).localeCompare(String(a.date)))
   if (last) g.push(
     ['came', `Came to ${last.label}`, p => cameTo(p, last)],
     ['missed', `Attended before, missed ${last.label}`, p => p.status === 'attended' && !abroad(p) && !cameTo(p, last)],
@@ -45,6 +46,7 @@ export function groups(list, inviting = false) {
     ['unknown', 'No evening on record yet', p => came(p) && !times(p)],
     ['abroad', 'Living abroad', abroad],
     ['stories', 'Work to summarise', p => !!p.story && p.work === p.story && p.story.length > 40],
+    ...before.map(a => [`came-${a.date}`, `Came to ${a.label}, ${monthYear(a.date)}`, p => (p.attended || []).some(x => x.date === a.date)]),
   ].filter(x => list.some(x[2])) // these show only when there is someone in them
   return [...g, ...more].map(([key, label, test]) => ({ key, label, people: list.filter(p => test(p) && (!inviting || key === 'abroad' || !abroad(p))) }))
 }

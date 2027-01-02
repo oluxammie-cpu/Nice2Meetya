@@ -9,6 +9,7 @@ import { useSignedIn, recall, keep, myName } from '../host/session.js'
 import { THEMES, kitFor } from '../library/themes.js'
 import { Part } from './Prepare.jsx'
 import { Evening, After } from './Evening.jsx'
+import { NewPast, PastEvening, pastEvenings, over, yearDate } from './Past.jsx'
 import { deadlines, halfOf, standing, longDate, dayMonth, naira, lagosToday, nameOf } from '../../supabase/functions/_shared/terms.ts'
 import h from '../reg/Host.module.css'
 import s from '../people/People.module.css'
@@ -200,7 +201,7 @@ function Tell({ ed, data, people, done }) {
 /* ─────────── Shell ─────────── */
 export default function EditionsApp({ nav, openScreen, today = lagosToday(), start = ['', 'bookings'] }) {
   const { authed, checking } = useSignedIn()
-  const [data, setData] = useState(() => recall('editions')), [people, setPeople] = useState(() => recall('people')?.people || null)
+  const [data, setData] = useState(() => recall('editions')), [more, setMore] = useState(() => recall('people')), people = more?.people || null, history = more?.history || []
   const [err, setErr] = useState(''), [said, setSaid] = useState('')
   const [id, setId] = useState(start[0]), [tab, setTab] = useState(start[1])
 
@@ -209,26 +210,42 @@ export default function EditionsApp({ nav, openScreen, today = lagosToday(), sta
     try { const r = await call(action, body); setData(keep('editions', r)); return r }
     catch (e) { setErr(e.message); window.scrollTo(0, 0); return null }
   }
-  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setPeople(keep('people', r).people)).catch(e => setErr(e.message)) } }, [authed])
+  async function runPeople(action, body) {
+    setErr('')
+    try { const r = await peopleCall(action, body); setMore(keep('people', r)); return r }
+    catch (e) { setErr(e.message); window.scrollTo(0, 0); return null }
+  }
+  const say = m => { setErr(''); setSaid(m); window.scrollTo(0, 0) }
+  useEffect(() => { if (authed) { run('overview'); peopleCall('overview').then(r => setMore(keep('people', r))).catch(e => setErr(e.message)) } }, [authed])
   const go = (to, t = 'bookings', message = '') => { setErr(''); setSaid(message); setId(to); setTab(t); window.scrollTo(0, 0) }
 
   if (checking) return null
   if (!authed) return <div className={h.page}><Login redirect="/host" /></div>
   const ed = id === 'new' ? BLANK : data?.editions.find(e => e.id === id)
+  const past = data && people ? pastEvenings(people, history, data.editions, today) : [], old = id.startsWith('past-') && past.find(e => e.date === id.slice(5)), openPast = (date, m) => go(`past-${date}`, 'who', m)
+  const coming = (data?.editions || []).filter(e => !over(e, today)).sort((a, b) => a.date.localeCompare(b.date))
   return <div className={h.page}><div className={h.col}>
     <HostNav at="editions" nav={nav} />
     {id && <button className={s.back} onClick={() => go('')}>← All editions</button>}
     {err && <p className={s.err} role="alert">{err}</p>}
     {said && <p className={s.ok} role="status">{said}</p>}
     {!data || !people ? !err && <p className={s.empty}>One moment</p>
+      : id === 'past-new' ? <NewPast today={today} call={runPeople} open={openPast} />
+      : old ? <PastEvening key={id} e={old} people={people} history={history} today={today} call={runPeople} nav={nav} open={openPast} close={m => go('', '', m)} say={say} />
       : !ed ? <>
-        <ul className={s.list}>{data.editions.map(e => {
+        <h3 className={s.sec} style={{ marginTop: 0 }}>Coming up</h3>
+        <ul className={s.list}>{coming.map(e => {
           const taken = data.bookings.filter(b => b.edition_id === e.id && b.status === 'reserved').length
           return <li key={e.id}><button className={s.row} onClick={() => go(e.id, ['draft', 'planned'].includes(e.status) ? 'details' : e.stage === 'done' ? 'after' : e.stage || e.date === today ? 'evening' : 'bookings')}>
             <span className={s.who}><span className={s.name}>{e.theme || longDate(e.date)}</span><span className={s.meta}>{e.theme ? longDate(e.date) : 'Theme not chosen yet'}</span></span>
             <span className={e.status === 'open' ? s.gold : s.meta}>{e.status === 'open' ? `${taken} of ${e.seats}` : LABEL[e.status]}</span></button></li>
         })}</ul>
         <button className={s.plain} style={{ marginTop: 12 }} onClick={() => go('new', 'details')}>Add an edition</button>
+        <h3 className={s.sec}>So far</h3>
+        <ul className={s.list}>{past.map(e => <li key={e.date}><button className={s.row} onClick={() => (e.ed ? go(e.ed.id, e.ed.stage === 'done' ? 'after' : 'details') : openPast(e.date))}>
+          <span className={s.who}><span className={s.name}>{e.label}</span><span className={s.meta}>{yearDate(e.date)}</span></span>
+          <span className={e.came ? s.gold : s.meta}>{e.came ? `${e.came} came` : 'Choose who came'}</span></button></li>)}</ul>
+        <button className={s.plain} style={{ marginTop: 12 }} onClick={() => go('past-new')}>Add an earlier evening</button>
       </> : tab === 'tell' ? <Tell ed={ed} data={data} people={people} done={() => go(id)} />
       : <>
         <h2 className={s.h}>{ed.theme || (ed.date ? longDate(ed.date) : 'New edition')}</h2>
@@ -237,7 +254,7 @@ export default function EditionsApp({ nav, openScreen, today = lagosToday(), sta
         {tab === 'bookings' && <Bookings ed={ed} data={data} people={people} run={run} today={today} />}
         {tab === 'invitations' && <Invitations key={ed.id + ed.date} ed={ed} data={data} people={people} run={run} />}
         {tab === 'evening' && <Evening key={ed.id} ed={ed} data={data} people={people} run={run} openScreen={openScreen} done={() => go(id, 'after')} />}
-        {tab === 'after' && <After key={ed.id} ed={ed} data={data} people={people} run={run} />}
+        {tab === 'after' && <><After key={ed.id} ed={ed} data={data} people={people} run={run} />{ed.stage === 'done' && <button className={s.plain} style={{ marginTop: 20 }} onClick={() => openPast(ed.date)}>Correct who came</button>}</>}
         {tab === 'details' && <Details key={ed.id} ed={ed} run={run} saved={r => (r.moved ? go(id, 'tell', `Saved. ${some(r.moved, 'person has', 'people have')} already booked, so let them know the new date.`) : id === 'new' ? go('', '', 'Added.') : go(id, 'details', 'Saved.'))} />}
       </>}
   </div></div>

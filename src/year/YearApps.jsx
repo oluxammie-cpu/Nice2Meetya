@@ -124,7 +124,7 @@ function AfterRoom({ data, people, run, today }) {
 }
 export const AfterRoomApp = ({ nav, today = lagosToday() }) => <Shell at="afterroom" nav={nav}>{p => <AfterRoom {...p} today={today} />}</Shell>
 
-export const NumbersPage = ({ nav }) => <Shell at="numbers" nav={nav}>{p => <Numbers {...p} />}</Shell>
+export const NumbersPage = ({ nav }) => <Shell at="numbers" nav={nav}>{p => <Numbers {...p} nav={nav} />}</Shell>
 export const CrewPage = ({ nav }) => <Shell at="crew" nav={nav}>{p => <CrewList {...p} />}</Shell>
 
 /* ─────────── Themes ─────────── */

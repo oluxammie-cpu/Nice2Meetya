@@ -3,6 +3,9 @@
 import { cors, json, fail, db, normPhone, firstName, validEmail, sendEmail } from '../_shared/common.ts'
 import { hostFrom } from '../_shared/host.ts'
 import { AREAS } from '../_shared/terms.ts'
+import { Oops } from '../_shared/core.ts'
+import { pastHost } from '../_shared/past_core.ts'
+import { store, env } from '../_shared/editions_server.ts'
 
 const SITE = 'https://maisondeslesnobles.com'
 const STATUS = ['waitlist', 'invited', 'attended']
@@ -38,21 +41,12 @@ Deno.serve(async req => {
     const me = await hostFrom(req)
     if (!me) return fail('Not authorised.', 401)
     const b = await req.json()
+    const result = await pastHost(store, me.org, b, env())
+    if (result) return await overview(me, { result })
 
     switch (b.action) {
       case 'overview':
         return await overview(me)
-
-      case 'add_people': {
-        const status = STATUS.includes(b.status) ? b.status : 'waitlist'
-        const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 2000).map((r: any) => ({ name: text(r.name, 120), phone: normPhone(r.phone) }))
-        const good = rows.filter((r: any) => r.name && r.phone)
-        const unique = [...new Map(good.map((r: any) => [r.phone, { ...r, status, organiser_id: me.org }])).values()]
-        // Someone already on the list keeps everything we know about them
-        const added = unique.length
-          ? must(await db.from('people').upsert(unique, { onConflict: 'organiser_id,phone', ignoreDuplicates: true }).select('id')) as any[] : []
-        return await overview(me, { result: { added: added.length, already: unique.length - added.length, skipped: rows.length - good.length } })
-      }
 
       case 'save_person': {
         const p = b.person || {}, phone = normPhone(p.phone), email = text(p.email, 200).toLowerCase()
@@ -67,20 +61,6 @@ Deno.serve(async req => {
         const { error } = await db.from('people').update(row).eq('id', p.id).eq('organiser_id', me.org)
         if (error?.code === '23505') return fail('Someone else on your list has that number.')
         if (error) throw error
-        return await overview(me)
-      }
-
-      // Who came to one past evening; the list given is the whole list, so unticking someone takes it off
-      case 'mark_came': {
-        const label = text(b.label, 60), date = String(b.date || ''), ids = new Set(Array.isArray(b.ids) ? b.ids : [])
-        if (!label || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return fail('Say which evening, and when it was.')
-        const all = must(await db.from('people').select('id, status, attended').eq('organiser_id', me.org)) as any[]
-        const same = (a: any) => a.label === label && a.date === date
-        const change = all.filter(p => ids.has(p.id) !== (p.attended || []).some(same))
-        for (let i = 0; i < change.length; i += 10) await Promise.all(change.slice(i, i + 10).map(async p => {
-          const rest = (p.attended || []).filter((a: any) => !same(a))
-          must(await db.from('people').update(ids.has(p.id) ? { status: 'attended', attended: [...rest, { label, date }] } : { attended: rest }).eq('id', p.id).eq('organiser_id', me.org))
-        }))
         return await overview(me)
       }
 
@@ -135,6 +115,7 @@ Deno.serve(async req => {
         return fail('Unknown action')
     }
   } catch (e) {
+    if (e instanceof Oops) return fail(e.message)
     console.error(e)
     return fail('Something went wrong. Try again.', 500)
   }

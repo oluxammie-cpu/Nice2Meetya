@@ -90,3 +90,5 @@ textarea.input { resize: vertical; }
 .order { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #1f1f1f; min-height: 54px; } .order > span { flex: 1; font-size: 17px; }
 .order button { background: none; border: none; color: var(--gold); font-size: 20px; width: 44px; height: 44px; cursor: pointer; } .order button:disabled { color: #4a4a4a; cursor: default; }
 .foot { display: flex; justify-content: space-between; margin-top: 44px; } .foot a, .foot button { background: none; border: none; color: #a8a8a8; font: inherit; font-size: 15px; text-decoration: none; padding: 12px 0; cursor: pointer; }
+/* Stays in reach at the foot of a long list */
+.stay { position: sticky; bottom: 0; background: linear-gradient(transparent, #0a0a0a 22px); padding: 26px 0 max(14px, env(safe-area-inset-bottom)); } .stay .main { margin-bottom: 0; }

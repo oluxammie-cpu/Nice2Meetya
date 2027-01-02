@@ -362,6 +362,32 @@ test('someone abroad stays on the list, apart from ordinary invitations', async 
   assert.deepEqual(ids('attended', true), ['here', 'now']); assert.deepEqual(ids('all', true), ['here', 'now']); assert.deepEqual(ids('abroad', true), ['away'])
   assert.deepEqual(N.drifting(ppl, '2027-01-02').map(p => p.id), ['here'])
 })
+test('evenings before the site: added, renamed, removed, and who came to each', async () => {
+  const j = await build({ entryPoints: ['supabase/functions/_shared/past_core.ts'], bundle: true, format: 'esm', write: false }), { pastHost } = await import('data:text/javascript;base64,' + Buffer.from(j.outputFiles[0].text).toString('base64'))
+  const env2 = { today: '2027-01-02', now: '2027-01-02T09:00:00Z', phone: C.normPhone }, go = (b, o = org) => pastHost(store, o, b, env2)
+  const hist = async () => (await store.all('organisers', { id: org }))[0].history.map(e => `${e.label} ${e.date}`), who = async id => (await store.all('people', { id }))[0], at = async id => (await who(id)).attended.map(a => a.label)
+  assert.equal(await go({ action: 'overview' }), null)
+  await go({ action: 'past_save', label: 'Second', date: '2022-10-02' }); await go({ action: 'past_save', label: 'First', date: '2022-06-25' }); assert.deepEqual(await hist(), ['First 2022-06-25', 'Second 2022-10-02'])
+  await no(() => go({ action: 'past_save', label: 'Again', date: '2022-06-25' }), /already have/); await no(() => go({ action: 'past_save', label: 'Soon', date: '2027-01-02' }), /hasn't passed/); await no(() => go({ action: 'past_save', label: '', date: '2022-01-01' }), /called/)
+  // one person, with everything known about them
+  const host1 = (await store.all('people', { organiser_id: org }))[0]
+  const r = await go({ action: 'add_people', rows: [{ name: 'Ladi Past', phone: '+44 7700 900123', email: 'Ladi@X.com' }], status: 'attended', evenings: [{ label: 'Second', date: '2022-10-02' }, { label: 'First', date: '2022-06-25' }], how: 'person', brought_by: host1.id, area: 'Abroad' })
+  let p = await who(r.ids[0]); assert.deepEqual([r.added, r.already, p.phone, p.email, p.status, p.area, p.brought_by, p.came_through], [1, 0, '447700900123', 'ladi@x.com', 'attended', 'Abroad', host1.id, host1.name]); assert.deepEqual(await at(p.id), ['First', 'Second']); assert.ok(p.history_at)
+  await no(() => go({ action: 'add_people', rows: [{ name: 'X', phone: '12' }] }), /phone number/); await no(() => go({ action: 'add_people', rows: [{ name: 'X', phone: '08011112222', email: 'no' }] }), /email/); await no(() => go({ action: 'add_people', rows: [{ name: 'X', phone: '08011112222' }], how: 'person', brought_by: 'x'.repeat(0) || '00000000-0000-0000-0000-000000000000' }), /who brought/)
+  // the same number again: nothing known is lost, only what's new goes in
+  const again = await go({ action: 'add_people', rows: [{ name: 'Other Name', phone: '447700900123' }], status: 'waitlist', evenings: [{ label: 'Third', date: '2023-04-08' }], how: 'us', area: 'Island' })
+  p = await who(p.id); assert.deepEqual([again.added, again.already, again.name, p.name, p.area, p.came_how, p.status], [0, 1, 'Ladi Past', 'Ladi Past', 'Abroad', 'person', 'attended']); assert.deepEqual(await at(p.id), ['First', 'Second', 'Third'])
+  const many = await go({ action: 'add_people', rows: [{ name: 'M One', phone: '08011110001' }, { name: 'M Two', phone: '08011110002' }, { name: 'M Two', phone: '0801 111 0002' }, { name: 'bad', phone: '1' }], status: 'invited' }); assert.deepEqual([many.added, many.already, many.skipped], [2, 0, 1]); assert.equal((await who(many.ids[0])).status, 'invited')
+  // ticking and unticking touches only the people sent
+  await go({ action: 'came', label: 'First', date: '2022-06-25', add: many.ids, drop: [p.id] }); assert.deepEqual(await at(p.id), ['Second', 'Third']); assert.equal((await who(many.ids[1])).status, 'attended')
+  await go({ action: 'came', label: 'First', date: '2022-06-25', add: many.ids, drop: [] }); assert.deepEqual(await at(many.ids[0]), ['First'])
+  await go({ action: 'came', label: 'Third', date: '2023-04-08', add: [many.ids[0]], drop: [] }); assert.ok((await hist()).includes('Third 2023-04-08')); await no(() => go({ action: 'came', label: 'Z', date: '2030-01-01', add: many.ids }), /which evening/)
+  // a new name or date follows everyone who came
+  await go({ action: 'past_save', was: '2022-06-25', label: 'Yellow', date: '2022-06-24' }); assert.deepEqual((await who(many.ids[1])).attended, [{ date: '2022-06-24', label: 'Yellow' }]); await no(() => go({ action: 'past_save', was: '2022-06-24', label: 'Yellow', date: '2022-10-02' }), /already have/)
+  await go({ action: 'past_drop', date: '2022-06-24' }); assert.deepEqual(await at(many.ids[0]), ['Third']); assert.deepEqual(await at(many.ids[1]), []); assert.ok(!(await hist()).some(x => x.startsWith('Yellow')))
+  const ed = (await store.all('editions', { organiser_id: org }))[0]; await no(() => go({ action: 'past_drop', date: ed.date }), /on the site/)
+  const other = await store.add('organisers', { name: 'Elsewhere' }); await go({ action: 'came', label: 'Third', date: '2023-04-08', add: [many.ids[1]], drop: [many.ids[0]] }, other.id); assert.deepEqual(await at(many.ids[0]), ['Third'], "another organiser can't touch these")
+})
 let failed = 0
 for (const [name, f] of T) try { await f(); console.log('ok   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 4).join('\n     ')) }
 process.exit(failed ? 1 : 0)

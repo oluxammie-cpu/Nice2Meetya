@@ -1,29 +1,18 @@
 import { T, ORG, store, phone as norm, getToday } from '../practice/db.js'
+import { pastHost } from '../../supabase/functions/_shared/past_core.ts'
 const wait = (v, ms = 150) => new Promise(r => setTimeout(() => r(structuredClone(v)), ms))
-const overview = (extra = {}) => wait({ me: { name: 'Sam' }, people: [...T.people].sort((a, b) => a.name.localeCompare(b.name)), messages: T.messages, sends: T.sends, ...extra })
+const overview = (extra = {}) => wait({ me: { name: 'Sam' }, history: T.organisers[0].history || [], host_ids: [], people: [...T.people].sort((a, b) => a.name.localeCompare(b.name)), messages: T.messages, sends: T.sends, ...extra })
 let n = 500
 
 export async function people(action, b) {
-  if (action === 'add_people') {
-    let added = 0, already = 0, skipped = 0
-    for (const r of b.rows) {
-      const phone = norm(r.phone), name = String(r.name || '').trim()
-      if (!name || !phone) skipped++
-      else if (T.people.some(p => p.phone === phone)) already++
-      else { await store.add('people', { organiser_id: ORG, name, phone, status: b.status }); added++ }
-    }
-    return overview({ result: { added, already, skipped } })
-  }
+  const result = await pastHost(store, ORG, { action, ...b }, { today: getToday(), now: getToday() + 'T10:00:00Z', phone: norm })
+  if (result) return overview({ result })
   if (action === 'save_person') {
     const phone = norm(b.person.phone)
     if (!b.person.name.trim()) throw new Error('Add their name.')
     if (!phone) throw new Error("That phone number doesn't look right.")
     if (T.people.some(p => p.phone === phone && p.id !== b.person.id)) throw new Error('Someone else on your list has that number.')
     await store.set('people', { id: b.person.id }, { ...b.person, phone })
-  }
-  if (action === 'mark_came') {
-    const same = a => a.label === b.label && a.date === b.date
-    for (const p of T.people) { const rest = (p.attended || []).filter(a => !same(a)); if (b.ids.includes(p.id)) { p.status = 'attended'; p.attended = [...rest, { label: b.label, date: b.date }] } else p.attended = rest }
   }
   if (action === 'remove_person') {
     if (T.bookings.some(x => x.person_id === b.id)) throw new Error("They have a booking or a payment on record, so they can't be removed.")
